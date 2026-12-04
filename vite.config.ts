@@ -11,6 +11,7 @@ export default defineConfig({
         'index.html',
         'constellations/index.html',
         'constellations/qpsk/index.html',
+        'constellations/timing/index.html',
       ],
     },
   },

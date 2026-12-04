@@ -24,7 +24,7 @@ export default function Constellations() {
         <p>Диаграмма созвездия показывает символы на комплексной плоскости. Здесь собраны интерактивные модели: от расположения точек до изменений I(t) и Q(t) во времени.</p>
       </section>
       <section className="catalog-section" aria-labelledby="models-heading">
-        <div className="section-heading"><h2 id="models-heading">Симуляторы</h2><span className="section-count">1 доступен</span></div>
+        <div className="section-heading"><h2 id="models-heading">Симуляторы</h2><span className="section-count">2 доступны</span></div>
         <div className="model-grid">
           <a href={base + 'constellations/qpsk/'} className="model-card model-card-live">
             <div className="model-preview"><QpskPreview/></div>
@@ -33,6 +33,25 @@ export default function Constellations() {
               <h3>QPSK / OQPSK — комплексная огибающая</h3>
               <p>Сравнение синхронной и смещённой QPSK, редактирование битов, временные графики и формирование Raised Cosine.</p>
               <span className="category-link">Запустить симулятор →</span>
+            </div>
+          </a>
+          <a href={base + 'constellations/timing/'} className="model-card model-card-live">
+            <div className="model-preview">
+              <svg className="preview-svg" viewBox="0 0 210 120" role="img" aria-label="Облако отсчётов до и после синхронизации">
+                <path d="M22 60 H96 M59 15 V107 M114 60 H201 M157 15 V107" stroke="#45617d" />
+                {Array.from({ length: 28 }, (_, n) => {
+                  const angle = n * 2.4;
+                  const radius = 7 + (n % 7) * 4;
+                  return <circle key={n} cx={59 + Math.cos(angle) * radius} cy={60 + Math.sin(angle) * radius} r="2.2" fill="#63a0ff" opacity=".8" />;
+                })}
+                {[[137,40],[177,40],[137,80],[177,80]].map(([x,y],n) => <circle key={n} cx={x} cy={y} r="5" fill="#65e5ad" />)}
+              </svg>
+            </div>
+            <div className="model-card-content">
+              <span className="card-status ready">Работает</span>
+              <h3>Восстановление символьной синхронизации</h3>
+              <p>Gardner TED, дробная интерполяция, ошибка такта, два созвездия: до и после синхронизации.</p>
+              <span className="category-link">Запустить эксперимент →</span>
             </div>
           </a>
           <article className="model-card model-card-future">
