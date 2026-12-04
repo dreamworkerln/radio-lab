@@ -9,15 +9,15 @@ export default function QpskPage() {
       <SiteHeader active="constellations" />
       <nav className="breadcrumbs" aria-label="Навигационная цепочка">
         <a href={base}>Главная</a><span aria-hidden="true">/</span>
-        <a href={base + 'constellations/'}>Созвездия</a><span aria-hidden="true">/</span><span>QPSK</span>
+        <a href={base + 'constellations/'}>Созвездия</a><span aria-hidden="true">/</span><span>QPSK / OQPSK</span>
       </nav>
       <section className="intro">
         <div className="eyebrow">СОЗВЕЗДИЯ / ЭКСПЕРИМЕНТ 01</div>
-        <h1>QPSK: сигнал во времени <em>и</em> на фазовой плоскости</h1>
-        <p>Передвигайте время, меняйте биты и наблюдайте, как комплексная огибающая одновременно меняется на осциллограммах и диаграмме I/Q.</p>
+        <h1>QPSK и OQPSK: сигнал во времени <em>и</em> на фазовой плоскости</h1>
+        <p>Переключайте QPSK и OQPSK, передвигайте время, меняйте биты и сравнивайте фазовые траектории и графики I(t), Q(t).</p>
       </section>
       <QpskLab />
-      <footer className="footer"><span>Radio Lab · QPSK</span><a href={base + 'constellations/'}>← Все созвездия</a></footer>
+      <footer className="footer"><span>Radio Lab · QPSK / OQPSK</span><a href={base + 'constellations/'}>← Все созвездия</a></footer>
     </main>
   );
 }

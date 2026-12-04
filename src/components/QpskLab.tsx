@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CONSTELLATION, INITIAL_SEQUENCE, flipBit, makeTrace, parseSharedParams, sampleIQ,
-  type Bits, type IQ, type PulseMode,
+  type Bits, type IQ, type PulseMode, type Modulation,
 } from '../lib/qpsk';
 
 const presets: { label: string; value: Bits[] }[] = [
@@ -43,8 +43,8 @@ function Constellation({ value, trace, time, mode }: {
   );
 }
 
-function Waveforms({ trace, symbols, time, current }: {
-  trace: ReturnType<typeof makeTrace>; symbols: Bits[]; time: number; current: IQ;
+function Waveforms({ trace, symbols, time, current, modulation }: {
+  trace: ReturnType<typeof makeTrace>; symbols: Bits[]; time: number; current: IQ; modulation: Modulation;
 }) {
   const left = 42, right = 495, top = 49, bottom = 303;
   const w = right - left;
@@ -60,8 +60,12 @@ function Waveforms({ trace, symbols, time, current }: {
       <rect x={x(selected)} y="31" width={w / symbols.length} height="273" fill="#367fdb" opacity="0.08" />
       {symbols.map((bits, index) => <g key={index}>
         <line x1={x(index)} x2={x(index)} y1="31" y2={bottom} stroke="#263442" strokeWidth="1" />
-        <text x={x(index) + w / (2 * symbols.length)} y="20" className={index === selected ? 'symbol-label active' : 'symbol-label'} textAnchor="middle">S{index + 1}: {bits}</text>
+        <text x={x(index) + w / (2 * symbols.length)} y="20" className={index === selected ? 'symbol-label active' : 'symbol-label'} textAnchor="middle">{modulation === 'oqpsk' ? 'B' : 'S'}{index + 1}: {bits}</text>
       </g>)}
+      {modulation === 'oqpsk' && symbols.map((_, index) =>
+        <line key={index} x1={x(index + 0.5)} x2={x(index + 0.5)} y1="179" y2={bottom} stroke={C.green} strokeWidth="1.2" strokeDasharray="4 5" opacity=".5" />
+      )}
+      {modulation === 'oqpsk' && <text x={right - 5} y="187" textAnchor="end" className="axis-label">Q: +½ Tₛ</text>}
       <line x1={right} x2={right} y1="31" y2={bottom} stroke="#263442" />
       <line x1={left} x2={right} y1={yI(0)} y2={yI(0)} stroke="#263442" />
       <line x1={left} x2={right} y1={yQ(0)} y2={yQ(0)} stroke="#263442" />
@@ -81,12 +85,13 @@ export default function QpskLab() {
   const [symbols, setSymbols] = useState<Bits[]>(initial.symbols);
   const [beta, setBeta] = useState(initial.beta);
   const [mode, setMode] = useState<PulseMode>(initial.mode);
+  const [modulation, setModulation] = useState<Modulation>(initial.modulation);
   const [time, setTime] = useState(initial.t);
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [copied, setCopied] = useState(false);
-  const trace = useMemo(() => makeTrace(symbols, beta, mode), [symbols, beta, mode]);
-  const current = useMemo(() => sampleIQ(time, symbols, beta, mode), [time, symbols, beta, mode]);
+  const trace = useMemo(() => makeTrace(symbols, beta, mode, modulation), [symbols, beta, mode, modulation]);
+  const current = useMemo(() => sampleIQ(time, symbols, beta, mode, modulation), [time, symbols, beta, mode, modulation]);
   const prevFrame = useRef<number | null>(null);
   const selectedPreset = presets.find(p => p.value.join('') === symbols.join(''))?.value.join('') ?? 'custom';
 
@@ -110,6 +115,7 @@ export default function QpskLab() {
     url.searchParams.set('bits', symbols.join(''));
     url.searchParams.set('beta', String(beta));
     url.searchParams.set('mode', mode);
+    url.searchParams.set('mod', modulation);
     url.searchParams.set('t', time.toFixed(2));
     try {
       await navigator.clipboard.writeText(url.toString());
@@ -125,9 +131,20 @@ export default function QpskLab() {
   };
 
   return (
-    <section id="qpsk" className="lab" aria-label="Интерактивная симуляция QPSK">
+    <section id="qpsk" className="lab" aria-label={modulation === 'oqpsk' ? 'Интерактивная симуляция OQPSK' : 'Интерактивная симуляция QPSK'}>
       <div className="lab-topbar">
-        <div><span className="live-dot" /> КОМПЛЕКСНАЯ ОГИБАЮЩАЯ <span className="topbar-muted">· QPSK</span></div>
+        <div><span className="live-dot" /> КОМПЛЕКСНАЯ ОГИБАЮЩАЯ <span className="topbar-muted">· {modulation.toUpperCase()}</span></div>
+        <div className="lab-topbar-controls">
+          <label className="modulation-control" htmlFor="modulation-select">
+            Манипуляция
+            <select id="modulation-select" value={modulation} onChange={event => {
+              setModulation(event.target.value as Modulation);
+              setCopied(false);
+            }}>
+              <option value="qpsk">QPSK</option>
+              <option value="oqpsk">OQPSK</option>
+            </select>
+          </label>
         <button
           type="button"
           className={`autoplay-button${playing ? ' is-playing' : ''}`}
@@ -140,10 +157,11 @@ export default function QpskLab() {
           <span>{playing ? 'Остановить' : 'Autoplay'}</span>
           <span className="autoplay-repeat" aria-hidden="true">↻</span>
         </button>
+        </div>
       </div>
       <div className="visuals">
         <Constellation value={current} trace={trace} time={time} mode={mode} />
-        <Waveforms trace={trace} symbols={symbols} time={time} current={current} />
+        <Waveforms trace={trace} symbols={symbols} time={time} current={current} modulation={modulation} />
       </div>
       <div className="readouts">
         <div><span>Время (t / T<sub>s</sub>)</span><strong>{time.toFixed(2)}</strong></div>
@@ -151,6 +169,11 @@ export default function QpskLab() {
         <div><span>Амплитуда Q</span><strong className="green">{current.q.toFixed(3)}</strong></div>
       </div>
       <div className="controls">
+        <div className="modulation-explanation" aria-live="polite">
+          {modulation === 'oqpsk'
+            ? <><strong>OQPSK:</strong> Q-ветвь задержана на Tₛ/2 относительно I. Зелёный пунктир показывает границы переключения Q при прямоугольных импульсах; одновременно оба канала не переключаются.</>
+            : <><strong>QPSK:</strong> I и Q переключаются одновременно на границах символьных интервалов. При смене обеих компонент возможен поворот фазы на 180°.</>}
+        </div>
         <div className="timeline-row">
           <label htmlFor="timeline">Время симуляции</label>
           <span>{time.toFixed(2)} / {symbols.length.toFixed(2)} T<sub>s</sub></span>
@@ -187,7 +210,7 @@ export default function QpskLab() {
           <div className="action-buttons"><button className="secondary-button" onClick={() => { setPlaying(false); setTime(0); }}>С начала ↺</button><button className="share-button" onClick={share}>{copied ? '✓ Ссылка скопирована' : 'Поделиться экспериментом ↗'}</button></div>
         </div>
       </div>
-      <div className="note"><strong>Модель:</strong> Gray-кодированное QPSK, амплитуда символа 1; при Raised Cosine используется нормированный фильтр Найквиста с периодическим продолжением последовательности. Это учебная комплексная огибающая, не радиочастотный сигнал и не передающий RRC-фильтр.</div>
+      <div className="note"><strong>Модель:</strong> Gray-кодированные пары битов, единичная амплитуда созвездия, время в интервалах Tₛ. {modulation === 'oqpsk' ? 'Для OQPSK Q(t) = Q_QPSK(t − Tₛ/2); метки B1–B4 обозначают входные пары битов, а не мгновенные точки созвездия.' : 'Для QPSK обе ветви синхронны.'} При Raised Cosine используется нормированный фильтр Найквиста с периодическим продолжением последовательности; это учебная комплексная огибающая, не RF-сигнал и не физическая передающая RRC-цепочка.</div>
     </section>
   );
 }

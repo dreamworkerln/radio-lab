@@ -1,6 +1,7 @@
-/** A dimensionless, symbol-spaced QPSK complex envelope. */
+/** Dimensionless complex envelope for QPSK and offset QPSK (OQPSK). */
 export type Bits = '00' | '01' | '11' | '10';
 export type PulseMode = 'rc' | 'rect';
+export type Modulation = 'qpsk' | 'oqpsk';
 export type IQ = { i: number; q: number };
 
 export const INITIAL_SEQUENCE: Bits[] = ['00', '11', '01', '10'];
@@ -35,33 +36,44 @@ export function raisedCosine(x: number, beta: number): number {
   return sinc(x) * Math.cos(Math.PI * beta * x) / denominator;
 }
 
-/** All channels come from this same function, including the vector tip and traces. */
-export function sampleIQ(t: number, symbols: readonly Bits[], beta: number, mode: PulseMode): IQ {
-  if (symbols.length === 0) throw new RangeError('Empty symbol sequence');
-  if (!Number.isFinite(t)) throw new RangeError('Time must be finite');
+/** Sample a single symbol stream using a pulse centered at n + 0.5 Ts.
+ * Rectangular pulses switch at integer Ts boundaries.
+ */
+function sampleBranch(t: number, symbols: readonly Bits[], beta: number, mode: PulseMode, branch: keyof IQ): number {
   if (mode === 'rect') {
-    return CONSTELLATION[symbols[positiveModulo(Math.floor(t), symbols.length)]];
+    return CONSTELLATION[symbols[positiveModulo(Math.floor(t), symbols.length)]][branch];
   }
-
-  // The sequence repeats in both directions; this makes the animation loop seamless.
-  // +/- 12-symbol support keeps the RC tails small without introducing edge zero-padding.
+  // Periodic extension of the input bits allows seamless looping.
   const center = Math.floor(t - 0.5);
-  let i = 0;
-  let q = 0;
+  let result = 0;
   for (let n = center - 12; n <= center + 12; n++) {
-    const pulse = raisedCosine(t - n - 0.5, beta);
     const symbol = CONSTELLATION[symbols[positiveModulo(n, symbols.length)]];
-    i += symbol.i * pulse;
-    q += symbol.q * pulse;
+    result += symbol[branch] * raisedCosine(t - n - 0.5, beta);
   }
-  return { i, q };
+  return result;
 }
 
-export function makeTrace(symbols: readonly Bits[], beta: number, mode: PulseMode, steps = 480) {
+/** One source of truth for graphs, vector tip, numerical readouts and playback.
+ * OQPSK delays the Q component by half a symbol period: Q(t)=Q_QPSK(t-0.5 Ts).
+ */
+export function sampleIQ(
+  t: number, symbols: readonly Bits[], beta: number, mode: PulseMode, modulation: Modulation = 'qpsk',
+): IQ {
+  if (symbols.length === 0) throw new RangeError('Empty symbol sequence');
+  if (!Number.isFinite(t)) throw new RangeError('Time must be finite');
+  return {
+    i: sampleBranch(t, symbols, beta, mode, 'i'),
+    q: sampleBranch(modulation === 'oqpsk' ? t - 0.5 : t, symbols, beta, mode, 'q'),
+  };
+}
+
+export function makeTrace(
+  symbols: readonly Bits[], beta: number, mode: PulseMode, modulation: Modulation = 'qpsk', steps = 480,
+) {
   const duration = symbols.length;
   return Array.from({ length: steps + 1 }, (_, index) => {
     const t = duration * index / steps;
-    return { t, ...sampleIQ(t, symbols, beta, mode) };
+    return { t, ...sampleIQ(t, symbols, beta, mode, modulation) };
   });
 }
 
@@ -80,8 +92,9 @@ export function parseSharedParams(search: string) {
   const candidateBeta = Number(params.get('beta'));
   const beta = params.has('beta') && candidateBeta >= 0.1 && candidateBeta <= 1 ? candidateBeta : 0.35;
   const mode: PulseMode = params.get('mode') === 'rect' ? 'rect' : 'rc';
+  const modulation: Modulation = params.get('mod') === 'oqpsk' ? 'oqpsk' : 'qpsk';
   const candidateTime = Number(params.get('t'));
   const t = params.has('t') && Number.isFinite(candidateTime)
     ? Math.max(0, Math.min(symbols.length, candidateTime)) : 2.07;
-  return { symbols, beta, mode, t };
+  return { symbols, beta, mode, modulation, t };
 }

@@ -30,8 +30,8 @@ export default function Constellations() {
             <div className="model-preview"><QpskPreview/></div>
             <div className="model-card-content">
               <span className="card-status ready">Работает</span>
-              <h3>QPSK — комплексная огибающая</h3>
-              <p>Четыре символьных состояния, редактирование битов, временные графики и импульсное формирование Raised Cosine.</p>
+              <h3>QPSK / OQPSK — комплексная огибающая</h3>
+              <p>Сравнение синхронной и смещённой QPSK, редактирование битов, временные графики и формирование Raised Cosine.</p>
               <span className="category-link">Запустить симулятор →</span>
             </div>
           </a>

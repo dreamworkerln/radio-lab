@@ -36,10 +36,50 @@ test('bit editing changes the requested bit only', () => {
   assert.equal(flipBit('11', 1), '10');
 });
 
+test('OQPSK delays Q by half a symbol, leaving I untouched', () => {
+  for (const mode of ['rect', 'rc']) {
+    for (const t of [0.02, 0.25, 0.48, 0.75, 1.02, 2.45, 3.99]) {
+      const oqpsk = sampleIQ(t, INITIAL_SEQUENCE, 0.35, mode, 'oqpsk');
+      const qpsk = sampleIQ(t, INITIAL_SEQUENCE, 0.35, mode, 'qpsk');
+      const delayed = sampleIQ(t - 0.5, INITIAL_SEQUENCE, 0.35, mode, 'qpsk');
+      close(oqpsk.i, qpsk.i);
+      close(oqpsk.q, delayed.q);
+    }
+  }
+});
+
+test('Rectangular OQPSK changes only one branch on any half-symbol boundary', () => {
+  const epsilon = 0.00001;
+  for (let n = 0; n < 8; n++) {
+    const boundary = n / 2;
+    const before = sampleIQ(boundary - epsilon, INITIAL_SEQUENCE, 0.35, 'rect', 'oqpsk');
+    const after = sampleIQ(boundary + epsilon, INITIAL_SEQUENCE, 0.35, 'rect', 'oqpsk');
+    const iChanged = Math.abs(before.i - after.i) > 0.01;
+    const qChanged = Math.abs(before.q - after.q) > 0.01;
+    assert.ok(!(iChanged && qChanged), 'Both branches changed at t=' + boundary);
+    const dot = before.i * after.i + before.q * after.q;
+    assert.ok(dot > -epsilon, 'Phase jump exceeds 90 degrees at t=' + boundary);
+  }
+});
+
+test('OQPSK loop is periodic for both pulse shapes', () => {
+  for (const mode of ['rect', 'rc']) {
+    for (const t of [0, 0.25, 0.6, 1.75, 3.999]) {
+      const first = sampleIQ(t, INITIAL_SEQUENCE, 0.35, mode, 'oqpsk');
+      const next = sampleIQ(t + INITIAL_SEQUENCE.length, INITIAL_SEQUENCE, 0.35, mode, 'oqpsk');
+      close(first.i, next.i);
+      close(first.q, next.q);
+    }
+  }
+});
+
 test('shared configuration validates input', () => {
   const saved = parseSharedParams('?bits=00110110&beta=0.5&mode=rect&t=1.5');
   assert.deepEqual(saved.symbols, ['00', '11', '01', '10']);
   assert.equal(saved.mode, 'rect');
+  assert.equal(saved.modulation, 'qpsk');
   assert.equal(saved.t, 1.5);
   assert.equal(parseSharedParams('?bits=abc&beta=9&t=NaN').beta, 0.35);
+  assert.equal(parseSharedParams('?mod=oqpsk').modulation, 'oqpsk');
+  assert.equal(parseSharedParams('?mod=unknown').modulation, 'qpsk');
 });
