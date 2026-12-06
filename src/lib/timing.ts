@@ -134,3 +134,43 @@ export function simulateTiming(cfg: TimingConfig, symbolCount = 156): TimingSimu
   }
   return { adc, decisions, symbols, symbolBits, sps: cfg.sps };
 }
+
+
+export type EyeAlignment = 'nominal' | 'recovered';
+export type EyeSample = Complex & { phase: number };
+export type EyeSegment = {
+  symbol: number;
+  centerIndex: number;
+  samples: EyeSample[];
+};
+
+/** Overlay 2 Ts windows of the same received stream, in nominal symbol-period units.
+ * The true symbol timing and transmitted bits are not used to align the eye.
+ * The current window includes up to one symbol of look-ahead for visualization.
+ */
+export function makeEyeSegments(
+  adc: readonly Complex[],
+  decisions: readonly Pick<Decision, 'symbol' | 'sampleIndex'>[],
+  sps: number,
+  alignment: EyeAlignment,
+  maxSegments = 34,
+  pointsPerSymbol = 32,
+): EyeSegment[] {
+  if (!Number.isFinite(sps) || sps < 2 ||
+      !Number.isInteger(maxSegments) || maxSegments < 1 ||
+      !Number.isInteger(pointsPerSymbol) || pointsPerSymbol < 1) {
+    throw new RangeError('Invalid eye diagram configuration');
+  }
+
+  return decisions.slice(-maxSegments).flatMap(decision => {
+    const centerIndex = alignment === 'nominal'
+      ? (decision.symbol + 0.5) * sps
+      : decision.sampleIndex;
+    if (centerIndex - sps < 0 || centerIndex + sps >= adc.length - 1) return [];
+    const samples = Array.from({ length: 2 * pointsPerSymbol + 1 }, (_, index) => {
+      const phase = (index - pointsPerSymbol) / pointsPerSymbol;
+      return { phase, ...interpolate(adc, centerIndex + phase * sps) };
+    });
+    return [{ symbol: decision.symbol, centerIndex, samples }];
+  });
+}

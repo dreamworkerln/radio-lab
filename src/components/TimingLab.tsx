@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { simulateTiming, type Complex, type TimingConfig, type Decision, type AdcSample } from '../lib/timing';
+import TimingEye from './TimingEye';
 import './timing.css';
 
 const BLUE = '#64a6ff', GREEN = '#5de2a5', RED = '#ff8791', AMBER = '#ffd083';
@@ -216,11 +217,14 @@ export default function TimingLab() {
         </div>
         <input id="timing-progress" type="range" min="0" max={maxFrame} step="1" value={frame} onChange={event => { setPlaying(false); setFrame(Number(event.target.value)); }} aria-label="Выбрать очередной символ приёмника" className="timing-progress" />
 
-        <div className="timing-section-label"><span>03</span> Работа петли: изменение временной ошибки</div>
+        <div className="timing-section-label"><span>03</span> Глазковые диаграммы: выбор момента решения</div>
+        <TimingEye adc={simulation.adc} decisions={seenDecisions} current={current} sps={config.sps} />
+
+        <div className="timing-section-label"><span>04</span> Работа петли: изменение временной ошибки</div>
         <ErrorPlot decisions={simulation.decisions} selectedIndex={frame} />
         <p className="timing-hint">Это <strong>фактическая ошибка</strong> относительно известного в симуляторе времени передатчика. Приёмник её не знает: для коррекции он использует только ошибку детектора Гарднера и PI-регулятор.</p>
 
-        <div className="timing-section-label"><span>04</span> Условия приёма</div>
+        <div className="timing-section-label"><span>05</span> Условия приёма</div>
         <div className="timing-settings">
           <label>Отсчётов АЦП на символ
             <select value={config.sps} onChange={event => update({ sps: Number(event.target.value) as 4 | 8 })}>
