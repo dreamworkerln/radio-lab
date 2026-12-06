@@ -24,7 +24,7 @@ export default function Constellations() {
         <p>Диаграмма созвездия показывает символы на комплексной плоскости. Здесь собраны интерактивные модели: от расположения точек до изменений I(t) и Q(t) во времени.</p>
       </section>
       <section className="catalog-section" aria-labelledby="models-heading">
-        <div className="section-heading"><h2 id="models-heading">Симуляторы</h2><span className="section-count">2 доступны</span></div>
+        <div className="section-heading"><h2 id="models-heading">Симуляторы</h2><span className="section-count">2 эксперимента</span></div>
         <div className="model-grid">
           <a href={base + 'constellations/qpsk/'} className="model-card model-card-live">
             <div className="model-preview"><QpskPreview/></div>
@@ -50,7 +50,7 @@ export default function Constellations() {
             <div className="model-card-content">
               <span className="card-status ready">Работает</span>
               <h3>Восстановление символьной синхронизации</h3>
-              <p>Gardner TED, дробная интерполяция, ошибка такта, два созвездия: до и после синхронизации.</p>
+              <p>Детектор Гарднера, дробная интерполяция, временная ошибка и диаграммы созвездия до и после восстановления символьного такта.</p>
               <span className="category-link">Запустить эксперимент →</span>
             </div>
           </a>

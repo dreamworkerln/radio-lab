@@ -14,7 +14,7 @@ export default function QpskPage() {
       <section className="intro">
         <div className="eyebrow">СОЗВЕЗДИЯ / ЭКСПЕРИМЕНТ 01</div>
         <h1>QPSK и OQPSK: сигнал во времени <em>и</em> на фазовой плоскости</h1>
-        <p>Переключайте QPSK и OQPSK, передвигайте время, меняйте биты и сравнивайте фазовые траектории и графики I(t), Q(t).</p>
+        <p>Выберите QPSK или OQPSK. Изменяйте последовательность битов, параметры формирования импульсов и положение временного курсора. Сравните траектории на фазовой плоскости и графики I(t) и Q(t).</p>
       </section>
       <QpskLab />
       <footer className="footer"><span>Radio Lab · QPSK / OQPSK</span><a href={base + 'constellations/'}>← Все созвездия</a></footer>

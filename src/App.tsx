@@ -9,7 +9,7 @@ export default function App() {
       <section className="intro home-intro">
         <div className="eyebrow">RADIO LAB / ИНТЕРАКТИВНЫЕ ЭКСПЕРИМЕНТЫ</div>
         <h1>Радиосвязь, которую можно <em>исследовать</em></h1>
-        <p>Меняйте параметры, запускайте моделирование и наблюдайте за сигналами — от битов и фазовых созвездий до радиоканала. Каждая демонстрация живёт в своём разделе.</p>
+        <p>Меняйте параметры, запускайте моделирование и наблюдайте за сигналами — от битов и фазовых созвездий до радиоканала. Эксперименты сгруппированы по тематическим разделам.</p>
       </section>
       <section aria-labelledby="sections-heading" className="catalog-section">
         <div className="section-heading">
@@ -28,7 +28,7 @@ export default function App() {
               {[[117,26],[183,26],[117,92],[183,92]].map(([x,y],n)=><circle key={n} cx={x} cy={y} r="8" fill="#4e94ff" stroke="#93bcff" strokeWidth="2" />)}
             </svg>
             <h3>Созвездия и модуляция</h3>
-            <p>Фазовая плоскость I/Q, символы и их временное представление. Начнём с QPSK.</p>
+            <p>Фазовая плоскость I/Q, временные диаграммы QPSK и OQPSK, восстановление символьной синхронизации.</p>
             <span className="category-link">Открыть раздел <span aria-hidden="true">→</span></span>
           </a>
           <article className="category-card category-card-planned">

@@ -136,7 +136,7 @@ export default function QpskLab() {
         <div><span className="live-dot" /> КОМПЛЕКСНАЯ ОГИБАЮЩАЯ <span className="topbar-muted">· {modulation.toUpperCase()}</span></div>
         <div className="lab-topbar-controls">
           <label className="modulation-control" htmlFor="modulation-select">
-            Манипуляция
+            Вид манипуляции
             <select id="modulation-select" value={modulation} onChange={event => {
               setModulation(event.target.value as Modulation);
               setCopied(false);
@@ -171,8 +171,8 @@ export default function QpskLab() {
       <div className="controls">
         <div className="modulation-explanation" aria-live="polite">
           {modulation === 'oqpsk'
-            ? <><strong>OQPSK:</strong> Q-ветвь задержана на Tₛ/2 относительно I. Зелёный пунктир показывает границы переключения Q при прямоугольных импульсах; одновременно оба канала не переключаются.</>
-            : <><strong>QPSK:</strong> I и Q переключаются одновременно на границах символьных интервалов. При смене обеих компонент возможен поворот фазы на 180°.</>}
+            ? <><strong>OQPSK:</strong> Q-ветвь задержана на Tₛ/2 относительно I. Зелёные пунктирные линии обозначают границы символьных интервалов Q для прямоугольных импульсов. Моменты обновления символов в ветвях I и Q разнесены во времени.</>
+            : <><strong>QPSK:</strong> Моменты обновления символов в ветвях I и Q совпадают. При изменении знака обеих компонент возможен переход между точками созвездия с разностью фаз 180°.</>}
         </div>
         <div className="timeline-row">
           <label htmlFor="timeline">Время симуляции</label>
@@ -186,7 +186,7 @@ export default function QpskLab() {
               {selectedPreset === 'custom' && <option value="custom">Изменена вручную</option>}
             </select>
           </label>
-          <div className="field">Биты символов <span className="field-hint">(нажмите для смены)</span>
+          <div className="field">Биты символов <span className="field-hint">(нажмите для изменения)</span>
             <div className="bit-groups">
               {symbols.map((bits, index) => <div className="bit-pair" key={index} aria-label={`Символ ${index + 1}`}>
                 {([0, 1] as const).map(pos => <button key={pos} className={bits[pos] === '1' ? 'bit on' : 'bit'} onClick={() => changeBit(index, pos)} aria-label={`Символ ${index + 1}, бит ${pos + 1}: ${bits[pos]}. Переключить`}>{bits[pos]}</button>)}
@@ -201,7 +201,7 @@ export default function QpskLab() {
               <button className={mode === 'rect' ? 'choice selected' : 'choice'} onClick={() => setMode('rect')}>Без сглаживания</button>
             </div>
           </div>
-          <div className="field">Коэффициент скругления β: <strong>{beta.toFixed(2)}</strong>
+          <div className="field">Коэффициент скругления β (roll-off): <strong>{beta.toFixed(2)}</strong>
             <input className="small-range" aria-label="Коэффициент скругления Raised Cosine" type="range" min="0.1" max="1" step="0.05" value={beta} disabled={mode === 'rect'} onChange={e => setBeta(Number(e.target.value))} />
           </div>
         </div>
@@ -210,7 +210,7 @@ export default function QpskLab() {
           <div className="action-buttons"><button className="secondary-button" onClick={() => { setPlaying(false); setTime(0); }}>С начала ↺</button><button className="share-button" onClick={share}>{copied ? '✓ Ссылка скопирована' : 'Поделиться экспериментом ↗'}</button></div>
         </div>
       </div>
-      <div className="note"><strong>Модель:</strong> Gray-кодированные пары битов, единичная амплитуда созвездия, время в интервалах Tₛ. {modulation === 'oqpsk' ? 'Для OQPSK Q(t) = Q_QPSK(t − Tₛ/2); метки B1–B4 обозначают входные пары битов, а не мгновенные точки созвездия.' : 'Для QPSK обе ветви синхронны.'} При Raised Cosine используется нормированный фильтр Найквиста с периодическим продолжением последовательности; это учебная комплексная огибающая, не RF-сигнал и не физическая передающая RRC-цепочка.</div>
+      <div className="note"><strong>Модель:</strong> Gray-кодированные пары битов, единичная амплитуда созвездия, время в интервалах Tₛ. {modulation === 'oqpsk' ? 'Для OQPSK Q(t) = Q_QPSK(t − Tₛ/2); метки B1–B4 обозначают входные пары битов, а не мгновенные точки созвездия.' : 'Для QPSK обе ветви синхронны.'} При Raised Cosine используется нормированный фильтр Найквиста с периодическим продолжением последовательности; это учебная комплексная огибающая, а не радиочастотный сигнал или физическая реализация передающего RRC-фильтра.</div>
     </section>
   );
 }

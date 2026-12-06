@@ -190,7 +190,7 @@ export default function TimingLab() {
       <div className="timing-readouts">
         <div><small>Алгоритм</small><strong>Gardner TED + PI</strong></div>
         <div><small>Ошибка времени (эталон)</small><strong>{current.errorTs > 0 ? '+' : ''}{current.errorTs.toFixed(3)} Tₛ</strong></div>
-        <div><small>Решение / передано</small><strong className={current.detected === current.bits ? 'timing-ok' : 'timing-bad'}>{current.detected} / {current.bits}</strong></div>
+        <div><small>Решение / исходные биты</small><strong className={current.detected === current.bits ? 'timing-ok' : 'timing-bad'}>{current.detected} / {current.bits}</strong></div>
         <div><small>Состояние петли</small><strong className={locked ? 'timing-ok' : ''}>{locked ? 'Близко к синхронизации' : 'Настройка такта'}</strong></div>
       </div>
 
@@ -216,7 +216,7 @@ export default function TimingLab() {
         </div>
         <input id="timing-progress" type="range" min="0" max={maxFrame} step="1" value={frame} onChange={event => { setPlaying(false); setFrame(Number(event.target.value)); }} aria-label="Выбрать очередной символ приёмника" className="timing-progress" />
 
-        <div className="timing-section-label"><span>03</span> Замыкание петли: как исчезает временная ошибка</div>
+        <div className="timing-section-label"><span>03</span> Работа петли: изменение временной ошибки</div>
         <ErrorPlot decisions={simulation.decisions} selectedIndex={frame} />
         <p className="timing-hint">Это <strong>фактическая ошибка</strong> относительно известного в симуляторе времени передатчика. Приёмник её не знает: для коррекции он использует только ошибку детектора Гарднера и PI-регулятор.</p>
 
@@ -247,8 +247,8 @@ export default function TimingLab() {
 
         <div className="timing-bottom-summary">
           <span><b>Gardner e[k]:</b> {current.ted.toFixed(4)}</span>
-          <span><b>Ошибка битовой пары после разгона:</b> {errors} / {measured}</span>
-          <span><b>Выборка:</b> {current.sampleIndex.toFixed(2)} отсчёта АЦП</span>
+          <span><b>Ошибочные битовые пары после первых 20 решений:</b> {errors} / {measured}</span>
+          <span><b>Дробный индекс выборки:</b> {current.sampleIndex.toFixed(2)} отсчёта АЦП</span>
         </div>
       </div>
       <div className="timing-model-note">
