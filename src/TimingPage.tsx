@@ -1,5 +1,7 @@
 import SiteHeader from './components/SiteHeader';
 import TimingLab from './components/TimingLab';
+import TimingTheory from './components/TimingTheory';
+import './components/timing-theory.css';
 
 const base = import.meta.env.BASE_URL;
 export default function TimingPage() {
@@ -15,7 +17,8 @@ export default function TimingPage() {
         <h1>Как приёмник находит <em>момент символа</em></h1>
         <p>У передатчика и приёмника нет общего тактового сигнала. Из нескольких комплексных отсчётов АЦП на символ демодулятор восстанавливает правильные моменты решения с помощью детектора Гарднера и интерполяции.</p>
       </section>
-      <TimingLab />
+      <div id="timing-lab-top"><TimingLab /></div>
+      <TimingTheory />
       <footer className="footer">
         <span>Radio Lab · Symbol Timing Recovery</span>
         <a href={base + 'constellations/'}>← Все эксперименты по созвездиям</a>
