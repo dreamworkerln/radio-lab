@@ -210,7 +210,9 @@ export default function TimingLab() {
           <span><b style={{ background: BLUE }} /> Моменты решения</span>
           <span><b style={{ background: AMBER }} /> Средний отсчёт TED</span>
         </div>
-        <Scope adc={simulation.adc} decisions={seenDecisions} selected={current} sps={config.sps} />
+        <div className="timing-chart-scroll" role="region" aria-label="Осциллограмма I/Q; на узком экране доступна горизонтальная прокрутка" tabIndex={0}>
+          <Scope adc={simulation.adc} decisions={seenDecisions} selected={current} sps={config.sps} />
+        </div>
         <div className="timing-step">
           <label htmlFor="timing-progress">Позиция в потоке символов</label>
           <span>Символ {current.symbol + 1} / {simulation.symbolBits.length}</span>
@@ -221,7 +223,9 @@ export default function TimingLab() {
         <TimingEye adc={simulation.adc} decisions={seenDecisions} current={current} sps={config.sps} />
 
         <div className="timing-section-label"><span>04</span> Работа петли: изменение временной ошибки</div>
-        <ErrorPlot decisions={simulation.decisions} selectedIndex={frame} />
+        <div className="timing-chart-scroll" role="region" aria-label="График временной ошибки; на узком экране доступна горизонтальная прокрутка" tabIndex={0}>
+          <ErrorPlot decisions={simulation.decisions} selectedIndex={frame} />
+        </div>
         <p className="timing-hint">Это <strong>фактическая ошибка</strong> относительно известного в симуляторе времени передатчика. Приёмник её не знает: для коррекции он использует только ошибку детектора Гарднера и PI-регулятор.</p>
 
         <div className="timing-section-label"><span>05</span> Условия приёма</div>

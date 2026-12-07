@@ -61,3 +61,65 @@
 .timing-eye-readout{display:flex;flex-wrap:wrap;gap:8px 20px;color:#61748c;font-size:12px;margin:12px 0 0;font-variant-numeric:tabular-nums}
 .timing-eye-readout strong{color:#354c67}
 @media(max-width:570px){.timing-eye-controls{gap:10px;padding:12px}.timing-eye-controls label:first-child{width:100%}.timing-eye-controls select{width:100%}}
+
+
+/* Match the larger page typography and preserve SVG aspect ratios. */
+.timing-toolbar{flex-wrap:wrap;padding:18px 24px}
+.timing-kicker{font-size:14px}
+.timing-play-controls,.timing-play-controls select,.timing-play{font-size:16px}
+.timing-play-controls select,.timing-play{min-height:46px}
+.timing-readouts small{font-size:14px}
+.timing-readouts strong{font-size:17px}
+.timing-inner{padding:28px}
+.timing-section-label{font-size:20px}
+.timing-section-label span{font-size:14px;flex:none}
+.timing-constellation-grid{gap:20px}
+.timing-panel-heading{padding:18px 18px 4px}
+.timing-panel-heading h3{font-size:20px}
+.timing-panel-heading span{font-size:14px}
+.timing-constellation{max-height:420px}
+.timing-eye-svg{max-height:450px}
+.timing-hint,.timing-model-note{font-size:16px;line-height:1.65}
+.timing-legend,.timing-step,.timing-eye-readout,.timing-bottom-summary{font-size:15px}
+.timing-legend b{width:10px;height:10px}
+.timing-step{flex-wrap:wrap}
+.timing-progress,.timing-settings input[type=range]{min-height:24px}
+.timing-settings{gap:20px 28px;padding:22px}
+.timing-settings label,.timing-settings select,.timing-settings-actions button,.timing-eye-controls label,.timing-eye-controls select{font-size:16px}
+.timing-settings select,.timing-settings-actions button,.timing-eye-controls select{min-height:44px}
+.timing-settings label,.timing-eye-controls label{min-width:0}
+.timing-eye-controls{padding:16px 18px;gap:14px 22px}
+.timing-eye-controls .timing-eye-check{min-height:44px}
+.timing-eye-check input{width:18px;height:18px}
+.timing-chart-scroll{max-width:100%;overflow-x:auto;border-radius:11px}
+.timing-chart-scroll:focus-visible{outline:2px solid #76aeff;outline-offset:3px}
+.timing-model-note{overflow-wrap:anywhere}
+@media(max-width:1000px){
+  .timing-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .timing-readouts>div:nth-child(2){border-right:0}
+  .timing-readouts>div:nth-child(-n+2){border-bottom:1px solid #dce5ef}
+}
+@media(max-width:740px){
+  .timing-inner{padding:16px}
+  .timing-toolbar{padding:15px}
+  .timing-play-controls{width:100%;justify-content:space-between;flex-wrap:wrap}
+  .timing-kicker,.timing-readouts small{font-size:12px}
+  .timing-play-controls,.timing-play-controls select,.timing-play{font-size:14px}
+  .timing-readouts strong{font-size:15px}
+  .timing-section-label,.timing-panel-heading h3{font-size:18px}
+  .timing-section-label span,.timing-panel-heading span{font-size:12px}
+  .timing-constellation-grid,.timing-settings{grid-template-columns:minmax(0,1fr)}
+  .timing-constellation-grid{gap:12px}
+  .timing-panel-heading{padding:13px 14px 3px}
+  .timing-constellation{max-height:360px}
+  .timing-eye-svg{max-height:390px}
+  .timing-hint,.timing-model-note,.timing-settings label,.timing-settings select,.timing-settings-actions button,.timing-eye-controls label,.timing-eye-controls select{font-size:15px}
+  .timing-legend,.timing-step,.timing-eye-readout,.timing-bottom-summary{font-size:14px}
+  .timing-settings,.timing-eye-controls{padding:14px}
+  .timing-chart-scroll .timing-scope-svg,.timing-chart-scroll .timing-error-svg{min-width:760px}
+}
+@media(max-width:400px){
+  .timing-inner{padding:12px}
+  .timing-readouts>div{padding:10px}
+  .timing-eye-controls label:first-child{width:100%}
+}

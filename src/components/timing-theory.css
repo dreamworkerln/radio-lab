@@ -38,3 +38,40 @@
 .timing-theory .theory-references li{scroll-margin-top:24px}
 .timing-theory .theory-back{font-size:13px}
 @media(max-width:600px){.timing-theory{margin-top:33px;font-size:14px}.timing-theory .theory-toc ol{columns:1}.timing-theory h3{font-size:19px}.timing-theory .theory-formula{font-size:13px;padding:13px}.timing-theory th,.timing-theory td{padding:7px 9px}.timing-theory .theory-chain b{padding:7px 9px}.timing-theory .theory-lead{font-size:15px}}
+
+
+/* Large, readable theory at desktop scale; retain compact mobile layout. */
+.timing-theory{font-size:20px;line-height:1.65}
+.timing-theory .theory-kicker{font-size:14px}
+.timing-theory h2{font-size:clamp(30px,3.8vw,42px)}
+.timing-theory .theory-lead{font-size:21px;line-height:1.6}
+.timing-theory section{margin-top:38px}
+.timing-theory h3{font-size:26px}
+.timing-theory h4{font-size:21px}
+.timing-theory .theory-toc{padding:20px 25px}
+.timing-theory .theory-toc summary{font-size:19px}
+.timing-theory .theory-toc ol{font-size:17px;line-height:1.6}
+.timing-theory .theory-formula{font-size:20px}
+.timing-theory table,.timing-theory dl{font-size:18px}
+.timing-theory th{font-size:16px}
+.timing-theory dl{grid-template-columns:75px minmax(0,1fr)}
+.timing-theory .theory-chain b,.timing-theory .theory-feedback{font-size:16px}
+.timing-theory .theory-diagram{max-width:800px}
+.timing-theory .theory-citations{font-size:13px}
+.timing-theory .theory-references,.timing-theory .theory-back{font-size:16px}
+@media(max-width:740px){
+  .timing-theory{font-size:17px;line-height:1.65}
+  .timing-theory .theory-kicker{font-size:12px}
+  .timing-theory .theory-lead{font-size:18px}
+  .timing-theory h3{font-size:23px}
+  .timing-theory h4{font-size:19px}
+  .timing-theory .theory-toc{padding:15px 17px}
+  .timing-theory .theory-toc summary{font-size:17px}
+  .timing-theory .theory-toc ol{columns:1;font-size:16px}
+  .timing-theory .theory-formula{font-size:16px}
+  .timing-theory table,.timing-theory dl{font-size:16px;overflow-wrap:anywhere}
+  .timing-theory th{font-size:14px}
+  .timing-theory dl{grid-template-columns:55px minmax(0,1fr)}
+  .timing-theory .theory-chain b,.timing-theory .theory-feedback,.timing-theory .theory-references,.timing-theory .theory-back{font-size:14px}
+  .timing-theory .theory-citations{font-size:11px}
+}
