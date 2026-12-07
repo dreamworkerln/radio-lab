@@ -49,7 +49,7 @@ export function RcExplorer({ frequency = false }: { frequency?: boolean }) {
         xticks={[-1,-0.5,0,0.5,1]} yticks={[0,0.5,1]} curves={[{ name:'Идеальная характеристика RC', color:blue, value:f => raisedCosineResponse(f,beta) }]}
         markers={[-stop,-0.5,0.5,stop].map(f => ({x:f,y:raisedCosineResponse(f,beta),color:blue}))} />
       <div className="qpsk-theory-values"><span>Односторонняя полоса: <b>{stop.toFixed(3)} Rₛ</b></span><span>Полная ширина: <b>{(2*stop).toFixed(2)} Rₛ</b></span></div>
-      <figcaption>Теоретическая амплитудная характеристика идеального фильтра, а не FFT четырёх символов из основного симулятора.</figcaption>
+      <figcaption>Теоретическая амплитудная характеристика идеального фильтра, а не рассчитанный спектр четырёх символов из основного симулятора.</figcaption>
     </> : <>
       <Plot title="Импульсная характеристика Raised Cosine" xlabel="t / Tₛ" ylabel="pRC(t / Tₛ)" xmin={-4} xmax={4} ymin={-0.3} ymax={1.08}
         xticks={[-4,-3,-2,-1,0,1,2,3,4]} yticks={[-0.25,0,0.5,1]} curves={[{name:'RC-импульс',color:blue,value:t => raisedCosine(t,beta)}]}
@@ -88,7 +88,7 @@ export function ConstellationDiagram({ vector = false }: { vector?: boolean }) {
         return <g key={bits}><line x1="240" y1="190" x2={x(v.i)} y2={y(v.q)} stroke={blue} opacity=".35"/><circle cx={x(v.i)} cy={y(v.q)} r="8" fill={blue}/><text x={x(v.i)+dx} y={y(v.q)+dy} textAnchor={v.i>0?'start':'end'} fill="#243b58" fontSize="19" fontWeight="700">{bits}</text><text x={x(v.i)+dx} y={y(v.q)+dy+20} textAnchor={v.i>0?'start':'end'} fontSize="15" fill="#58718d">{45+90*i}°</text></g>;
       })}
     </svg>
-    <figcaption>{vector ? 'Две декартовы компоненты определяют длину A и угол φ комплексного вектора.' : 'Сигнальное созвездие Radio Lab: четыре равноудалённых от начала координат символа.'}</figcaption>
+    <figcaption>{vector ? 'Две координаты I и Q определяют длину A и угол φ комплексного вектора.' : 'Сигнальное созвездие Radio Lab: четыре равноудалённых от начала координат символа.'}</figcaption>
   </figure>;
 }
 
@@ -231,7 +231,7 @@ export function OverlapAnalogy() {
         xticks={[-2,-1,0,1,2,3,4]} yticks={[-.25,0,.5,1]}
         curves={[0,1,2].map((n,i)=>({name:(mode==='ofdm'?'Поднесущая ':'Импульс ')+(n+1),color:colors[i],value:(u:number)=>mode==='ofdm'?sinc(u-n):raisedCosine(u-n,.35)}))}
         markers={[0,1,2].map((n,i)=>({x:n,y:1,color:colors[i]}))}/>
-      <figcaption>{mode==='ofdm'?'Идеализированные действительные sinc-огибающие спектров при прямоугольном временном окне (без фазового множителя); нули совпадают с центрами соседних поднесущих.':'Три RC-импульса с β = 0.35, сдвинутые на один символьный интервал; нули совпадают с центрами соседних импульсов.'}</figcaption>
+      <figcaption>{mode==='ofdm'?'Идеализированные sinc-кривые спектров поднесущих (показана вещественная форма без фазового множителя). Нули совпадают с частотами соседних поднесущих.':'Три RC-импульса с β = 0.35, сдвинутые на один символьный интервал; нули совпадают с центрами соседних импульсов.'}</figcaption>
     </figure>)}
   </div>;
 }
