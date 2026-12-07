@@ -1,0 +1,60 @@
+/** Подготовка числовых рядов для графиков записанного учебного эксперимента. */
+export interface TelemetrySample {
+    readonly clock: { readonly time: number };
+    readonly plant: { readonly velocity: number };
+    readonly distances: readonly [number] | null;
+    readonly target: number;
+    readonly pid: {
+        readonly time: number;
+        readonly gains: { readonly kp: number; readonly ki: number; readonly kd: number };
+        readonly state: { readonly error: number; readonly p: number; readonly i: number; readonly d: number; readonly output: number };
+    } | null;
+}
+
+export type PlotData = [number[], ...(number | null)[][]];
+export interface TelemetrySeries {
+    readonly label: string;
+    readonly color: string;
+}
+export interface TelemetryPlot {
+    readonly id: string;
+    readonly title: string;
+    readonly series: readonly TelemetrySeries[];
+    readonly data: PlotData;
+}
+
+export function buildTelemetryPlots(samples: readonly TelemetrySample[]): TelemetryPlot[] {
+    const time = samples.map(sample => sample.clock.time);
+    // PID в снимке относится к началу предыдущего шага, а не к времени снимка.
+    const pid = samples.map((sample, index) => {
+        const next = samples[index + 1]?.pid;
+        return next?.time === sample.clock.time ? next : null;
+    });
+    const make = (id: string, title: string, rows: [string, string, (number | null)[]][]): TelemetryPlot => ({
+        id, title, series: rows.map(([label, color]) => ({ label, color })),
+        data: [time, ...rows.map(row => row[2])],
+    });
+    return [
+        make('distance', 'Измерение и задание, м', [
+            ['Измерение', '#287ab9', samples.map(s => s.distances?.[0] ?? null)],
+            ['Задание', '#ad6c19', samples.map(s => s.target)],
+        ]),
+        make('velocity', 'Вертикальная скорость, м/с', [
+            ['Скорость', '#27806a', samples.map(s => s.plant.velocity)],
+        ]),
+        make('error', 'Ошибка учебного регулятора, м', [
+            ['Ошибка', '#ae4860', pid.map(s => s?.state.error ?? null)],
+        ]),
+        make('pid', 'Составляющие и выход PID, Н', [
+            ['P', '#287ab9', pid.map(s => s?.state.p ?? null)],
+            ['I', '#27806a', pid.map(s => s?.state.i ?? null)],
+            ['D', '#ad6c19', pid.map(s => s?.state.d ?? null)],
+            ['Выход', '#ae4860', pid.map(s => s?.state.output ?? null)],
+        ]),
+        make('gains', 'Коэффициенты учебного регулятора', [
+            ['Kp', '#287ab9', pid.map(s => s?.gains.kp ?? null)],
+            ['Ki', '#27806a', pid.map(s => s?.gains.ki ?? null)],
+            ['Kd', '#ad6c19', pid.map(s => s?.gains.kd ?? null)],
+        ]),
+    ];
+}

@@ -41,3 +41,13 @@
 .vtol-record-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #dfe5ef}
 .vtol-record-row span:first-child{flex:1;min-width:170px;font-variant-numeric:tabular-nums}
 .vtol-record-row button:disabled{opacity:.5;cursor:not-allowed}
+
+.vtol-telemetry{margin-top:16px;border-top:1px solid #dfe5ef;padding-top:16px;min-width:0}
+.vtol-telemetry h3{margin:0 0 8px}
+.vtol-telemetry p{font-size:13px;line-height:1.55;color:#596b83}
+.vtol-telemetry-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.vtol-plot{border:1px solid #dfe5ef;border-radius:8px;background:#fff;margin:8px 0;padding:8px;min-width:0;overflow:auto}
+.vtol-plot summary{font-weight:650;cursor:pointer;padding:4px 6px}
+.vtol-plot-host{width:100%;min-width:0}
+.vtol-plot .u-legend{font-size:12px;font-variant-numeric:tabular-nums}
+.vtol-event-list{max-height:200px;overflow:auto;font-variant-numeric:tabular-nums}

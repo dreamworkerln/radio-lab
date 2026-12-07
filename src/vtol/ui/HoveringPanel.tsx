@@ -5,6 +5,7 @@ import { DEMO_CONFIG, DEMO_DURATION_SECONDS, HoveringDemo, type HoveringDemoStat
 import { Camera } from '../rendering/Camera.ts';
 import { SceneRenderer, type DisplayConfig } from '../rendering/SceneRenderer.ts';
 import type { PidGains } from '../../lib/PidController.ts';
+import TelemetryCharts, { type HoveringRecord } from './TelemetryCharts.tsx';
 import './hovering.css';
 
 const DEFAULT_DISPLAY: DisplayConfig = { grid: true, hitbox: true, rays: true, points: true, rayOpacity: 0.15 };
@@ -45,6 +46,7 @@ export default function HoveringPanel() {
     const [state, setState] = useState(() => demo.getState());
     const [error, setError] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
+    const [selectedRecord, setSelectedRecord] = useState<HoveringRecord | null>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const runtime = useRef<Runtime | null>(null);
     const { display, gains } = preferences;
@@ -205,8 +207,17 @@ export default function HoveringPanel() {
                 <span>{record.name} · {record.duration.toFixed(2)} с · {record.samples} отсч.</span>
                 <span>{record.reason === null ? 'Запись' : record.reason === 'completed' ? 'Завершено' : record.reason === 'reset' ? 'Остановлено сбросом' : 'Лимит отсчётов'}</span>
                 <button className="secondary-button" type="button" disabled={record.reason === null}
-                    onClick={() => { demo.recorder.delete(record.id); refresh(); }}>Удалить</button>
+                    onClick={() => setSelectedRecord(demo.recorder.read(record.id))}>Графики</button>
+                <button className="secondary-button" type="button" disabled={record.reason === null}
+                    onClick={() => {
+                        if (demo.recorder.delete(record.id) && selectedRecord?.summary.id === record.id) setSelectedRecord(null);
+                        refresh();
+                    }}>Удалить</button>
             </div>)}
+            {selectedRecord && <>
+                <button className="secondary-button" type="button" onClick={() => setSelectedRecord(null)}>Закрыть графики</button>
+                <TelemetryCharts key={selectedRecord.summary.id} record={selectedRecord}/>
+            </>}
         </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}
         <p className="note">Учебный эксперимент длится {DEMO_DURATION_SECONDS} секунд модельного времени. Измените коэффициенты Vert и сравните переходные процессы. Ограничения исполнительного воздействия и anti-windup пока не реализованы. Это отладочный стенд, а не уровень кампании.</p>
