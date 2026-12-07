@@ -1,3 +1,4 @@
+import { MathInline } from './Math';
 import { useState } from 'react';
 import { CONSTELLATION, INITIAL_SEQUENCE, raisedCosine, raisedCosineResponse, sampleIQ, type Bits, type Modulation } from '../lib/qpsk';
 
@@ -115,7 +116,7 @@ export function RectWaveDiagram({ modulation }: { modulation: Modulation }) {
         <path d={path('i')} stroke={red} strokeWidth="3" fill="none"/><path d={path('q')} stroke={green} strokeWidth="3" fill="none"/>
       </svg>
     </div>
-    <figcaption>{modulation.toUpperCase()} — последовательность 00, 11, 01, 10. Уровни ±1/√2; учитывается периодическое продолжение.</figcaption>
+    <figcaption>{modulation.toUpperCase()} — последовательность 00, 11, 01, 10. Уровни <MathInline tex={String.raw`\pm\frac1{\sqrt2}`} />; учитывается периодическое продолжение.</figcaption>
   </figure>;
 }
 

@@ -17,7 +17,6 @@
 .timing-theory .theory-toc ol{margin:12px 0 3px;columns:2;column-gap:35px;font-size:13px;line-height:1.5}
 .timing-theory .theory-toc li{break-inside:avoid}
 .timing-theory .theory-formula{margin:18px 0;padding:16px 18px;border:1px solid #d5e1ee;border-radius:9px;background:#f8fafc;color:#234669;font:16px/1.8 ui-monospace,SFMono-Regular,Consolas,monospace;text-align:center;overflow-x:auto;overflow-wrap:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
-.timing-theory .theory-formula sub{font-size:.72em}
 .timing-theory .theory-key{padding:14px 18px;border-left:3px solid #779bc7;background:#f8fafc;border-radius:0 7px 7px 0}
 .timing-theory table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:18px 0;background:#f8fafc}
 .timing-theory th,.timing-theory td{text-align:left;padding:9px 13px;border-bottom:1px solid #dae4ee}

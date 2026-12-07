@@ -1,0 +1,15 @@
+/* Shared KaTeX typography. Keep overflow within the equation, not the page. */
+.timing-theory .theory-formula.radio-math-block {
+  font-family: inherit;
+  font-variant-numeric: normal;
+  white-space: normal;
+  overflow-x: auto;
+  overflow-y: hidden;
+  line-height: normal;
+}
+.radio-math-block > .radio-math { display: block; min-width: max-content; }
+.radio-math-block .katex-display { margin: .35em 0; }
+.radio-math .katex { font-size: 1.08em; }
+.radio-math-block .katex { font-size: 1.16em; }
+.radio-math-block:focus-visible { outline: 2px solid #76aeff; outline-offset: 3px; }
+@media (max-width:740px) { .radio-math-block .katex { font-size: 1.1em; } }
