@@ -1,0 +1,39 @@
+name: Validate Radio Lab preview
+
+on:
+  push:
+    branches: [dev_layout]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: radio-lab-preview-validation
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/dev_layout'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run mathematical checks
+        run: npm test
+      - name: Build preview site
+        run: npm run build -- --base /radio-lab/preview/
+      - name: Verify preview entry points
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          test -f dist/constellations/index.html
+          test -f dist/constellations/qpsk/index.html
+          test -f dist/constellations/timing/index.html
+          grep -q '/radio-lab/preview/assets/' dist/index.html

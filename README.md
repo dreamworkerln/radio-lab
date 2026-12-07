@@ -43,10 +43,16 @@ npm run dev
 
 ## GitHub Pages
 
-Сайт подготовлен для публикации по адресу `https://dreamworkerln.github.io/radio-lab/`. В `vite.config.ts` установлен `base: '/radio-lab/'`.
+Стабильная версия: https://dreamworkerln.github.io/radio-lab/ — ветка `master`.
 
-1. В GitHub откройте `Settings → Pages → Build and deployment → Source` и выберите **GitHub Actions**.
-2. Workflow `.github/workflows/deploy.yml` автоматически запускается при изменении ветки `master` (или вручную из Actions).
-3. После успешного workflow сайт и разделы станут доступны по указанному адресу.
+Экспериментальная версия: https://dreamworkerln.github.io/radio-lab/preview/ — ветка `dev_layout`.
+
+- В Settings → Pages → Build and deployment → Source используется GitHub Actions.
+- Изменения в `dev_layout` запускают проверку `preview.yml`. После успешной проверки доверенный workflow `deploy.yml` из `master` собирает обе ветки и публикует единый артефакт Pages: стабильную версию в корне и экспериментальную в каталоге `preview/`.
+- Изменения в `master` также запускают сборку обеих версий. При ошибке сборки preview на таком запуске стабильная версия публикуется независимо, а по адресу preview отображается сообщение о недоступности.
+- При неуспешной проверке экспериментальной ветки публикация не запускается: предыдущая версия сайта остаётся доступной.
+- Для локального просмотра экспериментальной сборки: `npm run build -- --base /radio-lab/preview/`, затем `npm run preview -- --base /radio-lab/preview/`.
+- После утверждения изменений из `dev_layout` слейте их в `master` и синхронизируйте экспериментальную ветку с обновлённой стабильной версией. Не переносите неутверждённые изменения в `master`.
+
 
 Проект: React + TypeScript + SVG + Vite. Планируются самостоятельные модули BPSK, QAM, фильтров и LoRa.

@@ -4,7 +4,7 @@ export default function SiteHeader({ active }: { active: 'home' | 'constellation
     <header className="masthead">
       <a className="brand" href={base} aria-label="Radio Lab — главная">
         <span className="brand-mark" aria-hidden="true">◈</span>
-        RADIO<span>LAB</span>
+        RADIO<span>LAB</span>{base === '/radio-lab/preview/' && <small style={{ fontSize: 10, letterSpacing: '.06em', color: '#526b88' }}>PREVIEW</small>}
       </a>
       <nav className="top-nav" aria-label="Основное меню">
         <a href={base} aria-current={active === 'home' ? 'page' : undefined}>Главная</a>

@@ -4,30 +4,84 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Validate Radio Lab preview"]
+    branches: [dev_layout]
+    types: [completed]
 
 permissions:
   contents: read
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
+    # Only the trusted master workflow can publish the combined site.
+    if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     outputs:
       artifact_name: ${{ steps.artifact.outputs.name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: master
+          path: stable
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install dependencies
+      - name: Install stable dependencies
+        working-directory: stable
         run: npm install --no-audit --no-fund
-      - name: Run mathematical checks
+      - name: Run stable mathematical checks
+        working-directory: stable
         run: npm test
-      - name: Build site
-        run: npm run build
+      - name: Build stable site
+        working-directory: stable
+        run: npm run build -- --base /radio-lab/
+      - name: Check out preview branch
+        id: preview_checkout
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: dev_layout
+          path: preview-source
+          persist-credentials: false
+      - name: Build and test preview site
+        id: preview_build
+        if: steps.preview_checkout.outcome == 'success'
+        continue-on-error: true
+        working-directory: preview-source
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm test
+          npm run build -- --base /radio-lab/preview/
+      - name: Assemble independent sites
+        env:
+          PREVIEW_STATUS: ${{ steps.preview_build.outcome }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$PREVIEW_STATUS" = success ]; then
+            mkdir -p stable/dist/preview
+            cp -a preview-source/dist/. stable/dist/preview/
+          elif [ "$EVENT_NAME" = workflow_run ]; then
+            echo "::error::Preview changed or failed to build; keeping the previously published site."
+            exit 1
+          else
+            echo "::warning::Preview is unavailable; publishing the stable site with a preview status page."
+            mkdir -p stable/dist/preview
+            cat > stable/dist/preview/index.html <<'HTML'
+          <!doctype html>
+          <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Radio Lab — Preview</title></head>
+          <body><h1>Экспериментальная версия временно недоступна</h1><p>Сборка ветки dev_layout не завершилась успешно.</p><p><a href="/radio-lab/">Открыть стабильную версию Radio Lab</a></p></body></html>
+          HTML
+          fi
+          test -f stable/dist/index.html
+          test -f stable/dist/preview/index.html
       - uses: actions/configure-pages@v5
       - name: Name artifact for this attempt
         id: artifact
@@ -35,7 +89,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ steps.artifact.outputs.name }}
-          path: ./dist
+          path: ./stable/dist
 
   deploy:
     needs: build
