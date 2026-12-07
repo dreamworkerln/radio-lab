@@ -1,0 +1,7 @@
+import SiteHeader from './components/SiteHeader';
+const base=import.meta.env.BASE_URL;
+export default function OthersPage(){return <main className="page"><SiteHeader active="others"/>
+<nav className="breadcrumbs" aria-label="Навигационная цепочка"><a href={base}>Главная</a><span>/</span><span>Others / Другое</span></nav>
+<section className="intro"><div className="eyebrow">УЧЕБНЫЙ РАЗДЕЛ</div><h1>Others / Другое</h1><p>Инженерные принципы и алгоритмы, применяемые в различных системах.</p></section>
+<section className="catalog-section"><div className="section-heading"><h2>Эксперименты</h2><span className="section-count">1 эксперимент</span></div><div className="category-grid"><a className="category-card category-card-active" href={base+'others/pid/'}><div className="category-top"><span className="category-icon">↻</span><span className="card-status ready">В разработке</span></div><svg className="category-visual" viewBox="0 0 300 118" role="img" aria-label="Переходный процесс"><path d="M20 95H280M20 12V95" stroke="#28445f"/><path d="M20 35H280" stroke="#93bcff" strokeDasharray="5 5"/><path d="M20 95C45 95 52 12 95 27S142 47 173 35S220 35 280 35" fill="none" stroke="#5de2a5" strokeWidth="3"/></svg><h3>PID-регулятор</h3><p>От ошибки и обратной связи до пропорциональной, интегральной и дифференциальной составляющих.</p><span className="category-link">Открыть эксперимент →</span></a></div></section>
+<footer className="footer"><span>Radio Lab · Others</span><a href={base}>← Все разделы</a></footer></main>;}

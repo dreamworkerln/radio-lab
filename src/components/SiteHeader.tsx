@@ -1,4 +1,4 @@
-export default function SiteHeader({ active }: { active: 'home' | 'constellations' | 'ofdm' }) {
+export default function SiteHeader({ active }: { active: 'home' | 'constellations' | 'ofdm' | 'others' }) {
   const base = import.meta.env.BASE_URL;
   return (
     <header className="masthead">
@@ -10,6 +10,7 @@ export default function SiteHeader({ active }: { active: 'home' | 'constellation
         <a href={base} aria-current={active === 'home' ? 'page' : undefined}>Главная</a>
         <a href={base + 'constellations/'} aria-current={active === 'constellations' ? 'page' : undefined}>Созвездия</a>
         <a href={base+'ofdm/'} aria-current={active === 'ofdm' ? 'page' : undefined}>OFDM</a>
+        <a href={base+'others/'} aria-current={active === 'others' ? 'page' : undefined}>Другое</a>
         <a className="github-link" href="https://github.com/dreamworkerln/radio-lab" target="_blank" rel="noreferrer">
           GitHub ↗
         </a>
