@@ -44,3 +44,8 @@ jobs:
           grep -q '/radio-lab/preview/assets/' dist/others/pid/index.html
           grep -q '/radio-lab/preview/assets/' dist/ofdm/index.html
           grep -q '/radio-lab/preview/assets/' dist/index.html
+
+      - name: Install Chromium for browser checks
+        run: npx playwright install --with-deps chromium
+      - name: Run browser smoke tests
+        run: npm run test:browser

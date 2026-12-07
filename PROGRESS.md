@@ -38,3 +38,9 @@
 - [Экспериментальная версия](https://dreamworkerln.github.io/radio-lab/preview/)
 
 PROGRESS.md отражает фактическое состояние реализации, а не список всех коммитов. Git хранит подробную историю изменений. После существенной доработки обновлять соответствующие пункты и ограничения; состояние публикации проверять отдельно в GitHub Actions.
+
+### Проверка интеграции VTOL
+
+- SHA `fa44647`: [валидация Preview](https://github.com/dreamworkerln/radio-lab/actions/runs/47908892271) — 71/71 тестов, TypeScript/Vite и HTML успешно.
+- [Публикация Preview](https://github.com/dreamworkerln/radio-lab/actions/runs/47908989522) — успешно, подтверждён SHA `fa44647` в журнале сборки.
+- Добавлены два браузерных smoke-теста Playwright и запуск в preview CI; результат нового запуска ещё не подтверждён.
