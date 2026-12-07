@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { HoveringDemo, DEMO_CONFIG } from '../src/vtol/application/HoveringDemo.ts';
+
+test('short flat-scene demonstration moves, pauses at its limit and resets', () => {
+    const demo = new HoveringDemo();
+    const dt = DEMO_CONFIG.clock.dt;
+    assert.equal(demo.getState().distances, null);
+    demo.update(dt);
+    assert.equal(demo.getState().clock.tick, 0);
+    demo.setPaused(false);
+    for (let i = 0; i < 50; i++) demo.update(dt);
+    assert.ok(demo.getState().distances[0] > 0);
+    demo.setPaused(true);
+    demo.update(dt);
+    assert.equal(demo.getState().clock.tick, 50);
+    demo.setTimeScale(2);
+    demo.setPaused(false);
+    for (let i = 0; i < 450; i++) demo.update(dt);
+    assert.equal(demo.getState().clock.time, 5);
+    assert.equal(demo.getState().clock.paused, true);
+    assert.equal(demo.getState().plant.supported, true);
+    assert.equal(demo.finished, true);
+    demo.setPaused(false);
+    demo.update(dt);
+    assert.equal(demo.getState().clock.tick, 500);
+    demo.reset();
+    assert.equal(demo.finished, false);
+    assert.equal(demo.getState().clock.time, 0);
+    assert.equal(demo.getState().clock.timeScale, 2);
+    assert.equal(demo.getState().distances, null);
+});
