@@ -1,5 +1,5 @@
 
-.timing-theory{max-width:900px;margin:48px auto 0;color:#25364d;line-height:1.75;font-size:15px;overflow-wrap:break-word}
+.timing-theory{width:100%;margin:48px 0 0;color:#25364d;line-height:1.75;font-size:15px;overflow-wrap:break-word}
 .timing-theory .theory-kicker{font-size:11px;letter-spacing:.13em;color:#7187a0;font-weight:800;margin-bottom:8px}
 .timing-theory h2{font-size:clamp(25px,3.8vw,36px);line-height:1.2;letter-spacing:-.03em;margin:0 0 14px}
 .timing-theory .theory-lead{font-size:17px;color:#586e87;line-height:1.6;margin:0 0 25px}
