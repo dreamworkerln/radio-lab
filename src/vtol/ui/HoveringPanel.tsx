@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimationFrameDriver } from '../application/AnimationFrameDriver.ts';
 import { SimulationLoop } from '../application/SimulationLoop.ts';
-import { DEMO_CONFIG, HoveringDemo } from '../application/HoveringDemo.ts';
+import { DEMO_CONFIG, DEMO_DURATION_SECONDS, HoveringDemo, type HoveringDemoState } from '../application/HoveringDemo.ts';
 import { Camera } from '../rendering/Camera.ts';
 import { SceneRenderer, type DisplayConfig } from '../rendering/SceneRenderer.ts';
-import type { SimulationState } from '../simulation/SimulationEngine.ts';
 import type { PidGains } from '../../lib/PidController.ts';
 import './hovering.css';
 
@@ -36,13 +35,13 @@ function loadPreferences(): { display: DisplayConfig; gains: PidGains } {
 }
 
 interface Runtime {
-    readonly loop: SimulationLoop<SimulationState>;
+    readonly loop: SimulationLoop<HoveringDemoState>;
     readonly renderer: SceneRenderer;
 }
 
 export default function HoveringPanel() {
-    const [demo] = useState(() => new HoveringDemo());
     const [preferences, setPreferences] = useState(loadPreferences);
+    const [demo] = useState(() => new HoveringDemo(preferences.gains));
     const [state, setState] = useState(() => demo.getState());
     const [error, setError] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
@@ -112,7 +111,9 @@ export default function HoveringPanel() {
 
     function setGain(key: keyof PidGains, value: number) {
         if (!Number.isFinite(value) || value < 0 || value > GAIN_MAX) return;
-        setPreferences(previous => ({ ...previous, gains: { ...previous.gains, [key]: value } }));
+        const next = { ...demo.getGains(), [key]: value };
+        demo.setGains(next);
+        setPreferences(previous => ({ ...previous, gains: next }));
         setCopyStatus('');
     }
 
@@ -125,7 +126,7 @@ export default function HoveringPanel() {
         }
     }
 
-    const finished = state.clock.tick >= 500;
+    const finished = state.finished;
     const status = finished ? 'Демонстрация завершена' : state.clock.paused
         ? (state.clock.tick === 0 ? 'Готовность' : 'Пауза') : 'Выполнение';
     const distance = state.distances?.[0];
@@ -133,7 +134,7 @@ export default function HoveringPanel() {
 
     return <section className="lab vtol-panel" aria-label="Учебный стенд Hovering">
         <header className="vtol-panel-header">
-            <div><h2>Hovering · отладочная сцена</h2><p>Проверка вертикальной динамики и отображения</p></div>
+            <div><h2>Hovering · отладочная сцена</h2><p>Учебный эксперимент с обратной связью</p></div>
             <span className="vtol-status">{status}</span>
         </header>
         <div className="vtol-layout">
@@ -156,7 +157,16 @@ export default function HoveringPanel() {
                         <input type="number" min={0} max={GAIN_MAX} step={0.1} value={gains[key]}
                             aria-label={key + ' — значение'} onChange={event => setGain(key, event.target.valueAsNumber)}/>
                     </label>)}
-                    <p className="vtol-muted">Коэффициенты сохраняются, но пока не влияют на демонстрацию.</p>
+                    <p className="vtol-muted">Изменения вступают в силу на следующем шаге модели. При нулевых коэффициентах управляющее воздействие отсутствует.</p>
+                    <dl className="vtol-pid-readout">
+                        <dt>Задание</dt><dd>{state.target.toFixed(2)} м</dd>
+                        <dt>Ошибка</dt><dd>{state.pid ? state.pid.state.error.toFixed(3) + ' м' : '—'}</dd>
+                        {(['p', 'i', 'd', 'output'] as const).map(key => <div key={key}>
+                            <dt>{key === 'output' ? 'Выход PID' : key.toUpperCase()}</dt>
+                            <dd>{state.pid ? state.pid.state[key].toFixed(3) + ' Н' : '—'}</dd>
+                        </div>)}
+                    </dl>
+                    <p className="vtol-muted">Показания PID относятся к началу последнего шага{state.pid ? ' (t = ' + state.pid.time.toFixed(2) + ' с)' : ''}.</p>
                     <p className="vtol-copy-status" role="status">{copyStatus}</p>
                 </fieldset>
                 <details className="vtol-display">
@@ -187,6 +197,6 @@ export default function HoveringPanel() {
             }}>{SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
         </div>
         {error && <p className="vtol-error" role="alert">{error}</p>}
-        <p className="note">Отладочная демонстрация длится 5 секунд модельного времени. Короткое тестовое воздействие вызывает подъём учебного объекта, затем движение определяется его физической моделью. Это ещё не уровень кампании и не замкнутый PID-контур.</p>
+        <p className="note">Учебный эксперимент длится {DEMO_DURATION_SECONDS} секунд модельного времени. Измените коэффициенты Vert и сравните переходные процессы. Ограничения исполнительного воздействия и anti-windup пока не реализованы. Это отладочный стенд, а не уровень кампании.</p>
     </section>;
 }

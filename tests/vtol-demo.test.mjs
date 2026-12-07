@@ -1,32 +1,71 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HoveringDemo, DEMO_CONFIG } from '../src/vtol/application/HoveringDemo.ts';
+import { HoveringDemo, DEMO_CONFIG, DEMO_DURATION_SECONDS, DEMO_TARGET } from '../src/vtol/application/HoveringDemo.ts';
 
-test('short flat-scene demonstration moves, pauses at its limit and resets', () => {
+const dt = DEMO_CONFIG.clock.dt;
+
+test('zero gains leave the stationary object on its support; model time is bounded', () => {
     const demo = new HoveringDemo();
-    const dt = DEMO_CONFIG.clock.dt;
     assert.equal(demo.getState().distances, null);
+    assert.equal(demo.getState().pid, null);
     demo.update(dt);
     assert.equal(demo.getState().clock.tick, 0);
     demo.setPaused(false);
-    for (let i = 0; i < 50; i++) demo.update(dt);
-    assert.ok(demo.getState().distances[0] > 0);
+    for (let i = 0; i < Math.round(DEMO_DURATION_SECONDS / dt); i++) demo.update(dt);
+    const state = demo.getState();
+    assert.equal(state.clock.time, DEMO_DURATION_SECONDS);
+    assert.equal(state.clock.paused, true);
+    assert.equal(state.plant.supported, true);
+    assert.equal(state.force, 0);
+    assert.equal(state.finished, true);
+    demo.setPaused(false);
+    demo.update(dt);
+    assert.equal(demo.getState().clock.tick, state.clock.tick);
+});
+
+test('PID samples correspond to the start of the fixed model step', () => {
+    const demo = new HoveringDemo({ kp: 10, ki: 0, kd: 0 });
+    demo.setPaused(false);
+    demo.update(dt);
+    const first = demo.getState();
+    assert.equal(first.pid.time, 0);
+    assert.equal(first.pid.measured, 0);
+    assert.equal(first.pid.state.error, DEMO_TARGET);
+    assert.equal(first.pid.state.d, 0);
+    assert.equal(first.force, first.pid.state.output);
+    assert.ok(first.distances[0] > 0);
+    demo.update(dt);
+    const second = demo.getState();
+    assert.equal(second.pid.time, first.clock.time);
+    assert.equal(second.pid.measured, first.distances[0]);
+    assert.equal(second.pid.state.error, DEMO_TARGET - first.distances[0]);
+    assert.equal(second.force, second.pid.state.output);
+    assert.equal(first.pid.time, 0);
+});
+
+test('gain edits preserve controller history; pause and reset behave independently', () => {
+    const demo = new HoveringDemo({ kp: 0, ki: 1, kd: 0 });
+    demo.setPaused(false);
+    demo.update(dt);
+    const before = demo.getState();
     demo.setPaused(true);
-    demo.update(dt);
-    assert.equal(demo.getState().clock.tick, 50);
+    demo.setGains({ kp: 1, ki: 2, kd: 0 });
     demo.setTimeScale(2);
-    demo.setPaused(false);
-    for (let i = 0; i < 450; i++) demo.update(dt);
-    assert.equal(demo.getState().clock.time, 5);
-    assert.equal(demo.getState().clock.paused, true);
-    assert.equal(demo.getState().plant.supported, true);
-    assert.equal(demo.finished, true);
-    demo.setPaused(false);
     demo.update(dt);
-    assert.equal(demo.getState().clock.tick, 500);
+    assert.equal(demo.getState().pid, before.pid);
+    assert.equal(demo.getState().clock.tick, 1);
+    demo.setPaused(false);
+    assert.throws(() => demo.update(dt * 2), RangeError);
+    assert.equal(demo.getState().pid, before.pid);
+    demo.update(dt);
+    const after = demo.getState();
+    assert.equal(after.pid.state.integral, before.pid.state.integral + DEMO_TARGET * dt);
+    assert.equal(after.pid.gains.ki, 2);
+    assert.equal(after.clock.time, dt * 2);
     demo.reset();
-    assert.equal(demo.finished, false);
+    assert.equal(demo.getState().pid, null);
+    assert.equal(demo.getState().distances, null);
     assert.equal(demo.getState().clock.time, 0);
     assert.equal(demo.getState().clock.timeScale, 2);
-    assert.equal(demo.getState().distances, null);
+    assert.deepEqual(demo.getGains(), { kp: 1, ki: 2, kd: 0 });
 });
