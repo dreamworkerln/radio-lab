@@ -11,9 +11,14 @@ const eventLabels: Record<EventKind, string> = {
     start: 'Запуск', pause: 'Пауза', resume: 'Продолжение', settings: 'Изменение настроек', finish: 'Завершение',
 };
 
-export default function TelemetryCharts({ record }: { readonly record: HoveringRecord }) {
+export default function TelemetryCharts({ record, playheadTime, onSeek }: {
+    readonly record: HoveringRecord;
+    readonly playheadTime?: number;
+    readonly onSeek?: (time: number) => void;
+}) {
     const syncKey = useId();
     const charts = useRef<uPlot[]>([]);
+    const playhead = useRef(playheadTime);
     const hosts = useRef<(HTMLDivElement | null)[]>([]);
     const definitions = useMemo(() => buildTelemetryPlots(record.samples), [record]);
     const first = record.samples[0]?.clock.time ?? 0;
@@ -24,6 +29,7 @@ export default function TelemetryCharts({ record }: { readonly record: HoveringR
         if (record.samples.length < 2) return;
         const instances: uPlot[] = [];
         const observers: ResizeObserver[] = [];
+        const cleanup: (() => void)[] = [];
         let synchronizing = false;
         const eventTimes = [...new Set(record.events.filter(event => event.kind === 'settings'
             || event.kind === 'pause' || event.kind === 'resume').map(event => event.time))];
@@ -58,6 +64,13 @@ export default function TelemetryCharts({ record }: { readonly record: HoveringR
                     const x = plot.valToPos(time, 'x', true);
                     ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + height); ctx.stroke();
                 }
+                const time = playhead.current;
+                if (time !== undefined && min != null && max != null && time >= min && time <= max) {
+                    const x = plot.valToPos(time, 'x', true);
+                    ctx.strokeStyle = '#287ab9';
+                    ctx.setLineDash([]);
+                    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + height); ctx.stroke();
+                }
             } finally { ctx.restore(); }
         };
 
@@ -81,6 +94,27 @@ export default function TelemetryCharts({ record }: { readonly record: HoveringR
                 hooks: { setScale: [syncScale], draw: [drawEvents] },
             }, definition.data, host);
             instances.push(plot);
+            if (onSeek) {
+                let origin: number | null = null;
+                const down = (event: PointerEvent) => { origin = event.button === 0 ? event.clientX : null; };
+                const up = (event: PointerEvent) => {
+                    if (origin !== null && Math.abs(event.clientX - origin) < 4) {
+                        onSeek(plot.posToVal(event.clientX - plot.over.getBoundingClientRect().left, 'x'));
+                    }
+                    origin = null;
+                };
+                const cancel = () => { origin = null; };
+                plot.over.addEventListener('pointerdown', down);
+                plot.over.addEventListener('pointerup', up);
+                plot.over.addEventListener('pointercancel', cancel);
+                plot.over.addEventListener('pointerleave', cancel);
+                cleanup.push(() => {
+                    plot.over.removeEventListener('pointerdown', down);
+                    plot.over.removeEventListener('pointerup', up);
+                    plot.over.removeEventListener('pointercancel', cancel);
+                    plot.over.removeEventListener('pointerleave', cancel);
+                });
+            }
             const observer = new ResizeObserver(() => {
                 if (host.clientWidth > 0) plot.setSize({ width: Math.max(240, host.clientWidth), height: 190 });
             });
@@ -89,11 +123,17 @@ export default function TelemetryCharts({ record }: { readonly record: HoveringR
         });
         charts.current = instances;
         return () => {
+            for (const remove of cleanup) remove();
             for (const observer of observers) observer.disconnect();
             for (const chart of instances) chart.destroy();
             charts.current = [];
         };
-    }, [record, definitions, first, end, syncKey]);
+    }, [record, definitions, first, end, syncKey, onSeek]);
+
+    useEffect(() => {
+        playhead.current = playheadTime;
+        for (const plot of charts.current) plot.redraw(false);
+    }, [playheadTime]);
 
     function setWindow(min: number, max: number) {
         // setScale hook synchronizes the remaining charts.
@@ -114,7 +154,7 @@ export default function TelemetryCharts({ record }: { readonly record: HoveringR
 
     return <section className="vtol-telemetry" aria-label="Графики записи">
         <h3>{record.summary.name} · телеметрия</h3>
-        <p>Выделите интервал на любом графике для увеличения. Временная шкала и курсор общие. Пунктиром отмечены паузы и изменения настроек.</p>
+        <p>Выделите интервал на любом графике для увеличения. Временная шкала и курсор общие. Пунктиром отмечены паузы и изменения настроек. {onSeek && 'Щёлкните по графику для перемотки записи. Синяя линия обозначает текущий отсчёт Replay.'}</p>
         <div className="vtol-telemetry-actions">
             <button type="button" className="secondary-button" onClick={() => pan(-1)}>← Ранее</button>
             <button type="button" className="secondary-button" onClick={() => pan(1)}>Позднее →</button>

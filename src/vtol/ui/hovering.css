@@ -51,3 +51,9 @@
 .vtol-plot-host{width:100%;min-width:0}
 .vtol-plot .u-legend{font-size:12px;font-variant-numeric:tabular-nums}
 .vtol-event-list{max-height:200px;overflow:auto;font-variant-numeric:tabular-nums}
+
+.vtol-replay{margin-top:16px;border-top:1px solid #dfe5ef;padding-top:16px}
+.vtol-replay>.vtol-stage{border-radius:8px;overflow:hidden}
+.vtol-replay-controls{padding:12px 0}
+.vtol-replay-controls>label{display:block;font-variant-numeric:tabular-nums}
+.vtol-replay-controls input[type=range]{display:block;width:100%;margin:12px 0;accent-color:#377cff}

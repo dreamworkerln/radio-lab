@@ -5,7 +5,8 @@ import { DEMO_CONFIG, DEMO_DURATION_SECONDS, HoveringDemo, type HoveringDemoStat
 import { Camera } from '../rendering/Camera.ts';
 import { SceneRenderer, type DisplayConfig } from '../rendering/SceneRenderer.ts';
 import type { PidGains } from '../../lib/PidController.ts';
-import TelemetryCharts, { type HoveringRecord } from './TelemetryCharts.tsx';
+import type { HoveringRecord } from './TelemetryCharts.tsx';
+import ReplayPanel from './ReplayPanel.tsx';
 import './hovering.css';
 
 const DEFAULT_DISPLAY: DisplayConfig = { grid: true, hitbox: true, rays: true, points: true, rayOpacity: 0.15 };
@@ -186,7 +187,7 @@ export default function HoveringPanel() {
             </aside>
         </div>
         <div className="vtol-toolbar">
-            <button type="button" className="share-button" disabled={!!error || finished}
+            <button type="button" className="share-button" disabled={!!error || finished || selectedRecord !== null}
                 onClick={() => { runtime.current?.loop.setPaused(!state.clock.paused ? true : false); refresh(); }}>
                 {state.clock.paused ? (state.clock.tick ? 'Продолжить' : 'Запустить') : 'Пауза'}
             </button>
@@ -207,7 +208,11 @@ export default function HoveringPanel() {
                 <span>{record.name} · {record.duration.toFixed(2)} с · {record.samples} отсч.</span>
                 <span>{record.reason === null ? 'Запись' : record.reason === 'completed' ? 'Завершено' : record.reason === 'reset' ? 'Остановлено сбросом' : 'Лимит отсчётов'}</span>
                 <button className="secondary-button" type="button" disabled={record.reason === null}
-                    onClick={() => setSelectedRecord(demo.recorder.read(record.id))}>Графики</button>
+                    onClick={() => {
+                        runtime.current?.loop.setPaused(true);
+                        refresh();
+                        setSelectedRecord(demo.recorder.read(record.id));
+                    }}>Replay / графики</button>
                 <button className="secondary-button" type="button" disabled={record.reason === null}
                     onClick={() => {
                         if (demo.recorder.delete(record.id) && selectedRecord?.summary.id === record.id) setSelectedRecord(null);
@@ -215,8 +220,8 @@ export default function HoveringPanel() {
                     }}>Удалить</button>
             </div>)}
             {selectedRecord && <>
-                <button className="secondary-button" type="button" onClick={() => setSelectedRecord(null)}>Закрыть графики</button>
-                <TelemetryCharts key={selectedRecord.summary.id} record={selectedRecord}/>
+                <button className="secondary-button" type="button" onClick={() => setSelectedRecord(null)}>Закрыть Replay</button>
+                <ReplayPanel key={selectedRecord.summary.id} record={selectedRecord} display={display}/>
             </>}
         </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}
