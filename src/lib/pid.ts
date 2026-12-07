@@ -1,3 +1,5 @@
+import { PidController } from './PidController.ts';
+
 /** Normalized mass-spring-damper: mass=1, damping=.8, stiffness=1.
  * Controller: parallel PID, derivative of measured error, no saturation.
  * Reference is constant from t=0; initialize previous error to avoid an artificial first-sample kick.
@@ -9,15 +11,15 @@ export const PID_DT=.01, PID_DURATION=20, PID_LOAD_TIME=10;
 export const PID_DEFAULT:PidConfig={kp:4,ki:2,kd:2,target:1,disturbance:0};
 export function simulatePid(cfg:PidConfig):PidPoint[]{
   if(Object.values(cfg).some(v=>!Number.isFinite(v))||cfg.kp<0||cfg.ki<0||cfg.kd<0)throw new RangeError('Expected finite gains and non-negative Kp, Ki, Kd');
-  let y=0,v=0,integral=0,prevError=cfg.target;
+  const controller=new PidController(cfg);
+  let y=0,v=0;
   const points:PidPoint[]=[];
   for(let n=0;n<=Math.round(PID_DURATION/PID_DT);n++){
     const t=n*PID_DT,error=cfg.target-y;
-    integral+=error*PID_DT;
-    const p=cfg.kp*error,i=cfg.ki*integral,d=cfg.kd*(error-prevError)/PID_DT,u=p+i+d;
+    const {p,i,d,output:u}=controller.update(PID_DT,error);
     const load=t>=PID_LOAD_TIME?cfg.disturbance:0;
     points.push({t,y,v,error,p,i,d,u,load});
-    v+=PID_DT*(u+load-.8*v-y);y+=PID_DT*v;prevError=error;
+    v+=PID_DT*(u+load-.8*v-y);y+=PID_DT*v;
   }
   return points;
 }
