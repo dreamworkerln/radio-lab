@@ -1,6 +1,6 @@
 import { MathInline } from './Math';
 import { useState } from 'react';
-import { CONSTELLATION, INITIAL_SEQUENCE, raisedCosine, raisedCosineResponse, sampleIQ, type Bits, type Modulation } from '../lib/qpsk';
+import { CONSTELLATION, INITIAL_SEQUENCE, raisedCosine, raisedCosineResponse, finitePulseContributions, sampleIQ, type Bits, type Modulation } from '../lib/qpsk';
 
 const blue = '#3479de', red = '#b9364c', green = '#13805d', amber = '#9b6b16', gray = '#8296ad';
 
@@ -158,4 +158,80 @@ export function IqMixerDiagram() {
     </div>
     <figcaption>Квадратурный модулятор. В основном симуляторе вычисляются только входные I(t) и Q(t).</figcaption>
   </figure>;
+}
+
+
+const overlapValues = [1,-1,1,1] as const;
+const overlapColors = [blue,red,green,'#8054ae'];
+const formatContribution = (n: number) => (Math.abs(n)<0.0005 ? 0 : n).toFixed(3);
+export function PulseOverlapDiagram({mode}: {mode:'rect'|'rc'|'sum'}) {
+  const [showParts,setShowParts]=useState(true);
+  const [cursor,setCursor]=useState(1.5);
+  const parts=(u:number)=>finitePulseContributions(u,overlapValues,0.35);
+  const sum=(u:number)=>parts(u).reduce((a,b)=>a+b,0);
+  const x=(u:number)=>66+(u+0.5)*142;
+  const y=(a:number)=>145-a*76;
+  const lo=-0.5,hi=4.5;
+  const curve=(fn:(u:number)=>number)=>Array.from({length:801},(_,i)=>{
+    const u=lo+(hi-lo)*i/800;
+    return (i?'L':'M')+x(u).toFixed(2)+','+y(fn(u)).toFixed(2);
+  }).join(' ');
+  const contributions=parts(cursor);
+  const total=contributions.reduce((a,b)=>a+b,0);
+  const title=mode==='rect'?'Прямоугольные импульсы без перекрытия':mode==='rc'?'Отдельные RC-импульсы':'Сумма RC-импульсов';
+  return <figure className={mode==='sum'?'qpsk-theory-interactive':'qpsk-theory-figure'}>
+    <div className="qpsk-overlap-heading"><strong>{title}</strong>
+      {mode==='sum'&&<label className="qpsk-overlap-check"><input type="checkbox" checked={showParts} onChange={e=>setShowParts(e.target.checked)}/>Показывать вклады отдельных символов</label>}
+    </div>
+    <div className="qpsk-plot-scroll" role="region" aria-label={title} tabIndex={0}>
+      <svg viewBox="0 0 800 305" role="img" aria-label={title}>
+        <rect width="800" height="305" rx="9" fill="#f8fafc"/>
+        {overlapValues.map((a,k)=><g key={k}>
+          <rect x={x(k)} y="36" width="142" height="229" fill={overlapColors[k]} opacity=".045"/>
+          <text x={x(k+.5)} y="23" textAnchor="middle" fill={overlapColors[k]} fontSize="16">Символ {k+1}: {a>0?'+1':'−1'}</text>
+        </g>)}
+        {[0,1,2,3,4].map(u=><g key={u}><line x1={x(u)} x2={x(u)} y1="36" y2="265" stroke="#b8c9da" strokeDasharray="4 5"/><text x={x(u)} y="283" fontSize="15" textAnchor="middle" fill="#49627f">{u}</text></g>)}
+        {[-1,0,1].map(a=><g key={a}><line x1="66" x2="776" y1={y(a)} y2={y(a)} stroke={a===0?gray:'#d4dfe9'}/><text x="54" y={y(a)+5} fontSize="15" textAnchor="end" fill="#49627f">{a>0?'+1':a}</text></g>)}
+        <text x="776" y="301" textAnchor="end" fontSize="15" fill="#49627f">t / Tₛ</text>
+        {mode==='rect'?overlapValues.map((a,k)=><path key={k} d={'M'+x(k)+','+y(0)+'V'+y(a)+'H'+x(k+1)+'V'+y(0)} fill="none" stroke={overlapColors[k]} strokeWidth="3"/>):<>
+          {(mode==='rc'||showParts)&&overlapValues.map((a,k)=><path key={k} d={curve(u=>parts(u)[k])} stroke={overlapColors[k]} fill="none" strokeWidth={mode==='rc'?2.8:1.9} opacity={mode==='rc'?1:.58}/>)}
+          {mode==='sum'&&<>
+            <path d={curve(sum)} fill="none" stroke="#20364f" strokeWidth="3.2"/>
+            {overlapValues.map((a,k)=><g key={k}><line x1={x(k+.5)} x2={x(k+.5)} y1="36" y2="265" stroke="#13805d" strokeDasharray="3 5" opacity=".6"/><circle cx={x(k+.5)} cy={y(sum(k+.5))} r="5" fill={green} stroke="#fff" strokeWidth="1.5"/></g>)}
+            <line x1={x(cursor)} x2={x(cursor)} y1="36" y2="265" stroke={amber} strokeWidth="2"/>
+            {showParts&&contributions.map((a,k)=><circle key={k} cx={x(cursor)} cy={y(a)} r="3.8" fill={overlapColors[k]}/>)}
+            <circle cx={x(cursor)} cy={y(total)} r="6" fill={amber} stroke="#fff" strokeWidth="1.5"/>
+          </>}
+        </>}
+      </svg>
+    </div>
+    {(mode!=='sum'||showParts)&&<div className="qpsk-plot-legend">{overlapColors.map((c,k)=><span key={k}><i style={{background:c}}/>Импульс {k+1}</span>)}</div>}
+    {mode==='sum'&&<>
+      <div className="qpsk-plot-legend"><span><i style={{background:'#20364f'}}/>Результирующий сигнал</span><span><i style={{background:green}}/>Центры символов</span><span><i style={{background:amber}}/>Курсор</span></div>
+      <div className="qpsk-overlap-controls">
+        <label>Момент измерения t / Tₛ: <output>{cursor.toFixed(2)}</output><input type="range" min="0" max="4" step="0.01" value={cursor} onChange={e=>setCursor(Number(e.target.value))}/></label>
+        <div className="qpsk-overlap-buttons">{overlapValues.map((_,k)=><button type="button" key={k} onClick={()=>setCursor(k+.5)}>Центр {k+1}</button>)}</div>
+      </div>
+      <div className="qpsk-overlap-readouts" aria-live="polite">
+        {contributions.map((a,k)=><div key={k}><small>Вклад {k+1}</small><strong style={{color:overlapColors[k]}}>{formatContribution(a)}</strong></div>)}
+        <div className="qpsk-overlap-total"><small>Сумма</small><strong>{formatContribution(total)}</strong></div>
+      </div>
+    </>}
+    <figcaption>{mode==='rect'?'Импульсы занимают собственные интервалы; каждый новый символ начинается через Tₛ.':mode==='rc'?'Четыре импульса с β = 0.35, взвешенные на +1, −1, +1, +1. Цветные кривые перекрываются.':'Сумма четырёх взвешенных RC-импульсов. В центрах вклад остальных символов равен нулю. Ползунок и кнопки изменяют только эту иллюстрацию.'}</figcaption>
+  </figure>;
+}
+
+export function OverlapAnalogy() {
+  const sinc=(u:number)=>Math.abs(u)<1e-10?1:Math.sin(Math.PI*u)/(Math.PI*u);
+  const colors=[blue,green,red];
+  return <div className="qpsk-theory-comparison">
+    {(['ofdm','rc'] as const).map(mode=><figure className="qpsk-theory-figure" key={mode}>
+      <strong>{mode==='ofdm'?'OFDM — перекрытие по частоте':'RC — перекрытие во времени'}</strong>
+      <Plot title={mode==='ofdm'?'Нормированные sinc-спектры поднесущих':'Сдвинутые RC-импульсы'} xlabel={mode==='ofdm'?'(f − f₀) / Δf':'t / Tₛ'} ylabel={mode==='ofdm'?'Нормированная амплитуда':'Амплитуда'} xmin={-2} xmax={4} ymin={-.3} ymax={1.08}
+        xticks={[-2,-1,0,1,2,3,4]} yticks={[-.25,0,.5,1]}
+        curves={[0,1,2].map((n,i)=>({name:(mode==='ofdm'?'Поднесущая ':'Импульс ')+(n+1),color:colors[i],value:(u:number)=>mode==='ofdm'?sinc(u-n):raisedCosine(u-n,.35)}))}
+        markers={[0,1,2].map((n,i)=>({x:n,y:1,color:colors[i]}))}/>
+      <figcaption>{mode==='ofdm'?'Идеализированные действительные sinc-огибающие спектров при прямоугольном временном окне (без фазового множителя); нули совпадают с центрами соседних поднесущих.':'Три RC-импульса с β = 0.35, сдвинутые на один символьный интервал; нули совпадают с центрами соседних импульсов.'}</figcaption>
+    </figure>)}
+  </div>;
 }

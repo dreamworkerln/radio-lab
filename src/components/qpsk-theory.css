@@ -38,3 +38,21 @@
   .qpsk-bit-example small{font-size:11px}
   .qpsk-bit-example strong{font-size:22px}
 }
+
+.qpsk-overlap-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.qpsk-overlap-check{display:flex;align-items:center;gap:8px;font-size:.85em;color:#49627f;cursor:pointer}
+.qpsk-overlap-check input{width:18px;height:18px;accent-color:#3479de}
+.qpsk-overlap-controls{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+.qpsk-overlap-controls label{display:flex;flex-direction:column;gap:6px;font-size:.85em}
+.qpsk-overlap-controls output{color:#2466bd;font-weight:700;font-variant-numeric:tabular-nums}
+.qpsk-overlap-controls input{width:100%;min-height:24px;accent-color:#3479de;cursor:pointer}
+.qpsk-overlap-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.qpsk-overlap-buttons button{font:inherit;font-size:.75em;color:#355376;background:white;border:1px solid #cbd7e8;border-radius:7px;padding:8px 10px}
+.qpsk-overlap-buttons button:focus-visible{outline:2px solid #76aeff;outline-offset:2px}
+.qpsk-overlap-readouts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}
+.qpsk-overlap-readouts>div{border:1px solid #d5e1ee;background:#fff;border-radius:8px;text-align:center;padding:8px 4px;min-width:0}
+.qpsk-overlap-readouts small,.qpsk-overlap-readouts strong{display:block;font-variant-numeric:tabular-nums}
+.qpsk-overlap-readouts small{font-size:.72em;color:#49627f}
+.qpsk-overlap-readouts strong{font-size:.95em}
+.qpsk-overlap-readouts .qpsk-overlap-total{background:#e8f1ff;border-color:#a6c4ee}
+@media(max-width:740px){.qpsk-overlap-controls{grid-template-columns:1fr}.qpsk-overlap-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.qpsk-overlap-total{grid-column:1/-1}}

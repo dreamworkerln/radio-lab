@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONSTELLATION, INITIAL_SEQUENCE, flipBit, raisedCosine, raisedCosineResponse, sampleIQ, parseSharedParams } from '../src/lib/qpsk.ts';
+import { CONSTELLATION, INITIAL_SEQUENCE, flipBit, raisedCosine, raisedCosineResponse, finitePulseContributions, sampleIQ, parseSharedParams } from '../src/lib/qpsk.ts';
 
 const close = (a, b, error = 0.0001) => assert.ok(Math.abs(a - b) < error, `${a} != ${b}`);
 
@@ -100,4 +100,18 @@ test('ideal RC response has the expected passband, transition and stopband', () 
   }
   assert.throws(() => raisedCosineResponse(0, 0), RangeError);
   assert.throws(() => raisedCosineResponse(Infinity, 0.35), RangeError);
+});
+
+test('finite four-symbol example has zero ISI at each center and overlapping contributions between centers', () => {
+  const values = [1,-1,1,1];
+  for (const beta of [0.1,0.35,1]) {
+    values.forEach((value,k)=>{
+      const parts=finitePulseContributions(k+0.5,values,beta);
+      parts.forEach((p,n)=>close(p,n===k?value:0));
+      close(parts.reduce((a,b)=>a+b,0),value);
+    });
+  }
+  const between=finitePulseContributions(1,values,0.35);
+  assert.ok(Math.abs(between[0])>0.1 && Math.abs(between[1])>0.1);
+  close(between[0],-between[1]);
 });

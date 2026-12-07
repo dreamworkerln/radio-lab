@@ -111,3 +111,8 @@ export function parseSharedParams(search: string) {
     ? Math.max(0, Math.min(symbols.length, candidateTime)) : 2.07;
   return { symbols, beta, mode, modulation, t };
 }
+
+/** Four-symbol teaching example; unlike sampleIQ, the input is not repeated. */
+export function finitePulseContributions(u: number, values: readonly number[], beta: number): number[] {
+  return values.map((value, k) => value * raisedCosine(u - k - 0.5, beta));
+}
