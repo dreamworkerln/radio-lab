@@ -123,6 +123,31 @@ export class FlightRecorder<State extends TimedState, Metadata> {
             samples: record.samples, events: record.events });
     }
 
+    /** Принимает завершённую запись после проверки её формата. Новый локальный ID. */
+    importCompleted(source: ExperimentRecord<State, Metadata>): number | null {
+        if (this.records.length >= this.maxRecords) return null;
+        const { summary, samples, metadata, events } = source;
+        const name = summary.name.trim();
+        if (!summary.reason || !name || name.length > 120 || !samples.length
+            || samples.length > this.maxSamples || summary.samples !== samples.length) {
+            throw new RangeError('Invalid completed record');
+        }
+        for (let i = 0; i < samples.length; i++) {
+            this.validateClock(samples[i]);
+            if (i > 0 && (samples[i].clock.tick !== samples[i - 1].clock.tick + 1
+                || samples[i].clock.time <= samples[i - 1].clock.time)) {
+                throw new RangeError('Expected consecutive model samples');
+            }
+        }
+        const record: MutableRecord<State, Metadata> = {
+            id: this.nextId, name, reason: summary.reason, metadata: structuredClone(metadata),
+            samples: structuredClone([...samples]), events: structuredClone([...events]),
+        };
+        this.records.push(record);
+        this.nextId++;
+        return record.id;
+    }
+
     rename(id: number, name: string): boolean {
         const record = this.records.find(item => item.id === id);
         const trimmed = name.trim();

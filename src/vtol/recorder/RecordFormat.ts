@@ -1,0 +1,112 @@
+import type { ExperimentRecord, EndReason } from './FlightRecorder.ts';
+import type { HoveringDemoState, RecordingMetadata } from '../application/HoveringDemo.ts';
+
+export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
+export const RECORD_FORMAT = 'radio-lab.hovering';
+export const RECORD_VERSION = 1;
+export const MAX_RECORD_BYTES = 32 * 1024 * 1024;
+const MAX_SAMPLES = 30_001;
+const MAX_EVENTS = 100_000;
+
+function requireValid(value: unknown, message: string): asserts value {
+    if (!value) throw new RangeError(message);
+}
+function object(value: unknown): Record<string, unknown> {
+    requireValid(value !== null && typeof value === 'object' && !Array.isArray(value), 'Ожидался объект JSON.');
+    return value as Record<string, unknown>;
+}
+function numeric(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1e12;
+}
+function numbers(value: Record<string, unknown>, keys: readonly string[]): void {
+    requireValid(keys.every(key => numeric(value[key])), 'Некорректное числовое поле записи.');
+}
+function speed(value: unknown): boolean {
+    return [0.1, 0.25, 0.5, 1, 2, 5, 10].some(item => item === value);
+}
+function gains(value: unknown): void {
+    const g = object(value);
+    requireValid(['kp', 'ki', 'kd'].every(key => { const n = g[key]; return numeric(n) && n >= 0; }), 'Некорректные коэффициенты.');
+}
+function reason(value: unknown): value is EndReason {
+    return value === 'completed' || value === 'reset' || value === 'sample-limit';
+}
+
+/** V1 поддерживает только записи текущего плоского учебного стенда. */
+export function decodeRecord(text: string): HoveringRecord {
+    requireValid(new TextEncoder().encode(text).byteLength <= MAX_RECORD_BYTES, 'Файл превышает 32 МиБ.');
+    const root = object(JSON.parse(text));
+    requireValid(root.format === RECORD_FORMAT && root.version === RECORD_VERSION, 'Неподдерживаемый формат или версия записи.');
+    const record = object(root.record);
+    const summary = object(record.summary);
+    const metadata = object(record.metadata);
+    const config = object(metadata.config);
+    const clockConfig = object(config.clock);
+    const plant = object(config.plant);
+    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 8 && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && metadata.target === 1,
+        'Версия 1 поддерживает только текущую конфигурацию учебного стенда.');
+    gains(metadata.initialGains);
+    requireValid(typeof summary.id === 'number' && Number.isSafeInteger(summary.id) && summary.id > 0 && typeof summary.name === 'string' && summary.name.trim().length > 0 && summary.name.length <= 120 && reason(summary.reason), 'Некорректное имя или статус записи.');
+    const samples = record.samples;
+    const events = record.events;
+    requireValid(Array.isArray(samples) && samples.length > 0 && samples.length <= MAX_SAMPLES && summary.samples === samples.length, 'Некорректное число отсчётов.');
+    requireValid(Array.isArray(events) && events.length >= 2 && events.length <= MAX_EVENTS, 'Некорректное число событий.');
+    const times: number[] = [];
+    for (let i = 0; i < samples.length; i++) {
+        const sample = object(samples[i]);
+        const clock = object(sample.clock);
+        requireValid(clock.tick === i && clock.dt === clockConfig.dt && clock.time === i * 0.01 && typeof clock.paused === 'boolean' && speed(clock.timeScale), 'Нарушена шкала времени.');
+        times.push(i * 0.01);
+        requireValid(sample.target === metadata.target && typeof sample.finished === 'boolean' && numeric(sample.force), 'Некорректное состояние эксперимента.');
+        const state = object(sample.plant);
+        numbers(state, ['centerY', 'velocity']);
+        requireValid(typeof state.supported === 'boolean', 'Некорректное состояние опоры.');
+        if (sample.distances !== null) {
+            requireValid(Array.isArray(sample.distances) && sample.distances.length === 1 && numeric(sample.distances[0]), 'Некорректное измерение.');
+        }
+        if (sample.pid !== null) {
+            const pid = object(sample.pid);
+            requireValid(i > 0 && pid.time === times[i - 1] && numeric(pid.measured), 'Некорректное время регулятора.');
+            gains(pid.gains);
+            numbers(object(pid.state), ['error', 'integral', 'derivative', 'p', 'i', 'd', 'output']);
+        }
+    }
+    requireValid(summary.duration === times[times.length - 1], 'Некорректная длительность записи.');
+    let previousTick = -1;
+    for (let i = 0; i < events.length; i++) {
+        const event = object(events[i]);
+        const tick = event.tick;
+        requireValid(typeof tick === 'number' && Number.isSafeInteger(tick) && tick >= previousTick && tick >= 0 && tick < times.length && event.time === times[tick], 'Некорректная отметка события.');
+        previousTick = tick;
+        if (i === 0) requireValid(event.kind === 'start' && tick === 0, 'Нет события запуска.');
+        else if (i === events.length - 1) requireValid(event.kind === 'finish' && tick === times.length - 1 && event.detail === summary.reason, 'Нет корректного завершения.');
+        else if (event.kind === 'settings') {
+            const detail = object(event.detail);
+            if ('gains' in detail) gains(detail.gains);
+            else requireValid(speed(detail.timeScale), 'Некорректное изменение настроек.');
+        } else requireValid(event.kind === 'pause' || event.kind === 'resume', 'Неизвестный тип события.');
+    }
+    // Поля, используемые Replay и графиками, проверены; ID назначает хранилище.
+    return record as unknown as HoveringRecord;
+}
+
+export function encodeRecord(record: HoveringRecord): string {
+    requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
+    const text = JSON.stringify({ format: RECORD_FORMAT, version: RECORD_VERSION, record });
+    decodeRecord(text);
+    return text;
+}
+
+/** CSV сохраняет время снимка и отдельное время PID. Пропуски — пустые ячейки. */
+export function encodeCsv(record: HoveringRecord): string {
+    requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
+    const header = 'tick,time_s,center_y_m,measurement_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd';
+    const rows = record.samples.map(sample => {
+        const pid = sample.pid;
+        return [sample.clock.tick, sample.clock.time, sample.plant.centerY, sample.distances?.[0], sample.target,
+            sample.plant.velocity, Number(sample.plant.supported), sample.force, sample.clock.timeScale,
+            pid?.time, pid?.state.error, pid?.state.integral, pid?.state.derivative, pid?.state.p, pid?.state.i,
+            pid?.state.d, pid?.state.output, pid?.gains.kp, pid?.gains.ki, pid?.gains.kd].join(',');
+    });
+    return [header, ...rows].join('\r\n') + '\r\n';
+}

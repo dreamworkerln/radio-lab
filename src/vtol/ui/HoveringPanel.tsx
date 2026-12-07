@@ -7,6 +7,7 @@ import { SceneRenderer, type DisplayConfig } from '../rendering/SceneRenderer.ts
 import type { PidGains } from '../../lib/PidController.ts';
 import type { HoveringRecord } from './TelemetryCharts.tsx';
 import ReplayPanel from './ReplayPanel.tsx';
+import { decodeRecord, encodeRecord, encodeCsv, MAX_RECORD_BYTES } from '../recorder/RecordFormat.ts';
 import './hovering.css';
 
 const DEFAULT_DISPLAY: DisplayConfig = { grid: true, hitbox: true, rays: true, points: true, rayOpacity: 0.15 };
@@ -48,6 +49,9 @@ export default function HoveringPanel() {
     const [error, setError] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
     const [selectedRecord, setSelectedRecord] = useState<HoveringRecord | null>(null);
+    const [recordStatus, setRecordStatus] = useState('');
+    const [renameId, setRenameId] = useState<number | null>(null);
+    const [renameName, setRenameName] = useState('');
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const runtime = useRef<Runtime | null>(null);
     const { display, gains } = preferences;
@@ -136,6 +140,53 @@ export default function HoveringPanel() {
     const refresh = () => setState(demo.getState());
     const records = demo.recorder.list();
 
+    async function importJson(file: File) {
+        try {
+            if (file.size > MAX_RECORD_BYTES) throw new RangeError('Файл превышает 32 МиБ.');
+            const record = decodeRecord(await file.text());
+            const id = demo.recorder.importCompleted(record);
+            if (id === null) throw new RangeError('Хранилище заполнено.');
+            refresh();
+            setRecordStatus('Запись импортирована.');
+        } catch (cause) {
+            setRecordStatus('Импорт не выполнен: ' + (cause instanceof Error ? cause.message : 'некорректный файл'));
+        }
+    }
+
+    function exportRecord(id: number, format: 'json' | 'csv') {
+        try {
+            const record = demo.recorder.read(id);
+            if (!record) throw new RangeError('Запись не найдена.');
+            const text = format === 'json' ? encodeRecord(record) : encodeCsv(record);
+            const url = URL.createObjectURL(new Blob([text], {
+                type: format === 'json' ? 'application/json' : 'text/csv;charset=utf-8',
+            }));
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = 'hovering-' + id + '.' + format;
+            document.body.appendChild(anchor);
+            try { anchor.click(); }
+            finally {
+                anchor.remove();
+                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+            setRecordStatus('Файл подготовлен: ' + anchor.download);
+        } catch (cause) {
+            setRecordStatus('Экспорт не выполнен: ' + (cause instanceof Error ? cause.message : 'ошибка записи'));
+        }
+    }
+
+    function applyRename(id: number) {
+        if (!demo.recorder.rename(id, renameName)) {
+            setRecordStatus('Введите имя длиной от 1 до 120 символов.');
+            return;
+        }
+        if (selectedRecord?.summary.id === id) setSelectedRecord(null);
+        setRenameId(null);
+        setRecordStatus('Имя сохранено.');
+        refresh();
+    }
+
     return <section className="lab vtol-panel" aria-label="Учебный стенд Hovering">
         <header className="vtol-panel-header">
             <div><h2>Hovering · отладочная сцена</h2><p>Учебный эксперимент с обратной связью</p></div>
@@ -202,10 +253,27 @@ export default function HoveringPanel() {
         </div>
         <section className="vtol-recorder" aria-label="Записи экспериментов">
             <h3>Flight Recorder</h3>
+            <label className="vtol-import">Импорт записи JSON
+                <input type="file" accept=".json,application/json" disabled={records.length >= 10}
+                    onChange={event => {
+                        const file = event.target.files?.[0];
+                        event.target.value = '';
+                        if (file) void importJson(file);
+                    }}/>
+            </label>
+            <p role="status">{recordStatus}</p>
             <p>Записей в текущем сеансе: {records.length} / 10. {demo.recorder.activeId !== null ? 'Запись активна.' : 'Нет активной записи.'}</p>
             {records.length >= 10 && <p>Хранилище заполнено. Для новой записи удалите завершённый эксперимент и начните новый.</p>}
             {records.map(record => <div className="vtol-record-row" key={record.id}>
                 <span>{record.name} · {record.duration.toFixed(2)} с · {record.samples} отсч.</span>
+                {renameId === record.id && <form className="vtol-rename" onSubmit={event => {
+                    event.preventDefault(); applyRename(record.id);
+                }}>
+                    <input aria-label="Новое имя записи" maxLength={120} required value={renameName}
+                        onChange={event => setRenameName(event.target.value)}/>
+                    <button className="secondary-button" type="submit">Сохранить</button>
+                    <button className="secondary-button" type="button" onClick={() => setRenameId(null)}>Отмена</button>
+                </form>}
                 <span>{record.reason === null ? 'Запись' : record.reason === 'completed' ? 'Завершено' : record.reason === 'reset' ? 'Остановлено сбросом' : 'Лимит отсчётов'}</span>
                 <button className="secondary-button" type="button" disabled={record.reason === null}
                     onClick={() => {
@@ -214,7 +282,14 @@ export default function HoveringPanel() {
                         setSelectedRecord(demo.recorder.read(record.id));
                     }}>Replay / графики</button>
                 <button className="secondary-button" type="button" disabled={record.reason === null}
+                    onClick={() => exportRecord(record.id, 'json')}>JSON</button>
+                <button className="secondary-button" type="button" disabled={record.reason === null}
+                    onClick={() => exportRecord(record.id, 'csv')}>CSV</button>
+                <button className="secondary-button" type="button" disabled={record.reason === null}
+                    onClick={() => { setRenameId(record.id); setRenameName(record.name); }}>Переименовать</button>
+                <button className="secondary-button" type="button" disabled={record.reason === null}
                     onClick={() => {
+                        if (renameId === record.id) setRenameId(null);
                         if (demo.recorder.delete(record.id) && selectedRecord?.summary.id === record.id) setSelectedRecord(null);
                         refresh();
                     }}>Удалить</button>

@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FlightRecorder } from '../src/vtol/recorder/FlightRecorder.ts';
+import { RECORD_FORMAT, RECORD_VERSION, decodeRecord, encodeRecord, encodeCsv } from '../src/vtol/recorder/RecordFormat.ts';
+
+function fixture() {
+    const gains = { kp: 0, ki: 0, kd: 0 };
+    const metadata = { config: { clock: { dt: 0.01 }, plant: { mass: 1, gravity: 8, drag: 0.1, radius: 0.5, groundY: 0 } }, target: 1, initialGains: gains };
+    const recorder = new FlightRecorder();
+    const initial = { clock: { tick: 0, time: 0, dt: 0.01, paused: false, timeScale: 1 }, plant: { centerY: 0.5, velocity: 0, supported: true }, distances: null, target: 1, pid: null, finished: false, force: 0 };
+    const id = recorder.start(initial, metadata);
+    recorder.append({ ...initial, clock: { ...initial.clock, tick: 1, time: 0.01 }, distances: [0], pid: { time: 0, measured: 0, gains, state: { error: 1, integral: 0.01, derivative: 0, p: 0, i: 0, d: 0, output: 0 } } });
+    recorder.event('settings', { gains });
+    recorder.finish('reset');
+    return recorder.read(id);
+}
+const raw = record => JSON.stringify({ format: RECORD_FORMAT, version: RECORD_VERSION, record });
+
+test('JSON round trip preserves samples, metadata and events', () => {
+    const record = fixture();
+    const decoded = decodeRecord(encodeRecord(record));
+    assert.deepEqual(decoded, JSON.parse(JSON.stringify(record)));
+    assert.equal(decoded.samples[0].distances, null);
+    assert.equal(decoded.samples[1].pid.time, 0);
+});
+
+test('unknown version, incomplete records and corrupt samples/events are rejected', () => {
+    const record = fixture();
+    assert.throws(() => decodeRecord(JSON.stringify({ format: RECORD_FORMAT, version: 2, record })), RangeError);
+    assert.throws(() => encodeRecord({ ...record, summary: { ...record.summary, reason: null } }), RangeError);
+    for (const corrupt of [r => { r.samples[1].clock.time = 0; }, r => { r.samples[1].plant.centerY = 'bad'; }, r => { r.samples[1].pid.time = 0.01; }, r => { r.events[1].tick = 50; }, r => { r.metadata.config.plant.radius = 0; }, r => { r.summary.samples = 999; }]) {
+        const copy = structuredClone(record); corrupt(copy);
+        assert.throws(() => decodeRecord(raw(copy)), RangeError);
+    }
+});
+
+test('CSV preserves separate timestamps, blank fields and numeric zero', () => {
+    const [header, initial, next] = encodeCsv(fixture()).trimEnd().split('\r\n').map(row => row.split(','));
+    assert.equal(initial.length, header.length);
+    assert.equal(next.length, header.length);
+    assert.equal(initial[header.indexOf('measurement_m')], '');
+    assert.equal(next[header.indexOf('measurement_m')], '0');
+    assert.equal(next[header.indexOf('time_s')], '0.01');
+    assert.equal(next[header.indexOf('pid_time_s')], '0');
+});
+
+test('import creates independent local IDs without replacing active records', () => {
+    const recorder = new FlightRecorder(3, 2);
+    const record = decodeRecord(encodeRecord(fixture()));
+    const active = recorder.start(record.samples[0], record.metadata);
+    const imported = recorder.importCompleted(record);
+    assert.notEqual(active, imported);
+    assert.equal(recorder.activeId, active);
+    assert.equal(recorder.importCompleted(record), null);
+    assert.equal(recorder.rename(imported, '  Saved  '), true);
+    assert.equal(recorder.read(imported).summary.name, 'Saved');
+    record.samples[1].plant.centerY = 99;
+    assert.equal(recorder.read(imported).samples[1].plant.centerY, 0.5);
+    assert.equal(recorder.list().length, 2);
+});
