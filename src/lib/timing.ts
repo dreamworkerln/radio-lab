@@ -153,7 +153,7 @@ export function makeEyeSegments(
   decisions: readonly Pick<Decision, 'symbol' | 'sampleIndex'>[],
   sps: number,
   alignment: EyeAlignment,
-  maxSegments = 34,
+  maxSegments = 32,
   pointsPerSymbol = 32,
 ): EyeSegment[] {
   if (!Number.isFinite(sps) || sps < 2 ||

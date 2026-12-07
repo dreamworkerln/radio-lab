@@ -161,11 +161,11 @@ export default function TimingLab() {
   const maxFrame = simulation.decisions.length - 1;
   const current = simulation.decisions[Math.min(frame, maxFrame)];
   const seenDecisions = simulation.decisions.slice(0, frame + 1);
-  const span = 34 * config.sps;
+  const span = 32 * config.sps;
   const adcCloud = simulation.adc.filter(sample =>
     sample.n <= current.sampleIndex && sample.n >= current.sampleIndex - span
   );
-  const recoveredCloud = seenDecisions.slice(-34);
+  const recoveredCloud = seenDecisions.slice(-32);
   const errors = seenDecisions.slice(20).filter(d => d.bits !== d.detected).length;
   const measured = Math.max(0, seenDecisions.length - 20);
   const recent = seenDecisions.slice(-12);

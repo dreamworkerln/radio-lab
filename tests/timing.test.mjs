@@ -66,18 +66,18 @@ test('recovered eye center equals actual Gardner output for both SPS values', ()
   for (const sps of [4, 8]) {
     const data = simulateTiming({ sps, delay: 0.35, ppm: 500, snrDb: 23, beta: 0.35 });
     const decisions = data.decisions.slice(0, 60);
-    const eye = makeEyeSegments(data.adc, decisions, sps, 'recovered', 34);
-    assert.equal(eye.length, 34);
+    const eye = makeEyeSegments(data.adc, decisions, sps, 'recovered', 32);
+    assert.equal(eye.length, 32);
     for (const [j, segment] of eye.entries()) {
-      const decision = decisions[j + 26];
+      const decision = decisions[j + 28];
       assert.equal(segment.symbol, decision.symbol);
       near(segment.centerIndex, decision.sampleIndex);
       near(segment.samples[32].i, decision.i);
       near(segment.samples[32].q, decision.q);
     }
-    const nominal = makeEyeSegments(data.adc, decisions, sps, 'nominal', 34);
+    const nominal = makeEyeSegments(data.adc, decisions, sps, 'nominal', 32);
     assert.deepEqual(nominal.map(s => s.symbol), eye.map(s => s.symbol));
-    near(nominal[33].centerIndex, (decisions[59].symbol + 0.5) * sps);
+    near(nominal[31].centerIndex, (decisions[59].symbol + 0.5) * sps);
   }
 });
 test('eye windows avoid out-of-range interpolation and exclude future decisions', () => {

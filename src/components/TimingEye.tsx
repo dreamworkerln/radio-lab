@@ -72,7 +72,7 @@ export default function TimingEye({ adc, decisions, current, sps }: {
   adc: readonly AdcSample[]; decisions: readonly Decision[]; current: Decision; sps: number;
 }) {
   const [alignment, setAlignment] = useState<EyeAlignment>('nominal');
-  const [limit, setLimit] = useState(34);
+  const [limit, setLimit] = useState(32);
   const [showReference, setShowReference] = useState(true);
   const segments = useMemo(() => makeEyeSegments(adc, decisions, sps, alignment, limit),
     [adc, decisions, sps, alignment, limit]);
@@ -95,7 +95,7 @@ export default function TimingEye({ adc, decisions, current, sps }: {
         </label>
         <label>Количество фрагментов
           <select value={limit} onChange={event => setLimit(Number(event.target.value))}>
-            <option value={16}>16</option><option value={34}>34</option><option value={64}>64</option>
+            <option value={16}>16</option><option value={32}>32</option><option value={64}>64</option>
           </select>
         </label>
         <label className="timing-eye-check">
