@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONSTELLATION, INITIAL_SEQUENCE, flipBit, raisedCosine, sampleIQ, parseSharedParams } from '../src/lib/qpsk.ts';
+import { CONSTELLATION, INITIAL_SEQUENCE, flipBit, raisedCosine, raisedCosineResponse, sampleIQ, parseSharedParams } from '../src/lib/qpsk.ts';
 
 const close = (a, b, error = 0.0001) => assert.ok(Math.abs(a - b) < error, `${a} != ${b}`);
 
@@ -82,4 +82,22 @@ test('shared configuration validates input', () => {
   assert.equal(parseSharedParams('?bits=abc&beta=9&t=NaN').beta, 0.35);
   assert.equal(parseSharedParams('?mod=oqpsk').modulation, 'oqpsk');
   assert.equal(parseSharedParams('?mod=unknown').modulation, 'qpsk');
+});
+
+test('ideal RC response has the expected passband, transition and stopband', () => {
+  for (const beta of [0.1, 0.35, 0.5, 1]) {
+    const pass = (1 - beta) / 2;
+    const stop = (1 + beta) / 2;
+    close(raisedCosineResponse(0, beta), 1);
+    close(raisedCosineResponse(pass, beta), 1);
+    close(raisedCosineResponse(0.5, beta), 0.5);
+    close(raisedCosineResponse(stop, beta), 0);
+    close(raisedCosineResponse(stop + 0.01, beta), 0);
+    for (const f of [0, 0.2, 0.5, 0.7, 1]) {
+      close(raisedCosineResponse(f, beta), raisedCosineResponse(-f, beta));
+      close(raisedCosineResponse(f, beta) + raisedCosineResponse(1-f, beta), 1);
+    }
+  }
+  assert.throws(() => raisedCosineResponse(0, 0), RangeError);
+  assert.throws(() => raisedCosineResponse(Infinity, 0.35), RangeError);
 });

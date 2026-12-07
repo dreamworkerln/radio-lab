@@ -1,0 +1,40 @@
+/* Additional components for the TX theory. Shared article typography comes from timing-theory.css. */
+.qpsk-theory figure{margin:22px 0}
+.qpsk-theory figcaption{font-size:.82em;line-height:1.55;color:#58718d;margin-top:8px}
+.qpsk-theory-figure,.qpsk-theory-interactive{border:1px solid #d5e1ee;border-radius:12px;background:#f8fafc;padding:18px 20px;min-width:0}
+.qpsk-theory-figure svg,.qpsk-theory-interactive svg{display:block;width:100%;height:auto;max-width:900px;margin:0 auto}
+.qpsk-theory .qpsk-compact-figure{max-width:640px;margin-left:auto;margin-right:auto}
+.qpsk-compact-figure svg{max-width:520px}
+.qpsk-plot-scroll{max-width:100%;overflow-x:auto}
+.qpsk-plot-scroll:focus-visible,.qpsk-theory .theory-formula:focus-visible{outline:2px solid #76aeff;outline-offset:3px}
+.qpsk-plot-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
+.qpsk-plot-heading label{display:flex;flex-direction:column;gap:8px;min-width:230px;max-width:100%;flex:0 1 370px;font-size:16px}
+.qpsk-plot-heading output{font-variant-numeric:tabular-nums;font-weight:700;color:#2466bd}
+.qpsk-plot-heading input{width:100%;min-height:24px;accent-color:#3479de;cursor:pointer}
+.qpsk-plot-legend,.qpsk-theory-values{display:flex;flex-wrap:wrap;gap:10px 24px;font-size:.85em;color:#49627f}
+.qpsk-plot-legend span{display:inline-flex;align-items:center;gap:7px}
+.qpsk-plot-legend i{display:inline-block;width:12px;height:4px;border-radius:2px}
+.qpsk-theory-values{margin-top:12px}
+.qpsk-theory-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.qpsk-theory-comparison figure{margin:0}
+.qpsk-theory-chain{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.85em}
+.qpsk-chain-stage{display:flex;align-items:center;gap:10px}
+.qpsk-chain-arrow{color:#7890ab}
+.qpsk-chain-node{border:1px solid #c9d6e4;border-radius:8px;background:#edf2f7;padding:10px 13px;font-weight:650}
+.qpsk-chain-node.tx{border-color:#a6c4ee;color:#265ca8;background:#e8f1ff}
+.qpsk-chain-node.rx{border-color:#a7d6c3;color:#216b52;background:#e9f6ef}
+.qpsk-bit-example{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:720px}
+.qpsk-bit-example>div{border:1px solid #d5e1ee;background:#f8fafc;padding:12px;text-align:center;border-radius:8px}
+.qpsk-bit-example small,.qpsk-bit-example strong{display:block}
+.qpsk-bit-example strong{font-size:26px;font-variant-numeric:tabular-nums}
+.qpsk-bit-example small{font-size:13px;color:#49627f}
+@media(max-width:740px){
+  .qpsk-theory-figure,.qpsk-theory-interactive{padding:12px}
+  .qpsk-plot-scroll svg{min-width:620px}
+  .qpsk-theory-comparison{grid-template-columns:minmax(0,1fr)}
+  .qpsk-plot-heading label{min-width:0;flex:1 1 100%;font-size:15px}
+  .qpsk-bit-example{gap:5px}
+  .qpsk-bit-example>div{padding:7px 3px}
+  .qpsk-bit-example small{font-size:11px}
+  .qpsk-bit-example strong{font-size:22px}
+}

@@ -1,5 +1,6 @@
 import SiteHeader from './components/SiteHeader';
 import QpskLab from './components/QpskLab';
+import QpskTheory from './components/QpskTheory';
 
 const base = import.meta.env.BASE_URL;
 
@@ -17,6 +18,7 @@ export default function QpskPage() {
         <p>Выберите QPSK или OQPSK. Изменяйте последовательность битов, параметры формирования импульсов и положение временного курсора. Сравните траектории на фазовой плоскости и графики I(t) и Q(t).</p>
       </section>
       <QpskLab />
+      <QpskTheory />
       <footer className="footer"><span>Radio Lab · QPSK / OQPSK</span><a href={base + 'constellations/'}>← Все созвездия</a></footer>
     </main>
   );

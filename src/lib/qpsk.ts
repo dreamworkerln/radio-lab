@@ -36,6 +36,19 @@ export function raisedCosine(x: number, beta: number): number {
   return sinc(x) * Math.cos(Math.PI * beta * x) / denominator;
 }
 
+/** Ideal RC frequency response, normalized to H(0)=1 and f/Rs. */
+export function raisedCosineResponse(f: number, beta: number): number {
+  if (!Number.isFinite(f) || !(beta > 0 && beta <= 1)) {
+    throw new RangeError('Expected finite f and 0 < beta <= 1');
+  }
+  const a = Math.abs(f);
+  const pass = (1 - beta) / 2;
+  const stop = (1 + beta) / 2;
+  if (a <= pass) return 1;
+  if (a >= stop) return 0;
+  return 0.5 * (1 + Math.cos(Math.PI * (a - pass) / beta));
+}
+
 /** Sample a single symbol stream using a pulse centered at n + 0.5 Ts.
  * Rectangular pulses switch at integer Ts boundaries.
  */
