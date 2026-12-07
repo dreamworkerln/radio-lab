@@ -35,3 +35,9 @@
 .vtol-pid-readout{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:12px 0;font-size:13px;font-variant-numeric:tabular-nums;color:#33425b}
 .vtol-pid-readout>div{display:contents}
 .vtol-pid-readout dd{margin:0;text-align:right;font-weight:650}
+
+.vtol-recorder{padding:12px 22px 18px;border-top:1px solid #dfe5ef;font-size:13px;color:#33425b}
+.vtol-recorder h3{margin:0 0 8px;font-size:16px}
+.vtol-record-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #dfe5ef}
+.vtol-record-row span:first-child{flex:1;min-width:170px;font-variant-numeric:tabular-nums}
+.vtol-record-row button:disabled{opacity:.5;cursor:not-allowed}

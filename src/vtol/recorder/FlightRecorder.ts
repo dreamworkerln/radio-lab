@@ -1,0 +1,141 @@
+export interface TimedState {
+    readonly clock: { readonly tick: number; readonly time: number };
+}
+
+export type EndReason = 'completed' | 'reset' | 'sample-limit';
+export type EventKind = 'start' | 'pause' | 'resume' | 'settings' | 'finish';
+
+export interface RecordEvent {
+    readonly tick: number;
+    readonly time: number;
+    readonly kind: EventKind;
+    readonly detail?: unknown;
+}
+
+export interface RecordSummary {
+    readonly id: number;
+    readonly name: string;
+    readonly samples: number;
+    readonly duration: number;
+    readonly reason: EndReason | null;
+}
+
+export interface ExperimentRecord<State, Metadata> {
+    readonly summary: RecordSummary;
+    readonly metadata: Metadata;
+    readonly samples: readonly State[];
+    readonly events: readonly RecordEvent[];
+}
+
+interface MutableRecord<State, Metadata> {
+    id: number;
+    name: string;
+    metadata: Metadata;
+    samples: State[];
+    events: RecordEvent[];
+    reason: EndReason | null;
+}
+
+/** Изолированное хранилище числовых записей учебных экспериментов. */
+export class FlightRecorder<State extends TimedState, Metadata> {
+    private nextId = 1;
+    private active: MutableRecord<State, Metadata> | null = null;
+    private readonly records: MutableRecord<State, Metadata>[] = [];
+    private readonly maxSamples: number;
+    private readonly maxRecords: number;
+
+    constructor(maxSamples = 30_001, maxRecords = 10) {
+        if (![maxSamples, maxRecords].every(n => Number.isSafeInteger(n) && n > 0) || maxSamples < 2) {
+            throw new RangeError('Invalid recorder capacity');
+        }
+        this.maxSamples = maxSamples;
+        this.maxRecords = maxRecords;
+    }
+
+    private validateClock(state: State): void {
+        const { tick, time } = state.clock;
+        if (!Number.isSafeInteger(tick) || tick < 0 || !Number.isFinite(time) || time < 0) {
+            throw new RangeError('Invalid sample clock');
+        }
+    }
+
+    private summary(record: MutableRecord<State, Metadata>): RecordSummary {
+        return {
+            id: record.id, name: record.name, samples: record.samples.length,
+            duration: record.samples.at(-1)!.clock.time - record.samples[0].clock.time,
+            reason: record.reason,
+        };
+    }
+
+    get activeId(): number | null { return this.active?.id ?? null; }
+
+    /** null означает, что свободного места для новой записи нет. */
+    start(initial: State, metadata: Metadata): number | null {
+        if (this.active) throw new Error('Recording already active');
+        if (this.records.length >= this.maxRecords) return null;
+        this.validateClock(initial);
+        const id = this.nextId++;
+        const record: MutableRecord<State, Metadata> = {
+            id, name: `Эксперимент ${id}`, metadata: structuredClone(metadata),
+            samples: [structuredClone(initial)], events: [], reason: null,
+        };
+        this.active = record;
+        this.records.push(record);
+        this.event('start');
+        return id;
+    }
+
+    append(state: State): void {
+        const record = this.active;
+        if (!record) return;
+        this.validateClock(state);
+        const previous = record.samples.at(-1)!;
+        if (state.clock.tick !== previous.clock.tick + 1 || state.clock.time <= previous.clock.time) {
+            throw new RangeError('Expected consecutive model samples');
+        }
+        record.samples.push(structuredClone(state));
+        if (record.samples.length >= this.maxSamples) this.finish('sample-limit');
+    }
+
+    /** События привязаны к последнему сохранённому шагу, порядок вызовов сохраняется. */
+    event(kind: Exclude<EventKind, 'finish'>, detail?: unknown): void {
+        const record = this.active;
+        if (!record) return;
+        const { tick, time } = record.samples.at(-1)!.clock;
+        record.events.push({ tick, time, kind, detail: structuredClone(detail) });
+    }
+
+    finish(reason: EndReason): void {
+        const record = this.active;
+        if (!record) return;
+        const { tick, time } = record.samples.at(-1)!.clock;
+        record.events.push({ tick, time, kind: 'finish', detail: reason });
+        record.reason = reason;
+        this.active = null;
+    }
+
+    list(): readonly RecordSummary[] { return this.records.map(record => this.summary(record)); }
+
+    read(id: number): ExperimentRecord<State, Metadata> | null {
+        const record = this.records.find(item => item.id === id);
+        if (!record) return null;
+        return structuredClone({ summary: this.summary(record), metadata: record.metadata,
+            samples: record.samples, events: record.events });
+    }
+
+    rename(id: number, name: string): boolean {
+        const record = this.records.find(item => item.id === id);
+        const trimmed = name.trim();
+        if (!record || !trimmed || trimmed.length > 120) return false;
+        record.name = trimmed;
+        return true;
+    }
+
+    delete(id: number): boolean {
+        if (this.activeId === id) return false;
+        const index = this.records.findIndex(item => item.id === id);
+        if (index < 0) return false;
+        this.records.splice(index, 1);
+        return true;
+    }
+}

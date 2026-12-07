@@ -1,5 +1,6 @@
 import { PidController, type PidGains, type PidState } from '../../lib/PidController.ts';
 import { SimulationEngine, type SimulationState } from '../simulation/SimulationEngine.ts';
+import { FlightRecorder } from '../recorder/FlightRecorder.ts';
 
 /** Временные параметры стационарного учебного стенда, не параметры уровня. */
 export const DEMO_CONFIG = Object.freeze({
@@ -17,6 +18,12 @@ export interface PidSample {
     readonly state: PidState;
 }
 
+export interface RecordingMetadata {
+    readonly config: typeof DEMO_CONFIG;
+    readonly target: number;
+    readonly initialGains: PidGains;
+}
+
 export interface HoveringDemoState extends SimulationState {
     readonly target: number;
     readonly pid: PidSample | null;
@@ -28,6 +35,8 @@ export class HoveringDemo {
     private readonly engine = new SimulationEngine(DEMO_CONFIG);
     private readonly controller: PidController;
     private sample: PidSample | null = null;
+    readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>();
+    private recordingStarted = false;
 
     constructor(gains: PidGains = { kp: 0, ki: 0, kd: 0 }) {
         this.controller = new PidController(gains);
@@ -43,7 +52,12 @@ export class HoveringDemo {
     }
 
     setGains(gains: PidGains): void {
+        const before = this.controller.getGains();
         this.controller.setGains(gains);
+        const after = this.controller.getGains();
+        if (before.kp !== after.kp || before.ki !== after.ki || before.kd !== after.kd) {
+            this.recorder.event('settings', { gains: after });
+        }
     }
 
     getGains(): PidGains {
@@ -61,17 +75,31 @@ export class HoveringDemo {
         this.engine.setForce(pid.output);
         this.engine.update(dt);
         if (this.finished) this.engine.setPaused(true);
+        this.recorder.append(this.getState());
+        if (this.finished) this.recorder.finish('completed');
     }
 
     setPaused(paused: boolean): void {
-        if (paused || !this.finished) this.engine.setPaused(paused);
+        const before = this.getState();
+        if (before.finished || before.clock.paused === paused) return;
+        this.engine.setPaused(paused);
+        if (!paused && !this.recordingStarted) {
+            this.recordingStarted = true;
+            this.recorder.start(this.getState(), { config: DEMO_CONFIG, target: DEMO_TARGET, initialGains: this.getGains() });
+        } else {
+            this.recorder.event(paused ? 'pause' : 'resume');
+        }
     }
 
     setTimeScale(value: number): void {
+        const before = this.getState().clock.timeScale;
         this.engine.setTimeScale(value);
+        if (before !== value) this.recorder.event('settings', { timeScale: value });
     }
 
     reset(): void {
+        this.recorder.finish('reset');
+        this.recordingStarted = false;
         this.engine.reset();
         this.controller.reset();
         this.sample = null;

@@ -131,6 +131,7 @@ export default function HoveringPanel() {
         ? (state.clock.tick === 0 ? 'Готовность' : 'Пауза') : 'Выполнение';
     const distance = state.distances?.[0];
     const refresh = () => setState(demo.getState());
+    const records = demo.recorder.list();
 
     return <section className="lab vtol-panel" aria-label="Учебный стенд Hovering">
         <header className="vtol-panel-header">
@@ -196,6 +197,17 @@ export default function HoveringPanel() {
                 runtime.current?.loop.setTimeScale(Number(event.target.value)); refresh();
             }}>{SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
         </div>
+        <section className="vtol-recorder" aria-label="Записи экспериментов">
+            <h3>Flight Recorder</h3>
+            <p>Записей в текущем сеансе: {records.length} / 10. {demo.recorder.activeId !== null ? 'Запись активна.' : 'Нет активной записи.'}</p>
+            {records.length >= 10 && <p>Хранилище заполнено. Для новой записи удалите завершённый эксперимент и начните новый.</p>}
+            {records.map(record => <div className="vtol-record-row" key={record.id}>
+                <span>{record.name} · {record.duration.toFixed(2)} с · {record.samples} отсч.</span>
+                <span>{record.reason === null ? 'Запись' : record.reason === 'completed' ? 'Завершено' : record.reason === 'reset' ? 'Остановлено сбросом' : 'Лимит отсчётов'}</span>
+                <button className="secondary-button" type="button" disabled={record.reason === null}
+                    onClick={() => { demo.recorder.delete(record.id); refresh(); }}>Удалить</button>
+            </div>)}
+        </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}
         <p className="note">Учебный эксперимент длится {DEMO_DURATION_SECONDS} секунд модельного времени. Измените коэффициенты Vert и сравните переходные процессы. Ограничения исполнительного воздействия и anti-windup пока не реализованы. Это отладочный стенд, а не уровень кампании.</p>
     </section>;
