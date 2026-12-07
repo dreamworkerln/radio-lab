@@ -1,0 +1,15 @@
+.ofdm-theory{margin-top:24px}
+.ofdm-wave{max-width:900px;margin:12px auto}
+.ofdm-wave>strong{font-size:.85em}
+.ofdm-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0}
+.ofdm-controls label,.ofdm-select label{display:flex;flex-direction:column;gap:6px;font-size:.85em}
+.ofdm-controls input{width:100%;accent-color:#3479de;min-height:28px}
+.ofdm-controls output{font-weight:700;color:#2466bd}
+.ofdm-select{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin:18px 0}
+.ofdm-select select,.ofdm-select button{font:inherit;font-size:.85em;border:1px solid #cbd7e8;border-radius:8px;padding:10px 14px;background:white;color:#355376}
+.ofdm-readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ofdm-readout>div{background:white;border:1px solid #d5e1ee;border-radius:9px;padding:12px;text-align:center}
+.ofdm-readout small,.ofdm-readout strong{display:block;font-variant-numeric:tabular-nums}
+.ofdm-readout small{font-size:.75em;color:#49627f}
+.ofdm-readout strong{font-size:1.2em}
+@media(max-width:740px){.ofdm-controls,.ofdm-readout{grid-template-columns:1fr}}

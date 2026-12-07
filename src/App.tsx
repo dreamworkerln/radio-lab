@@ -17,7 +17,7 @@ export default function App() {
             <div className="eyebrow">КАТАЛОГ</div>
             <h2 id="sections-heading">Разделы лаборатории</h2>
           </div>
-          <span className="section-count">1 активный раздел</span>
+          <span className="section-count">2 активных раздела</span>
         </div>
         <div className="category-grid">
           <a className="category-card category-card-active" href={base + 'constellations/'}>
@@ -29,6 +29,15 @@ export default function App() {
             </svg>
             <h3>Созвездия и модуляция</h3>
             <p>Фазовая плоскость I/Q, временные диаграммы QPSK и OQPSK, восстановление символьной синхронизации.</p>
+            <span className="category-link">Открыть раздел <span aria-hidden="true">→</span></span>
+          </a>
+          <a className="category-card category-card-active" href={base+'ofdm/'}>
+            <div className="category-top"><span className="category-icon">∿</span><span className="card-status ready">В разработке</span></div>
+            <svg className="category-visual" viewBox="0 0 300 118" role="img" aria-label="Перекрывающиеся спектры поднесущих OFDM">
+              <path d="M12 85H288" stroke="#28445f"/>
+              {[90,150,210].map((c,k)=><path key={c} d={Array.from({length:281},(_,i)=>{const u=(10+i-c)/60;const v=Math.abs(u)<1e-10?1:Math.sin(Math.PI*u)/(Math.PI*u);return (i?'L':'M')+(10+i)+','+(85-65*v);}).join(' ')} fill="none" stroke={['#64a6ff','#5de2a5','#ff8791'][k]} strokeWidth="2"/>)}
+            </svg>
+            <h3>OFDM</h3><p>Ортогональные поднесущие, суммарный сигнал, выделение данных и перекрывающиеся спектры. Вводный учебный раздел.</p>
             <span className="category-link">Открыть раздел <span aria-hidden="true">→</span></span>
           </a>
           <article className="category-card category-card-planned">

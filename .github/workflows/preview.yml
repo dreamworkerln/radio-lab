@@ -36,4 +36,6 @@ jobs:
           test -f dist/constellations/index.html
           test -f dist/constellations/qpsk/index.html
           test -f dist/constellations/timing/index.html
+          test -f dist/ofdm/index.html
+          grep -q '/radio-lab/preview/assets/' dist/ofdm/index.html
           grep -q '/radio-lab/preview/assets/' dist/index.html
