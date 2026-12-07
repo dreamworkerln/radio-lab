@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import katex from 'katex';
 
-for (const name of ['QpskTheory.tsx', 'TimingTheory.tsx', 'QpskTheoryPlots.tsx', 'OfdmTheory.tsx', 'PidTheory.tsx']) {
+for (const name of ['QpskTheory.tsx', 'TimingTheory.tsx', 'QpskTheoryPlots.tsx', 'OfdmTheory.tsx', 'PidTheory.tsx', 'VtolTheory.tsx']) {
   test('all TeX literals render: ' + name, () => {
     const source = readFileSync(new URL('../src/components/' + name, import.meta.url), 'utf8');
     const expressions = [...source.matchAll(/<(Formula|MathInline) tex=\{String\.raw`([^`]+)`\}/g)];

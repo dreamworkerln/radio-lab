@@ -15,6 +15,7 @@ export default defineConfig({
         'ofdm/index.html',
         'others/index.html',
         'others/pid/index.html',
+        'others/vtol/index.html',
       ],
     },
   },
