@@ -66,10 +66,10 @@ test('Landing has independent progress and a V7 recording on the shared model',(
     const progress=withVictory(withVictory({},HOVERING_LEVEL,12),LANDING_LEVEL,9);
     assert.deepEqual(progress,{'hovering-01':{medal:'silver',bestTime:12},'landing-02':{medal:'silver',bestTime:9}});
     assert.deepEqual(normalizeCampaignProgress(progress),progress);
-    for (const [seconds, medal] of [[7,'gold'],[7.01,'silver'],[12,'silver'],[12.01,'bronze'],[17,'bronze']]) {
+    for (const [seconds, medal] of [[7,'gold'],[7.01,'silver'],[12,'silver'],[12.01,'bronze'],[30,'bronze']]) {
         assert.equal(medalForVictory(seconds, LANDING_LEVEL.medals), medal);
     }
-    assert.equal(LANDING_LEVEL.durationSeconds,17);
-    assert.throws(()=>withVictory({},LANDING_LEVEL,17.01),RangeError);
+    assert.equal(LANDING_LEVEL.durationSeconds,30);
+    assert.throws(()=>withVictory({},LANDING_LEVEL,30.01),RangeError);
     assert.deepEqual(normalizeCampaignProgress({'landing-02':{medal:'gold',bestTime:9}}),{'landing-02':{medal:'silver',bestTime:9}});
 });
