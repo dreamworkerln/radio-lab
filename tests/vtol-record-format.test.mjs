@@ -84,7 +84,7 @@ test('V2 preserves bounded actuator telemetry and V1 does not invent it', () => 
     const record = demo.recorder.read(demo.recorder.list()[0].id);
     const text = encodeRecord(record);
     assert.equal(JSON.parse(text).version, RECORD_VERSION);
-    assert.deepEqual(decodeRecord(text),record);
+    assert.deepEqual(decodeRecord(text), JSON.parse(JSON.stringify(record)));
     const invalid = JSON.parse(text);
     invalid.record.samples[1].pid.actuation.command = 101;
     assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);

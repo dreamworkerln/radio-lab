@@ -15,6 +15,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const records = panel.locator('.vtol-recorder');
     await expect(canvas).toHaveCount(1);
     await expect(time).toHaveText('0.00 с');
+    await expect(panel.getByTestId('saturation')).toHaveText('—');
     await expect(replayButton).toBeDisabled();
     const originalCanvas = await canvas.boundingBox();
     await panel.locator('.vtol-display summary').click();
@@ -27,6 +28,9 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     await play.click();
     await expect.poll(async () => parseFloat(await time.innerText())).toBeGreaterThan(0.1);
     await expect(replayButton).toBeDisabled();
+    await expect(panel.getByTestId('limited-command')).toHaveText('0.0 %');
+    await expect(panel.getByTestId('actual-force')).toHaveText('0.000 Н');
+    await expect(panel.getByTestId('saturation')).toHaveText('Нет');
     const pause = toolbar.getByRole('button', { name: 'Пауза', exact: true });
     expect((await pause.boundingBox()).width).toBe(playBounds.width);
     expect((await stop.boundingBox()).x).toBe(stopBounds.x);
@@ -44,12 +48,15 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const jsonPath = await (await jsonPromise).path();
     const saved = JSON.parse(await readFile(jsonPath, 'utf8'));
     expect(saved.format).toBe('radio-lab.hovering');
+    expect(saved.version).toBe(2);
+    expect(saved.record.samples[1].pid.actuation).toEqual({rawCommand:0,command:0,actualForce:0,saturated:false});
     expect(saved.record.summary.reason).toBe('stopped');
     expect(saved.record.samples.length).toBeGreaterThan(1);
     const csvPromise = page.waitForEvent('download');
     await records.getByRole('button', { name: 'CSV', exact: true }).click();
     const csv = await readFile(await (await csvPromise).path(), 'utf8');
     expect(csv).toContain('pid_time_s');
+    expect(csv).toContain('raw_command_pct,limited_command_pct,actual_force_n,saturated');
     expect(csv.trimEnd().split(/\r?\n/)).toHaveLength(saved.record.samples.length + 1);
 
     await replayButton.click();
@@ -60,11 +67,17 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     await expect(range).toHaveValue('0');
     await toolbar.getByRole('button', { name: 'Следующий отсчёт' }).click();
     await expect(range).toHaveValue('1');
+    await expect(panel.getByTestId('limited-command')).toHaveText('0.0 %');
+    await expect(panel.getByTestId('actual-force')).toHaveText('0.000 Н');
+    await expect(panel.getByTestId('saturation')).toHaveText('Нет');
     await range.press('End');
     await expect(range).toHaveValue(String(saved.record.samples.length - 1));
     await stop.click();
     await expect(range).toHaveValue('0');
     await expect(panel.locator('.uplot')).toHaveCount(7);
+    await expect(panel.locator('[data-plot-id="command"]')).toContainText('Raw Command');
+    await expect(panel.locator('[data-plot-id="command"]')).toContainText('Limited Command');
+    await expect(panel.locator('[data-plot-id="force"]')).toContainText('Actual Force');
     await mode.getByRole('button', { name: 'Simulation', exact: true }).click();
     await expect(time).toHaveText(pausedAt);
     await expect(panel.getByRole('spinbutton', { name: 'kp — значение' })).toBeEnabled();
