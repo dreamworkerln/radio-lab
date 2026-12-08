@@ -29,7 +29,7 @@ function gains(value: unknown): void {
     requireValid(['kp', 'ki', 'kd'].every(key => { const n = g[key]; return numeric(n) && n >= 0; }), 'Некорректные коэффициенты.');
 }
 function reason(value: unknown): value is EndReason {
-    return value === 'completed' || value === 'reset' || value === 'sample-limit';
+    return value === 'completed' || value === 'reset' || value === 'sample-limit' || value === 'stopped';
 }
 
 /** V1 поддерживает только записи текущего плоского учебного стенда. */

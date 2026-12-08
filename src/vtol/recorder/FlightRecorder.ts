@@ -2,7 +2,7 @@ export interface TimedState {
     readonly clock: { readonly tick: number; readonly time: number };
 }
 
-export type EndReason = 'completed' | 'reset' | 'sample-limit';
+export type EndReason = 'completed' | 'reset' | 'sample-limit' | 'stopped';
 export type EventKind = 'start' | 'pause' | 'resume' | 'settings' | 'finish';
 
 export interface RecordEvent {
@@ -43,13 +43,16 @@ export class FlightRecorder<State extends TimedState, Metadata> {
     private readonly records: MutableRecord<State, Metadata>[] = [];
     private readonly maxSamples: number;
     private readonly maxRecords: number;
+    private readonly replaceLatest: boolean;
 
-    constructor(maxSamples = 30_001, maxRecords = 10) {
+    constructor(maxSamples = 30_001, maxRecords = 10, replaceLatest = false) {
         if (![maxSamples, maxRecords].every(n => Number.isSafeInteger(n) && n > 0) || maxSamples < 2) {
             throw new RangeError('Invalid recorder capacity');
         }
         this.maxSamples = maxSamples;
         this.maxRecords = maxRecords;
+        if (replaceLatest && maxRecords !== 1) throw new RangeError('Latest-only mode requires one slot');
+        this.replaceLatest = replaceLatest;
     }
 
     private validateClock(state: State): void {
@@ -72,13 +75,15 @@ export class FlightRecorder<State extends TimedState, Metadata> {
     /** null означает, что свободного места для новой записи нет. */
     start(initial: State, metadata: Metadata): number | null {
         if (this.active) throw new Error('Recording already active');
-        if (this.records.length >= this.maxRecords) return null;
+        if (!this.replaceLatest && this.records.length >= this.maxRecords) return null;
         this.validateClock(initial);
-        const id = this.nextId++;
+        const id = this.nextId;
         const record: MutableRecord<State, Metadata> = {
             id, name: `Эксперимент ${id}`, metadata: structuredClone(metadata),
             samples: [structuredClone(initial)], events: [], reason: null,
         };
+        if (this.replaceLatest) this.records.length = 0;
+        this.nextId++;
         this.active = record;
         this.records.push(record);
         this.event('start');
@@ -125,7 +130,7 @@ export class FlightRecorder<State extends TimedState, Metadata> {
 
     /** Принимает завершённую запись после проверки её формата. Новый локальный ID. */
     importCompleted(source: ExperimentRecord<State, Metadata>): number | null {
-        if (this.records.length >= this.maxRecords) return null;
+        if (this.replaceLatest ? this.active !== null : this.records.length >= this.maxRecords) return null;
         const { summary, samples, metadata, events } = source;
         const name = summary.name.trim();
         if (!summary.reason || !name || name.length > 120 || !samples.length
@@ -143,6 +148,7 @@ export class FlightRecorder<State extends TimedState, Metadata> {
             id: this.nextId, name, reason: summary.reason, metadata: structuredClone(metadata),
             samples: structuredClone([...samples]), events: structuredClone([...events]),
         };
+        if (this.replaceLatest) this.records.length = 0;
         this.records.push(record);
         this.nextId++;
         return record.id;

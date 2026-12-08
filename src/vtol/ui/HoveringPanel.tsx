@@ -1,18 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimationFrameDriver } from '../application/AnimationFrameDriver.ts';
 import { SimulationLoop } from '../application/SimulationLoop.ts';
 import { DEMO_CONFIG, DEMO_DURATION_SECONDS, HoveringDemo, type HoveringDemoState } from '../application/HoveringDemo.ts';
 import { Camera } from '../rendering/Camera.ts';
 import { SceneRenderer, type DisplayConfig } from '../rendering/SceneRenderer.ts';
+import { Replay, REPLAY_SPEEDS } from '../recorder/Replay.ts';
 import type { PidGains } from '../../lib/PidController.ts';
-import type { HoveringRecord } from './TelemetryCharts.tsx';
-import ReplayPanel from './ReplayPanel.tsx';
+import TelemetryCharts, { type HoveringRecord } from './TelemetryCharts.tsx';
 import { decodeRecord, encodeRecord, encodeCsv, MAX_RECORD_BYTES } from '../recorder/RecordFormat.ts';
 import './hovering.css';
 
 const DEFAULT_DISPLAY: DisplayConfig = { grid: true, hitbox: true, rays: true, points: true, rayOpacity: 0.15 };
 const DEFAULT_GAINS: PidGains = { kp: 0, ki: 0, kd: 0 };
-const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 5, 10];
 const PREFS_KEY = 'radio-lab.vtol.hovering.v1';
 const GAIN_MAX = 10;
 const displayKeys = ['grid', 'hitbox', 'rays', 'points'] as const;
@@ -32,14 +31,40 @@ function loadPreferences(): { display: DisplayConfig; gains: PidGains } {
             if (typeof value === 'number' && value >= 0 && value <= GAIN_MAX) gains[key] = value;
         }
         return { display, gains };
-    } catch {
-        return { display: DEFAULT_DISPLAY, gains: DEFAULT_GAINS };
-    }
+    } catch { return { display: DEFAULT_DISPLAY, gains: DEFAULT_GAINS }; }
 }
 
 interface Runtime {
     readonly loop: SimulationLoop<HoveringDemoState>;
     readonly renderer: SceneRenderer;
+}
+interface ReplaySession {
+    readonly record: HoveringRecord;
+    readonly reader: Replay<HoveringDemoState>;
+}
+interface ReplayView {
+    readonly sample: HoveringDemoState;
+    readonly index: number;
+    readonly playing: boolean;
+    readonly speed: number;
+}
+function replaySnapshot(reader: Replay<HoveringDemoState>): ReplayView {
+    return { sample: reader.getSample(), index: reader.index, playing: reader.isPlaying, speed: reader.timeScale };
+}
+type Control = 'play' | 'pause' | 'stop' | 'reset' | 'first' | 'previous' | 'next';
+function ControlIcon({ icon }: { icon: Control }) {
+    return <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        {icon === 'play' && <path d="M8 5L19 12L8 19Z" fill="currentColor" stroke="none"/>}
+        {icon === 'pause' && <path d="M9 5V19M15 5V19" strokeWidth="3"/>}
+        {icon === 'stop' && <rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor" stroke="none"/>}
+        {icon === 'reset' && <path d="M4 10A8 8 0 1 1 7 19M4 4V10H10"/>}
+        {icon === 'first' && <path d="M5 5V19M18 5L8 12L18 19Z"/>}
+        {icon === 'previous' && <path d="M15 5L8 12L15 19"/>}
+        {icon === 'next' && <path d="M9 5L16 12L9 19"/>}
+    </svg>;
+}
+function ControlButton({ icon, label, disabled, onClick }: { icon: Control; label: string; disabled?: boolean; onClick: () => void }) {
+    return <button type="button" className="secondary-button vtol-control" title={label} aria-label={label} disabled={disabled} onClick={onClick}><ControlIcon icon={icon}/></button>;
 }
 
 export default function HoveringPanel() {
@@ -49,20 +74,28 @@ export default function HoveringPanel() {
     const [error, setError] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
     const [selectedRecord, setSelectedRecord] = useState<HoveringRecord | null>(null);
+    const [replayView, setReplayView] = useState<ReplayView | null>(null);
     const [recordStatus, setRecordStatus] = useState('');
-    const [renameId, setRenameId] = useState<number | null>(null);
-    const [renameName, setRenameName] = useState('');
+    const [replaySpeed, setReplaySpeed] = useState(1);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const runtime = useRef<Runtime | null>(null);
+    const replayRef = useRef<ReplaySession | null>(null);
     const { display, gains } = preferences;
+
+    const refreshReplay = useCallback(() => {
+        const session = replayRef.current;
+        if (!session) return;
+        const view = replaySnapshot(session.reader);
+        // Жёсткая привязка визуальной камеры при просмотре сохранённого состояния.
+        runtime.current?.renderer.reset();
+        runtime.current?.renderer.render(view.sample, 0);
+        setReplayView(view);
+    }, []);
 
     useEffect(() => {
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
-        if (!canvas || !ctx) {
-            setError('Canvas 2D недоступен.');
-            return;
-        }
+        if (!canvas || !ctx) { setError('Canvas 2D недоступен.'); return; }
         const camera = new Camera({ pixelsPerMeter: 48, deadZonePixels: 36, followRate: 6, mode: 'smooth' });
         const renderer = new SceneRenderer(ctx, camera, DEMO_CONFIG.plant);
         let uiElapsed = 0;
@@ -77,18 +110,38 @@ export default function HoveringPanel() {
             }
         });
         runtime.current = { loop, renderer };
+        const renderCurrent = () => {
+            const session = replayRef.current;
+            if (session) {
+                renderer.reset();
+                renderer.render(session.reader.getSample(), 0);
+            } else renderer.render(demo.getState(), 0);
+        };
         const resize = () => {
             const rect = canvas.getBoundingClientRect();
             if (rect.width > 0 && rect.height > 0) {
                 renderer.resize(rect.width, rect.height, window.devicePixelRatio || 1);
-                renderer.render(demo.getState(), 0);
+                renderCurrent();
             }
         };
+        let replayUiElapsed = 0;
         const driver = new AnimationFrameDriver(seconds => {
             try {
-                loop.frame(seconds);
+                const session = replayRef.current;
+                if (!session) { loop.frame(seconds); return; }
+                if (!session.reader.isPlaying) return;
+                session.reader.advance(Math.min(seconds, 0.25));
+                renderer.reset();
+                const sample = session.reader.getSample();
+                renderer.render(sample, 0);
+                replayUiElapsed += seconds;
+                if (replayUiElapsed >= 0.1 || !session.reader.isPlaying) {
+                    replayUiElapsed = 0;
+                    setReplayView({ sample, index: session.reader.index, playing: session.reader.isPlaying, speed: session.reader.timeScale });
+                }
             } catch (cause) {
                 driver.stop();
+                replayRef.current?.reader.pause();
                 loop.setPaused(true);
                 setState(demo.getState());
                 setError(cause instanceof Error ? cause.message : 'Ошибка демонстрации.');
@@ -98,93 +151,129 @@ export default function HoveringPanel() {
         observer.observe(canvas);
         resize();
         driver.start();
-        return () => {
-            driver.stop();
-            observer.disconnect();
-            runtime.current = null;
-        };
+        return () => { driver.stop(); observer.disconnect(); runtime.current = null; };
     }, [demo]);
 
     useEffect(() => {
         runtime.current?.renderer.setDisplay(display);
-        try {
-            localStorage.setItem(PREFS_KEY, JSON.stringify(preferences));
-        } catch { /* Хранилище может быть недоступно. */ }
-    }, [display, preferences]);
+        if (replayRef.current) refreshReplay();
+        try { localStorage.setItem(PREFS_KEY, JSON.stringify(preferences)); } catch { /* Хранилище недоступно. */ }
+    }, [display, preferences, refreshReplay]);
 
     function setDisplay<K extends keyof DisplayConfig>(key: K, value: DisplayConfig[K]) {
         setPreferences(previous => ({ ...previous, display: { ...previous.display, [key]: value } }));
     }
-
     function setGain(key: keyof PidGains, value: number) {
-        if (!Number.isFinite(value) || value < 0 || value > GAIN_MAX) return;
+        if (replayRef.current || !Number.isFinite(value) || value < 0 || value > GAIN_MAX) return;
         const next = { ...demo.getGains(), [key]: value };
         demo.setGains(next);
         setPreferences(previous => ({ ...previous, gains: next }));
         setCopyStatus('');
     }
-
+    const inReplay = selectedRecord !== null && replayView !== null;
+    const visible = inReplay ? replayView.sample : state;
+    const visibleGains = inReplay ? (visible.pid?.gains ?? selectedRecord.metadata.initialGains) : gains;
     async function copyGains() {
         try {
-            await navigator.clipboard.writeText(JSON.stringify(gains));
+            await navigator.clipboard.writeText(JSON.stringify(visibleGains));
             setCopyStatus('Скопировано');
-        } catch {
-            setCopyStatus('Копирование недоступно');
-        }
+        } catch { setCopyStatus('Копирование недоступно'); }
     }
-
-    const finished = state.finished;
-    const status = finished ? 'Демонстрация завершена' : state.clock.paused
-        ? (state.clock.tick === 0 ? 'Готовность' : 'Пауза') : 'Выполнение';
-    const distance = state.distances?.[0];
     const refresh = () => setState(demo.getState());
-    const records = demo.recorder.list();
+    const record = demo.recorder.list()[0];
+    const active = demo.recorder.activeId !== null;
+    const canReplay = !!record && record.reason !== null && !active;
+    const status = inReplay ? (replayView.playing ? 'Replay · воспроизведение' : 'Replay · пауза')
+        : state.finished ? (record?.reason === 'stopped' ? 'Остановлено' : 'Демонстрация завершена')
+        : state.clock.paused ? (active ? 'Пауза' : 'Готовность') : 'Выполнение';
+    const playing = inReplay ? replayView.playing : !state.clock.paused;
 
+    function enterReplay() {
+        if (!canReplay || !record || replayRef.current) return;
+        const saved = demo.recorder.read(record.id);
+        if (!saved) return;
+        const reader = new Replay(saved.samples);
+        reader.setTimeScale(replaySpeed);
+        replayRef.current = { record: saved, reader };
+        setSelectedRecord(saved);
+        setCopyStatus('');
+        refreshReplay();
+    }
+    function leaveReplay() {
+        replayRef.current?.reader.pause();
+        replayRef.current = null;
+        setSelectedRecord(null);
+        setReplayView(null);
+        setCopyStatus('');
+        runtime.current?.renderer.reset();
+        runtime.current?.renderer.render(demo.getState(), 0);
+        refresh();
+    }
+    const seek = useCallback((time: number) => {
+        const session = replayRef.current;
+        if (!session) return;
+        session.reader.pause();
+        session.reader.seek(time);
+        refreshReplay();
+    }, [refreshReplay]);
+
+    function playPause() {
+        const session = replayRef.current;
+        if (session) {
+            if (session.reader.isPlaying) session.reader.pause(); else session.reader.play();
+            refreshReplay(); return;
+        }
+        const loop = runtime.current?.loop;
+        if (!loop) return;
+        const current = demo.getState();
+        if (current.finished) { loop.reset(); runtime.current?.renderer.reset(); }
+        loop.setPaused(!demo.getState().clock.paused);
+        refresh();
+    }
+    function stop() {
+        const session = replayRef.current;
+        if (session) { seek(session.reader.firstTime); return; }
+        demo.stop();
+        refresh();
+    }
+    function reset() {
+        const session = replayRef.current;
+        if (session) { seek(session.reader.firstTime); return; }
+        runtime.current?.loop.reset();
+        runtime.current?.renderer.reset();
+        refresh();
+    }
+    function step(delta: number) {
+        replayRef.current?.reader.step(delta);
+        refreshReplay();
+    }
+    function changeSpeed(value: number) {
+        const session = replayRef.current;
+        if (session) { session.reader.setTimeScale(value); setReplaySpeed(value); refreshReplay(); }
+        else { runtime.current?.loop.setTimeScale(value); refresh(); }
+    }
     async function importJson(file: File) {
         try {
             if (file.size > MAX_RECORD_BYTES) throw new RangeError('Файл превышает 32 МиБ.');
-            const record = decodeRecord(await file.text());
-            const id = demo.recorder.importCompleted(record);
-            if (id === null) throw new RangeError('Хранилище заполнено.');
+            const saved = decodeRecord(await file.text());
+            if (demo.recorder.importCompleted(saved) === null) throw new RangeError('Сначала завершите эксперимент.');
+            if (replayRef.current) leaveReplay();
             refresh();
             setRecordStatus('Запись импортирована.');
-        } catch (cause) {
-            setRecordStatus('Импорт не выполнен: ' + (cause instanceof Error ? cause.message : 'некорректный файл'));
-        }
+        } catch (cause) { setRecordStatus('Импорт не выполнен: ' + (cause instanceof Error ? cause.message : 'некорректный файл')); }
     }
-
-    function exportRecord(id: number, format: 'json' | 'csv') {
+    function exportRecord(format: 'json' | 'csv') {
         try {
-            const record = demo.recorder.read(id);
-            if (!record) throw new RangeError('Запись не найдена.');
-            const text = format === 'json' ? encodeRecord(record) : encodeCsv(record);
-            const url = URL.createObjectURL(new Blob([text], {
-                type: format === 'json' ? 'application/json' : 'text/csv;charset=utf-8',
-            }));
+            const saved = record && demo.recorder.read(record.id);
+            if (!saved) throw new RangeError('Запись не найдена.');
+            const text = format === 'json' ? encodeRecord(saved) : encodeCsv(saved);
+            const url = URL.createObjectURL(new Blob([text], { type: format === 'json' ? 'application/json' : 'text/csv;charset=utf-8' }));
             const anchor = document.createElement('a');
-            anchor.href = url;
-            anchor.download = 'hovering-' + id + '.' + format;
+            anchor.href = url; anchor.download = 'hovering-' + saved.summary.id + '.' + format;
             document.body.appendChild(anchor);
-            try { anchor.click(); }
-            finally {
-                anchor.remove();
-                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-            }
+            try { anchor.click(); } finally { anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
             setRecordStatus('Файл подготовлен: ' + anchor.download);
-        } catch (cause) {
-            setRecordStatus('Экспорт не выполнен: ' + (cause instanceof Error ? cause.message : 'ошибка записи'));
-        }
-    }
-
-    function applyRename(id: number) {
-        if (!demo.recorder.rename(id, renameName)) {
-            setRecordStatus('Введите имя длиной от 1 до 120 символов.');
-            return;
-        }
-        if (selectedRecord?.summary.id === id) setSelectedRecord(null);
-        setRenameId(null);
-        setRecordStatus('Имя сохранено.');
-        refresh();
+        } catch (cause) { setRecordStatus('Экспорт не выполнен: ' + (cause instanceof Error ? cause.message : 'ошибка записи')); }
     }
 
     return <section className="lab vtol-panel" aria-label="Учебный стенд Hovering">
@@ -196,9 +285,9 @@ export default function HoveringPanel() {
             <div className="vtol-stage">
                 <canvas ref={canvasRef} aria-label="Учебный объект над ровной поверхностью"/>
                 <div className="vtol-readouts">
-                    <div><span>Время модели</span><strong>{state.clock.time.toFixed(2)} с</strong></div>
-                    <div><span>Лидар</span><strong>{distance === undefined ? '—' : distance.toFixed(2) + ' м'}</strong></div>
-                    <div><span>Скорость Y</span><strong>{state.plant.velocity.toFixed(2)} м/с</strong></div>
+                    <div><span>Время, с</span><strong>{visible.clock.time.toFixed(2)} с</strong></div>
+                    <div><span>Лидар</span><strong>{visible.distances ? visible.distances[0].toFixed(2) + ' м' : '—'}</strong></div>
+                    <div><span>Скорость Y</span><strong>{visible.plant.velocity.toFixed(2)} м/с</strong></div>
                 </div>
             </div>
             <aside className="vtol-sidebar">
@@ -207,99 +296,73 @@ export default function HoveringPanel() {
                     <button className="secondary-button" type="button" onClick={copyGains}>Copy PID</button>
                     {(['kp', 'ki', 'kd'] as const).map(key => <label key={key} className="vtol-gain">
                         <span>{key === 'kp' ? 'Kp' : key === 'ki' ? 'Ki' : 'Kd'}</span>
-                        <input type="range" min={0} max={GAIN_MAX} step={0.1} value={gains[key]}
+                        <input type="range" min={0} max={GAIN_MAX} step={0.1} value={visibleGains[key]} disabled={inReplay}
                             aria-label={key + ' — ползунок'} onChange={event => setGain(key, event.target.valueAsNumber)}/>
-                        <input type="number" min={0} max={GAIN_MAX} step={0.1} value={gains[key]}
+                        <input type="number" min={0} max={GAIN_MAX} step={0.1} value={visibleGains[key]} disabled={inReplay}
                             aria-label={key + ' — значение'} onChange={event => setGain(key, event.target.valueAsNumber)}/>
                     </label>)}
-                    <p className="vtol-muted">Изменения вступают в силу на следующем шаге модели. При нулевых коэффициентах управляющее воздействие отсутствует.</p>
+                    <p className="vtol-muted">Коэффициенты применяются на следующем шаге модели. В Replay показаны коэффициенты последнего записанного шага.</p>
                     <dl className="vtol-pid-readout">
-                        <dt>Задание</dt><dd>{state.target.toFixed(2)} м</dd>
-                        <dt>Ошибка</dt><dd>{state.pid ? state.pid.state.error.toFixed(3) + ' м' : '—'}</dd>
+                        <dt>Задание</dt><dd>{visible.target.toFixed(2)} м</dd>
+                        <dt>Ошибка</dt><dd>{visible.pid ? visible.pid.state.error.toFixed(3) + ' м' : '—'}</dd>
                         {(['p', 'i', 'd', 'output'] as const).map(key => <div key={key}>
                             <dt>{key === 'output' ? 'Выход PID' : key.toUpperCase()}</dt>
-                            <dd>{state.pid ? state.pid.state[key].toFixed(3) + ' Н' : '—'}</dd>
+                            <dd>{visible.pid ? visible.pid.state[key].toFixed(3) + ' Н' : '—'}</dd>
                         </div>)}
                     </dl>
-                    <p className="vtol-muted">Показания PID относятся к началу последнего шага{state.pid ? ' (t = ' + state.pid.time.toFixed(2) + ' с)' : ''}.</p>
+                    <p className="vtol-muted">PID · начало шага: <span className="vtol-numeric">{visible.pid ? visible.pid.time.toFixed(2) + ' с' : '—'}</span></p>
                     <p className="vtol-copy-status" role="status">{copyStatus}</p>
                 </fieldset>
-                <details className="vtol-display">
-                    <summary>⚙ Отображение</summary>
-                    {displayKeys.map((key, index) => <label key={key}>
-                        <input type="checkbox" checked={display[key]} onChange={event => setDisplay(key, event.target.checked)}/>
-                        {['Сетка', 'Хитбокс', 'Лучи лидара', 'Точки измерений'][index]}
-                    </label>)}
-                    <label className="vtol-opacity">Непрозрачность лучей: {Math.round(display.rayOpacity * 100)}%
-                        <input type="range" min={0} max={1} step={0.01} value={display.rayOpacity}
-                            onChange={event => setDisplay('rayOpacity', event.target.valueAsNumber)}/>
-                    </label>
-                </details>
             </aside>
         </div>
-        <div className="vtol-toolbar">
-            <button type="button" className="share-button" disabled={!!error || finished || selectedRecord !== null}
-                onClick={() => { runtime.current?.loop.setPaused(!state.clock.paused ? true : false); refresh(); }}>
-                {state.clock.paused ? (state.clock.tick ? 'Продолжить' : 'Запустить') : 'Пауза'}
-            </button>
-            <button type="button" className="secondary-button" onClick={() => {
-                runtime.current?.loop.reset();
-                runtime.current?.renderer.reset();
-                refresh();
-            }}>Сбросить</button>
-            <label>Скорость модели <select className="speed" value={state.clock.timeScale} onChange={event => {
-                runtime.current?.loop.setTimeScale(Number(event.target.value)); refresh();
-            }}>{SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
+        <div className="vtol-toolbar" aria-label="Управление">
+            <ControlButton icon={playing ? 'pause' : 'play'} label={playing ? 'Пауза' : inReplay ? 'Воспроизвести' : active ? 'Продолжить' : 'Запустить'}
+                disabled={!!error || (inReplay && selectedRecord.samples.length < 2)} onClick={playPause}/>
+            <ControlButton icon="stop" label="Stop" disabled={inReplay ? replayView.index === 0 && !playing : !active} onClick={stop}/>
+            <ControlButton icon={inReplay ? 'first' : 'reset'} label={inReplay ? 'В начало' : 'Сбросить'} onClick={reset}/>
+            <ControlButton icon="previous" label="Предыдущий отсчёт" disabled={!inReplay || replayView.index === 0} onClick={() => step(-1)}/>
+            <ControlButton icon="next" label="Следующий отсчёт" disabled={!inReplay || replayView.index >= selectedRecord.samples.length - 1} onClick={() => step(1)}/>
+            <label className="vtol-speed-label">Скорость <select className="speed" value={inReplay ? replayView.speed : state.clock.timeScale} onChange={event => changeSpeed(Number(event.target.value))}>
+                {REPLAY_SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}
+            </select></label>
         </div>
-        <section className="vtol-recorder" aria-label="Записи экспериментов">
-            <h3>Flight Recorder</h3>
-            <label className="vtol-import">Импорт записи JSON
-                <input type="file" accept=".json,application/json" disabled={records.length >= 10}
-                    onChange={event => {
-                        const file = event.target.files?.[0];
-                        event.target.value = '';
-                        if (file) void importJson(file);
-                    }}/>
+        <div className="vtol-timeline">
+            <label><span>Время: {visible.clock.time.toFixed(2)} / {(inReplay ? selectedRecord.samples.at(-1)!.clock.time : DEMO_DURATION_SECONDS).toFixed(2)} с</span>
+                <input aria-label="Перемотка записи" type="range" min={0} max={inReplay ? Math.max(1, selectedRecord.samples.length - 1) : DEMO_DURATION_SECONDS / DEMO_CONFIG.clock.dt}
+                    step={1} value={inReplay ? replayView.index : state.clock.tick} disabled={!inReplay || selectedRecord.samples.length < 2}
+                    onChange={event => { if (selectedRecord) seek(selectedRecord.samples[Number(event.target.value)].clock.time); }}/>
             </label>
-            <p role="status">{recordStatus}</p>
-            <p>Записей в текущем сеансе: {records.length} / 10. {demo.recorder.activeId !== null ? 'Запись активна.' : 'Нет активной записи.'}</p>
-            {records.length >= 10 && <p>Хранилище заполнено. Для новой записи удалите завершённый эксперимент и начните новый.</p>}
-            {records.map(record => <div className="vtol-record-row" key={record.id}>
-                <span>{record.name} · {record.duration.toFixed(2)} с · {record.samples} отсч.</span>
-                {renameId === record.id && <form className="vtol-rename" onSubmit={event => {
-                    event.preventDefault(); applyRename(record.id);
-                }}>
-                    <input aria-label="Новое имя записи" maxLength={120} required value={renameName}
-                        onChange={event => setRenameName(event.target.value)}/>
-                    <button className="secondary-button" type="submit">Сохранить</button>
-                    <button className="secondary-button" type="button" onClick={() => setRenameId(null)}>Отмена</button>
-                </form>}
-                <span>{record.reason === null ? 'Запись' : record.reason === 'completed' ? 'Завершено' : record.reason === 'reset' ? 'Остановлено сбросом' : 'Лимит отсчётов'}</span>
-                <button className="secondary-button" type="button" disabled={record.reason === null}
-                    onClick={() => {
-                        runtime.current?.loop.setPaused(true);
-                        refresh();
-                        setSelectedRecord(demo.recorder.read(record.id));
-                    }}>Replay / графики</button>
-                <button className="secondary-button" type="button" disabled={record.reason === null}
-                    onClick={() => exportRecord(record.id, 'json')}>JSON</button>
-                <button className="secondary-button" type="button" disabled={record.reason === null}
-                    onClick={() => exportRecord(record.id, 'csv')}>CSV</button>
-                <button className="secondary-button" type="button" disabled={record.reason === null}
-                    onClick={() => { setRenameId(record.id); setRenameName(record.name); }}>Переименовать</button>
-                <button className="secondary-button" type="button" disabled={record.reason === null}
-                    onClick={() => {
-                        if (renameId === record.id) setRenameId(null);
-                        if (demo.recorder.delete(record.id) && selectedRecord?.summary.id === record.id) setSelectedRecord(null);
-                        refresh();
-                    }}>Удалить</button>
-            </div>)}
-            {selectedRecord && <>
-                <button className="secondary-button" type="button" onClick={() => setSelectedRecord(null)}>Закрыть Replay</button>
-                <ReplayPanel key={selectedRecord.summary.id} record={selectedRecord} display={display}/>
-            </>}
+        </div>
+        <div className="vtol-mode" aria-label="Режим">
+            <button type="button" className="secondary-button" aria-pressed={!inReplay} onClick={leaveReplay}>Simulation</button>
+            <button type="button" className="secondary-button" aria-pressed={inReplay} disabled={!canReplay} onClick={enterReplay}>Flight Recorder</button>
+        </div>
+        <details className="vtol-display">
+            <summary>⚙ Отображение</summary>
+            {displayKeys.map((key, index) => <label key={key}>
+                <input type="checkbox" checked={display[key]} onChange={event => setDisplay(key, event.target.checked)}/>
+                {['Сетка', 'Хитбокс', 'Лучи лидара', 'Точки измерений'][index]}
+            </label>)}
+            <label className="vtol-opacity">Непрозрачность лучей: {Math.round(display.rayOpacity * 100)}%
+                <input type="range" min={0} max={1} step={0.01} value={display.rayOpacity} onChange={event => setDisplay('rayOpacity', event.target.valueAsNumber)}/>
+            </label>
+        </details>
+        <section className="vtol-recorder" aria-label="Последняя запись">
+            <h3>Последняя запись</h3>
+            <div className="vtol-record-row">
+                <span>{record ? record.duration.toFixed(2) + ' с · ' + record.samples + ' отсч.' : 'Нет записи'}</span>
+                <button className="secondary-button" type="button" disabled={!canReplay} onClick={() => exportRecord('json')}>JSON</button>
+                <button className="secondary-button" type="button" disabled={!canReplay} onClick={() => exportRecord('csv')}>CSV</button>
+                <label className="vtol-import">Импорт JSON
+                    <input type="file" accept=".json,application/json" disabled={active} onChange={event => {
+                        const file = event.target.files?.[0]; event.target.value = ''; if (file) void importJson(file);
+                    }}/>
+                </label>
+            </div>
+            <p className="vtol-record-status" role="status">{recordStatus}</p>
+            {inReplay && <TelemetryCharts record={selectedRecord} playheadTime={visible.clock.time} onSeek={seek}/>}
         </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}
-        <p className="note">Учебный эксперимент длится {DEMO_DURATION_SECONDS} секунд модельного времени. Измените коэффициенты Vert и сравните переходные процессы. Ограничения исполнительного воздействия и anti-windup пока не реализованы. Это отладочный стенд, а не уровень кампании.</p>
+        <p className="note">Продолжительность эксперимента ограничена {DEMO_DURATION_SECONDS} секундами модельного времени. Stop сохраняет последнюю запись. Новый запуск заменяет её. Это отладочный стенд, а не уровень кампании.</p>
     </section>;
 }

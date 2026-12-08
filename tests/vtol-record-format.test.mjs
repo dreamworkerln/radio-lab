@@ -58,3 +58,19 @@ test('import creates independent local IDs without replacing active records', ()
     assert.equal(recorder.read(imported).samples[1].plant.centerY, 0.5);
     assert.equal(recorder.list().length, 2);
 });
+
+test('latest-only import replaces completed record but never active record; manual stop round trips', () => {
+    const recorder = new FlightRecorder(3, 1, true);
+    const record = fixture();
+    const first = recorder.start(record.samples[0], record.metadata);
+    assert.equal(recorder.importCompleted(record), null);
+    recorder.finish('stopped');
+    assert.equal(decodeRecord(encodeRecord(recorder.read(first))).summary.reason, 'stopped');
+    const imported = recorder.importCompleted(record);
+    assert.notEqual(imported, first);
+    assert.equal(recorder.list().length, 1);
+    assert.equal(recorder.read(first), null);
+    const next = recorder.start(record.samples[0], record.metadata);
+    assert.notEqual(next, imported);
+    assert.equal(recorder.list().length, 1);
+});

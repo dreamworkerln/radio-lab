@@ -35,7 +35,8 @@ export class HoveringDemo {
     private readonly engine = new SimulationEngine(DEMO_CONFIG);
     private readonly controller: PidController;
     private sample: PidSample | null = null;
-    readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>();
+    readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>(30_001, 1, true);
+    private stopped = false;
     private recordingStarted = false;
 
     constructor(gains: PidGains = { kp: 0, ki: 0, kd: 0 }) {
@@ -44,7 +45,7 @@ export class HoveringDemo {
 
     getState(): HoveringDemoState {
         const state = this.engine.getState();
-        return { ...state, target: DEMO_TARGET, pid: this.sample, finished: state.clock.tick >= DEMO_TICKS };
+        return { ...state, target: DEMO_TARGET, pid: this.sample, finished: this.stopped || state.clock.tick >= DEMO_TICKS };
     }
 
     get finished(): boolean {
@@ -97,8 +98,16 @@ export class HoveringDemo {
         if (before !== value) this.recorder.event('settings', { timeScale: value });
     }
 
+    stop(): void {
+        if (!this.recordingStarted || this.finished) return;
+        this.engine.setPaused(true);
+        this.stopped = true;
+        this.recorder.finish('stopped');
+    }
+
     reset(): void {
         this.recorder.finish('reset');
+        this.stopped = false;
         this.recordingStarted = false;
         this.engine.reset();
         this.controller.reset();

@@ -62,3 +62,25 @@
 .vtol-import input{max-width:100%}
 .vtol-rename{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex-basis:100%}
 .vtol-rename input{min-width:0;max-width:100%;flex:1;padding:8px;border:1px solid #cfd9e6;border-radius:6px}
+
+/* Стабильная геометрия общей сцены и транспортных кнопок. */
+.vtol-panel-header{display:grid;grid-template-columns:minmax(0,1fr) 176px}
+.vtol-status{min-width:0;text-align:right;white-space:normal;min-height:36px;display:flex;align-items:center;justify-content:flex-end}
+.vtol-layout{align-items:stretch}
+.vtol-readouts strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtol-pid-readout{grid-template-columns:minmax(0,1fr) 108px}
+.vtol-pid-readout dd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtol-toolbar .vtol-control{flex:0 0 44px;width:44px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.vtol-toolbar .vtol-speed-label{width:auto;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.vtol-toolbar .speed{width:76px;font-variant-numeric:tabular-nums}
+.vtol-timeline{padding:0 22px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+.vtol-timeline label{display:block}
+.vtol-timeline input{display:block;width:100%;margin:8px 0 0;accent-color:#377cff}
+.vtol-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 22px 12px}
+.vtol-mode button{min-width:0;height:40px;padding:6px;white-space:nowrap}
+.vtol-mode button[aria-pressed=true]{background:#33425b;color:white}
+.vtol-mode button:disabled{opacity:.5;cursor:not-allowed}
+.vtol-panel>.vtol-display{margin:0 22px 12px}
+.vtol-record-status{min-height:20px;overflow-wrap:anywhere}
+.vtol-numeric{font-variant-numeric:tabular-nums}
+@media(max-width:480px){.vtol-panel-header{grid-template-columns:minmax(0,1fr);gap:4px}.vtol-status{min-height:20px;justify-content:flex-start;text-align:left}.vtol-timeline,.vtol-mode{padding-left:14px;padding-right:14px}.vtol-panel>.vtol-display{margin-left:14px;margin-right:14px}.vtol-toolbar{gap:6px}.vtol-toolbar .vtol-control{width:40px;flex-basis:40px}}

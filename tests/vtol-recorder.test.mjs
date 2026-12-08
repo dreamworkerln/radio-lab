@@ -41,7 +41,7 @@ test('capacity is explicit; records are not silently replaced', () => {
     assert.notEqual(recorder.start(sample(0), {}), id);
 });
 
-test('demo records every model step, no pause samples, and keeps prior runs after reset', () => {
+test('demo records every model step, no pause samples, and preserves only the latest run', () => {
     const demo = new HoveringDemo();
     const dt = DEMO_CONFIG.clock.dt;
     demo.setPaused(false);
@@ -61,9 +61,32 @@ test('demo records every model step, no pause samples, and keeps prior runs afte
     assert.equal(first.samples[3].pid.gains.kp, 1);
     demo.setPaused(false);
     for (let i = 0; i < Math.round(DEMO_DURATION_SECONDS / dt); i++) demo.update(dt);
-    assert.equal(demo.recorder.list().length, 2);
+    assert.equal(demo.recorder.list().length, 1);
     assert.equal(demo.recorder.read(2).summary.reason, 'completed');
     assert.equal(demo.recorder.read(2).summary.samples, 2001);
     assert.equal(demo.recorder.read(2).samples.at(-1).finished, true);
-    assert.deepEqual(demo.recorder.read(1), first);
+    assert.equal(demo.recorder.read(1), null);
+});
+
+test('manual stop freezes the state and preserves the last completed recording until next start', () => {
+    const demo = new HoveringDemo();
+    const dt = DEMO_CONFIG.clock.dt;
+    demo.stop();
+    assert.equal(demo.finished, false);
+    demo.setPaused(false);
+    demo.update(dt);
+    demo.setPaused(true);
+    demo.stop();
+    assert.equal(demo.finished, true);
+    assert.equal(demo.getState().clock.paused, true);
+    assert.equal(demo.recorder.list()[0].reason, 'stopped');
+    demo.setPaused(false);
+    demo.update(dt);
+    assert.equal(demo.getState().clock.tick, 1);
+    demo.reset();
+    assert.equal(demo.recorder.list()[0].samples, 2);
+    assert.equal(demo.finished, false);
+    demo.setPaused(false);
+    assert.equal(demo.recorder.list().length, 1);
+    assert.equal(demo.recorder.list()[0].samples, 1);
 });
