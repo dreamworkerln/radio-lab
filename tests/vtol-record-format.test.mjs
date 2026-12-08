@@ -133,12 +133,23 @@ test('V3 rejects nonnumeric duration instead of coercing it', () => {
     }
 });
 
-test('V4 preserves crash and rejects forged acceleration',()=>{
+test('V4 preserves historical crash and rejects forged acceleration',()=>{
     const demo=new HoveringDemo({kp:0,ki:10,kd:0}); demo.setPaused(false);
     for(let i=0;i<3000&&!demo.finished;i++)demo.update(0.01);
     const record=demo.recorder.read(demo.recorder.list()[0].id);
     const json=JSON.parse(encodeRecord(record));
+    // Reconstruct a historical V4 record with the former 100 m/s² threshold.
+    const r=json.record;
+    const index=r.samples.findIndex((sample,i)=>i>0&&!r.samples[i-1].plant.supported&&sample.plant.supported&&sample.acceleration>=100);
+    assert.ok(index>0);
+    r.metadata.impactLimit=100;
+    r.samples=r.samples.slice(0,index+1);
+    const last=r.samples.at(-1);
+    last.outcome='crashed'; last.finished=true; last.clock.paused=true;
+    r.summary={...r.summary,reason:'crashed',samples:r.samples.length,duration:last.clock.time};
+    r.events=r.events.filter(event=>event.kind!=='finish'&&event.tick<=index);
+    r.events.push({kind:'finish',tick:index,time:last.clock.time,detail:'crashed'});
     assert.equal(decodeRecord(JSON.stringify(json)).summary.reason,'crashed');
-    json.record.samples.at(-1).acceleration=0;
+    last.acceleration=0;
     assert.throws(()=>decodeRecord(JSON.stringify(json)),RangeError);
 });

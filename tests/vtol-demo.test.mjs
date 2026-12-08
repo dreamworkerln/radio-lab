@@ -92,17 +92,18 @@ test('stationary educational stand records the bounded effect separately from th
     assert.deepEqual(record.samples[1].pid.actuation, sample.pid.actuation);
 });
 
-test('hard contact ends the abstract game attempt and records the last acceleration', () => {
+test('temporary high impact limit preserves contact telemetry without stopping on ordinary contact', () => {
     const demo = new HoveringDemo({kp:0,ki:10,kd:0});
     demo.setPaused(false);
     for(let i=0;i<3000 && !demo.finished;i++) demo.update(dt);
     const state = demo.getState();
-    assert.equal(state.outcome,'crashed');
-    assert.equal(state.clock.paused,true);
-    assert.ok(state.acceleration>=100);
-    assert.equal(state.plant.supported,true);
     const record = demo.recorder.read(demo.recorder.list()[0].id);
-    assert.equal(record.summary.reason,'crashed');
+    assert.equal(record.metadata.impactLimit,1e6);
+    const contact = record.samples.find((sample,index) => index > 0 && !record.samples[index-1].plant.supported && sample.plant.supported && sample.acceleration >= 100);
+    assert.ok(contact);
+    assert.equal(contact.outcome,null);
+    assert.notEqual(state.outcome,'crashed');
+    assert.equal(state.clock.paused,true);
     assert.deepEqual(record.samples.at(-1),state);
     demo.update(dt);
     assert.equal(demo.getState().clock.tick,state.clock.tick);
