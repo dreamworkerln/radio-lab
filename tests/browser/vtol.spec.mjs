@@ -161,10 +161,10 @@ test('live plots use a shared rolling window and survive mode changes', async ({
     expect(max - min).toBeCloseTo(10, 0);
     // Не соревнуемся с автоматическим завершением при скорости 10×.
     // Ручной Stop проверяется в первом тесте; здесь нужна готовая полная запись.
-    await expect(panel.locator('.vtol-status')).toHaveText('Демонстрация завершена');
-    await expect(panel.getByTestId('level-result')).toContainText('FAIL');
-    await expect(panel.getByTestId('attempt-overlay')).toContainText('Время истекло');
-    await expect(panel.locator('.vtol-readouts strong').first()).toHaveText('30.00 с');
+    await expect(panel.getByRole('button', { name: 'Flight Recorder', exact: true })).toBeEnabled();
+    await expect(panel.locator('.vtol-status')).toHaveText('Готовность');
+    await expect(panel.getByTestId('attempt-overlay')).toHaveCount(0);
+    await expect(panel.locator('.vtol-readouts strong').first()).toHaveText('0.00 с');
     await charts.getByRole('button', { name: 'Full', exact: true }).click();
     await expect(charts.getByRole('checkbox', { name: 'Auto Follow' })).not.toBeChecked();
     await expect(charts).toHaveAttribute('data-x-min', '0');
@@ -510,4 +510,25 @@ test('Platform uses compact X then Y readouts with shared time and acceleration 
     await expect(readouts.getByTestId('height-readout')).toHaveText('10.000 м');
     await expect(readouts.getByTestId('acceleration-magnitude-readout')).toHaveText('0.00 м/с²');
     await expect(readouts.locator('table')).toHaveCount(0);
+});
+
+
+test('crash automatically resets live simulation and preserves failed replay',async ({page})=>{
+    await page.goto(rootPath+'campaign/landing/');
+    const panel=page.getByRole('region',{name:'Учебный стенд Landing'});
+    const toolbar=panel.locator('.vtol-toolbar');
+    await toolbar.getByRole('combobox').selectOption('10');
+    await toolbar.getByRole('button',{name:'Запустить',exact:true}).click();
+    const recorder=panel.getByRole('button',{name:'Flight Recorder',exact:true});
+    await expect(recorder).toBeEnabled();
+    await expect(panel.locator('.vtol-status')).toHaveText('Готовность');
+    await expect(panel.locator('.vtol-readouts strong').first()).toHaveText('0.00 с');
+    await expect(panel.getByTestId('height-readout')).toHaveText('10.000 м');
+    await expect(panel.getByTestId('attempt-overlay')).toHaveCount(0);
+    await recorder.click();
+    const timeline=panel.getByRole('slider',{name:'Перемотка записи'});
+    await timeline.focus();
+    await timeline.press('End');
+    await expect(panel.getByTestId('attempt-overlay')).toContainText('FAIL');
+    await expect(panel.getByTestId('attempt-overlay')).toContainText('Ховер разбился о поверхность');
 });

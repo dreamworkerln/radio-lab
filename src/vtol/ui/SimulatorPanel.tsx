@@ -147,6 +147,17 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         setReplayView(view);
     }, []);
 
+    // Общий сброс живой симуляции: ручной Reset и автоматический FAIL.
+    const resetLive = useCallback(() => {
+        const current = runtime.current;
+        if (!current) return;
+        current.loop.reset();
+        current.renderer.reset();
+        const snapshot = demo.getState();
+        current.renderer.render(snapshot, 0, levelBand(demo.level));
+        setState(snapshot);
+    }, [demo]);
+
     useEffect(() => {
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
@@ -189,7 +200,13 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         const driver = new AnimationFrameDriver(seconds => {
             try {
                 const session = replayRef.current;
-                if (!session) { loop.frame(seconds); return; }
+                if (!session) {
+                    loop.frame(seconds);
+                    // К этому моменту последний отсчёт и причина FAIL уже записаны.
+                    const outcome = demo.getState().outcome;
+                    if (outcome === 'timeout' || outcome === 'crashed') resetLive();
+                    return;
+                }
                 if (!session.reader.isPlaying) return;
                 session.reader.advance(Math.min(seconds, 0.25));
                 renderer.reset();
@@ -213,7 +230,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         resize();
         driver.start();
         return () => { driver.stop(); observer.disconnect(); runtime.current = null; };
-    }, [demo]);
+    }, [demo, resetLive]);
 
     useEffect(() => {
         runtime.current?.renderer.setDisplay(display);
@@ -346,9 +363,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
     function reset() {
         const session = replayRef.current;
         if (session) { seek(session.reader.firstTime); return; }
-        runtime.current?.loop.reset();
-        runtime.current?.renderer.reset();
-        refresh();
+        resetLive();
     }
     function step(delta: number) {
         replayRef.current?.reader.step(delta);
