@@ -511,7 +511,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                         <dt>Actual Force</dt><dd data-testid={axis === 'hor' ? 'hor-actual-force' : 'actual-force'}>{axisPid?.actuation ? axisPid.actuation.actualForce.toFixed(3) + ' Н' : '—'}</dd>
                         <dt>Насыщение</dt><dd className={axisPid?.actuation?.saturated ? 'vtol-sat-active' : ''} data-testid={axis === 'hor' ? 'hor-saturation' : 'saturation'}>{axisPid?.actuation ? (axisPid.actuation.saturated ? 'SAT' : 'Нет') : '—'}</dd>
                     </dl>
-                    <p className="vtol-muted">PID · начало шага: <span className="vtol-numeric">{axisPid ? axisPid.time.toFixed(2) + ' с' : '—'}</span></p>
+                    <p className="vtol-muted" title="Время начала шага PID">PID · t: <span className="vtol-numeric">{axisPid ? axisPid.time.toFixed(2) + '\u00a0с' : '—'}</span></p>
                     {axis === 'vert' && <p className="vtol-copy-status" role="status">{copyStatus}</p>}
                 </fieldset>})}
                 {horizontal && <><p className="vtol-muted vtol-axis-note">Коэффициенты действуют со следующего шага. В Replay — данные записи.</p><button className="secondary-button vtol-copy-all" type="button" onClick={()=>void copyGains('both')}>Copy All PID</button></>}
