@@ -128,6 +128,18 @@ export class FlightRecorder<State extends TimedState, Metadata> {
             samples: record.samples, events: record.events });
     }
 
+    /** Пакет новых отсчётов и событий; summary содержит итоговые размеры всей записи. */
+    readDelta(id: number, sampleOffset: number, eventOffset: number): ExperimentRecord<State, Metadata> | null {
+        const record = this.records.find(item => item.id === id);
+        if (!record) return null;
+        if (![sampleOffset, eventOffset].every(n => Number.isSafeInteger(n) && n >= 0)
+            || sampleOffset > record.samples.length || eventOffset > record.events.length) {
+            throw new RangeError('Invalid record offset');
+        }
+        return structuredClone({ summary: this.summary(record), metadata: record.metadata,
+            samples: record.samples.slice(sampleOffset), events: record.events.slice(eventOffset) });
+    }
+
     /** Принимает завершённую запись после проверки её формата. Новый локальный ID. */
     importCompleted(source: ExperimentRecord<State, Metadata>): number | null {
         if (this.replaceLatest ? this.active !== null : this.records.length >= this.maxRecords) return null;

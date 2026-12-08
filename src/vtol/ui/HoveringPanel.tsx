@@ -74,6 +74,7 @@ export default function HoveringPanel() {
     const [error, setError] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
     const [selectedRecord, setSelectedRecord] = useState<HoveringRecord | null>(null);
+    const [liveRecord, setLiveRecord] = useState<HoveringRecord | null>(null);
     const [replayView, setReplayView] = useState<ReplayView | null>(null);
     const [recordStatus, setRecordStatus] = useState('');
     const [replaySpeed, setReplaySpeed] = useState(1);
@@ -181,6 +182,21 @@ export default function HoveringPanel() {
     }
     const refresh = () => setState(demo.getState());
     const record = demo.recorder.list()[0];
+    const recordId = record?.id;
+    const sampleCount = record?.samples;
+    const endReason = record?.reason;
+    useEffect(() => {
+        if (recordId === undefined) { setLiveRecord(null); return; }
+        setLiveRecord(previous => {
+            const same = previous?.summary.id === recordId ? previous : null;
+            const delta = demo.recorder.readDelta(recordId, same?.samples.length ?? 0, same?.events.length ?? 0);
+            if (!delta) return null;
+            if (same && delta.samples.length === 0 && delta.events.length === 0 && same.summary.reason === delta.summary.reason) return same;
+            return { summary: delta.summary, metadata: delta.metadata,
+                samples: same ? [...same.samples, ...delta.samples] : delta.samples,
+                events: same ? [...same.events, ...delta.events] : delta.events };
+        });
+    }, [demo, recordId, sampleCount, endReason, state.clock.paused, state.clock.timeScale, gains]);
     const active = demo.recorder.activeId !== null;
     const canReplay = !!record && record.reason !== null && !active;
     const status = inReplay ? (replayView.playing ? 'Replay · воспроизведение' : 'Replay · пауза')
@@ -360,7 +376,8 @@ export default function HoveringPanel() {
                 </label>
             </div>
             <p className="vtol-record-status" role="status">{recordStatus}</p>
-            {inReplay && <TelemetryCharts record={selectedRecord} playheadTime={visible.clock.time} onSeek={seek}/>}
+            <TelemetryCharts record={inReplay ? selectedRecord : liveRecord?.summary.id === recordId ? liveRecord : null}
+                playheadTime={inReplay ? visible.clock.time : undefined} onSeek={inReplay ? seek : undefined}/>
         </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}
         <p className="note">Продолжительность эксперимента ограничена {DEMO_DURATION_SECONDS} секундами модельного времени. Stop сохраняет последнюю запись. Новый запуск заменяет её. Это отладочный стенд, а не уровень кампании.</p>

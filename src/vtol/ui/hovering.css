@@ -84,3 +84,9 @@
 .vtol-record-status{min-height:20px;overflow-wrap:anywhere}
 .vtol-numeric{font-variant-numeric:tabular-nums}
 @media(max-width:480px){.vtol-panel-header{grid-template-columns:minmax(0,1fr);gap:4px}.vtol-status{min-height:20px;justify-content:flex-start;text-align:left}.vtol-timeline,.vtol-mode{padding-left:14px;padding-right:14px}.vtol-panel>.vtol-display{margin-left:14px;margin-right:14px}.vtol-toolbar{gap:6px}.vtol-toolbar .vtol-control{width:40px;flex-basis:40px}}
+
+.vtol-chart-tools{align-items:center;font-size:13px}
+.vtol-chart-tools label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.vtol-chart-tools button{min-width:94px;height:36px;padding:4px 8px}
+.vtol-chart-tools select{width:78px}
+.vtol-follow input{accent-color:#377cff}

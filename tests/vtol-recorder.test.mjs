@@ -90,3 +90,17 @@ test('manual stop freezes the state and preserves the last completed recording u
     assert.equal(demo.recorder.list().length, 1);
     assert.equal(demo.recorder.list()[0].samples, 1);
 });
+
+test('delta reader returns only new independent samples and events', () => {
+    const recorder = new FlightRecorder();
+    const id = recorder.start(sample(0), {});
+    const first = recorder.readDelta(id, 0, 0);
+    recorder.append(sample(1)); recorder.event('pause');
+    const next = recorder.readDelta(id, first.samples.length, first.events.length);
+    assert.equal(next.summary.samples, 2);
+    assert.equal(next.samples.length, 1);
+    assert.equal(next.events.length, 1);
+    next.samples[0].value[0] = 50;
+    assert.equal(recorder.read(id).samples[1].value[0], 1);
+    assert.throws(() => recorder.readDelta(id, 3, 0), RangeError);
+});

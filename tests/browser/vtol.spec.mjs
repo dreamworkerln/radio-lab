@@ -100,3 +100,33 @@ test('mobile layout and display preferences survive reload', async ({ page }) =>
     await expect(grid).not.toBeChecked();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
 });
+
+test('live plots use a shared rolling window and survive mode changes', async ({ page }) => {
+    await page.goto(path);
+    const panel = page.getByRole('region', { name: 'Учебный стенд Hovering' });
+    const toolbar = panel.locator('.vtol-toolbar');
+    const charts = panel.getByRole('region', { name: 'Графики', exact: true });
+    const firstPlot = charts.locator('.uplot').first();
+    await expect(charts.locator('.uplot')).toHaveCount(5);
+    const handle = await firstPlot.elementHandle();
+    await expect(charts).toHaveAttribute('data-x-min', '0');
+    await expect(charts).toHaveAttribute('data-x-max', '10');
+    await toolbar.getByRole('combobox').selectOption('10');
+    await toolbar.getByRole('button', { name: 'Запустить', exact: true }).click();
+    await expect.poll(async () => Number(await charts.getAttribute('data-x-min'))).toBeGreaterThan(0);
+    const min = Number(await charts.getAttribute('data-x-min'));
+    const max = Number(await charts.getAttribute('data-x-max'));
+    expect(max - min).toBeCloseTo(10, 0);
+    const stop = toolbar.getByRole('button', { name: 'Stop', exact: true });
+    if (await stop.isEnabled()) await stop.click();
+    await charts.getByRole('button', { name: 'Full', exact: true }).click();
+    await expect(charts.getByRole('checkbox', { name: 'Auto Follow' })).not.toBeChecked();
+    await expect(charts).toHaveAttribute('data-x-min', '0');
+    await panel.getByRole('button', { name: 'Flight Recorder', exact: true }).click();
+    await expect(charts.locator('.uplot')).toHaveCount(5);
+    expect(await handle.evaluate(element => element.isConnected)).toBe(true);
+    await expect(charts.getByRole('checkbox', { name: 'Auto Follow' })).toBeChecked();
+    await expect(charts).toHaveAttribute('data-x-min', '0');
+    await charts.getByRole('combobox', { name: 'Временное окно' }).selectOption('5');
+    await expect(charts).toHaveAttribute('data-x-max', '5');
+});
