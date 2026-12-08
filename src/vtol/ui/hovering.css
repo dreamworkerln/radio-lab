@@ -90,3 +90,26 @@
 .vtol-chart-tools button{min-width:94px;height:36px;padding:4px 8px}
 .vtol-chart-tools select{width:78px}
 .vtol-follow input{accent-color:#377cff}
+
+.vtol-configurable-plot{position:relative;overflow:visible}
+.vtol-plot-header{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 2px 6px}
+.vtol-plot-header strong{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtol-plot-header .vtol-plot-button{flex:0 0 30px;width:30px;height:30px;padding:0;display:grid;place-items:center;font-size:16px}
+.vtol-plot-button:disabled{opacity:.5}
+.vtol-plot-body{overflow:auto}
+.vtol-plot-body[hidden]{display:none}
+.vtol-plot-resize{height:12px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center}
+.vtol-plot-resize::after{content:'';width:36px;height:3px;border-radius:4px;background:#a5b2c2}
+.vtol-plot-resize:hover::after,.vtol-plot-resize:focus::after{background:#377cff}
+.vtol-plot-overlay{position:absolute;z-index:5;right:8px;top:40px;width:min(270px,calc(100% - 16px));max-height:calc(100% - 48px);overflow:auto;box-sizing:border-box;padding:12px;display:grid;gap:8px;background:rgba(30,41,59,.75);backdrop-filter:blur(4px);color:white;border:1px solid #718095;border-radius:8px;box-shadow:0 4px 14px #0003;font-size:12px}
+.vtol-plot-overlay label{display:flex;align-items:center;justify-content:space-between;gap:8px;color:white}
+.vtol-plot-overlay input[type=number],.vtol-plot-overlay select{min-width:0;width:100px;background:#344255;color:white;border:1px solid #8a9ab0;border-radius:4px;padding:5px;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.vtol-plot-overlay input:disabled{opacity:.6}
+.vtol-y-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vtol-y-inputs label{display:grid;gap:3px}
+.vtol-y-inputs input[type=number]{width:100%}
+.vtol-overlay-series{display:flex;flex-wrap:wrap;gap:6px 12px}
+.vtol-overlay-series label{justify-content:flex-start;gap:4px}
+.vtol-overlay-series input{accent-color:#377cff}
+.vtol-plot-overlay .vtol-overlay-ok{justify-self:end;width:64px;height:30px;padding:4px}
+.vtol-plot-overlay [role=alert]{color:#ffe1b3}

@@ -38,3 +38,36 @@ export function visibleYRange(data: PlotData, window: PlotRange, visible?: reado
     const pad = min === max ? Math.max(0.1, Math.abs(min) * 0.1) : (max - min) * 0.08;
     return { min: min - pad, max: max + pad };
 }
+
+/** Стабилизация визуального диапазона: расширение сразу, сужение после выдержки. */
+export class AutoYRange {
+    private current: PlotRange | null = null;
+    private shrinkSince: number | null = null;
+    private readonly delay: number;
+    constructor(delay = 1.5) {
+        if (!Number.isFinite(delay) || delay < 0) throw new RangeError('Invalid range delay');
+        this.delay = delay;
+    }
+
+    reset(): void { this.current = null; this.shrinkSince = null; }
+
+    update(target: PlotRange, seconds: number): PlotRange {
+        if (![target.min, target.max, seconds].every(Number.isFinite) || target.min >= target.max) throw new RangeError('Invalid auto range');
+        const previous = this.current;
+        if (!previous) {
+            this.current = { ...target };
+            return this.current;
+        }
+        if (target.min < previous.min || target.max > previous.max) {
+            this.current = { min: Math.min(previous.min, target.min), max: Math.max(previous.max, target.max) };
+            this.shrinkSince = null;
+        } else if (target.max - target.min <= 0.8 * (previous.max - previous.min)) {
+            if (this.shrinkSince === null) this.shrinkSince = seconds;
+            if (seconds - this.shrinkSince >= this.delay) {
+                this.current = { ...target };
+                this.shrinkSince = null;
+            }
+        } else this.shrinkSince = null;
+        return this.current!;
+    }
+}

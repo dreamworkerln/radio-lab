@@ -1,14 +1,21 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { buildTelemetryPlots } from '../recorder/Telemetry.ts';
-import { fullWindow, panWindow, rollingWindow, visibleYRange, WINDOW_SECONDS, type PlotRange } from '../recorder/PlotWindow.ts';
+import { AutoYRange, fullWindow, panWindow, rollingWindow, visibleYRange, WINDOW_SECONDS, type PlotRange } from '../recorder/PlotWindow.ts';
+import { clampPlotHeight, normalizePlotPreferences, MIN_PLOT_HEIGHT, MAX_PLOT_HEIGHT, type PlotPreference } from '../recorder/PlotPreferences.ts';
+import PlotSettingsPanel from './PlotSettingsPanel.tsx';
 import type { ExperimentRecord, EventKind } from '../recorder/FlightRecorder.ts';
 import { DEMO_CONFIG, type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
 const EMPTY_PLOTS = buildTelemetryPlots([], DEMO_CONFIG.plant);
 const WINDOW_KEY = 'radio-lab.vtol.plot-window.v1';
+const PLOT_KEY = 'radio-lab.vtol.plot-preferences.v1';
+function loadPlotPreferences() {
+    try { return normalizePlotPreferences(JSON.parse(localStorage.getItem(PLOT_KEY) ?? 'null'), EMPTY_PLOTS); }
+    catch { return normalizePlotPreferences(null, EMPTY_PLOTS); }
+}
 const eventLabels: Record<EventKind, string> = {
     start: 'Запуск', pause: 'Пауза', resume: 'Продолжение', settings: 'Изменение настроек', finish: 'Завершение',
 };
@@ -28,6 +35,20 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
     const charts = useRef<uPlot[]>([]);
     const hosts = useRef<(HTMLDivElement | null)[]>([]);
     const [seconds, setSeconds] = useState(loadWindow);
+    const [preferences, setPreferences] = useState(loadPlotPreferences);
+    const preferencesRef = useRef(preferences);
+    const autoRanges = useRef(EMPTY_PLOTS.map(() => new AutoYRange()));
+    const previousWindow = useRef<PlotRange | null>(null);
+    const [openPlot, setOpenPlot] = useState<string | null>(null);
+    const heightDrag = useRef<{ id: string; pointer: number; start: number; height: number } | null>(null);
+    const updatePlot = useCallback((id: string, patch: Partial<PlotPreference>) => {
+        setPreferences(previous => {
+            const before = previous[id];
+            if (patch.visible && patch.visible.every((value, index) => value === before.visible[index])
+                && Object.keys(patch).length === 1) return previous;
+            return { ...previous, [id]: { ...before, ...patch } };
+        });
+    }, []);
     const [follow, setFollow] = useState(true);
     const [manualRange, setManualRange] = useState<PlotRange>({ min: 0, max: 10 });
     const definitions = useMemo(() => buildTelemetryPlots(record?.samples ?? [], record?.metadata.config.plant ?? DEMO_CONFIG.plant), [record]);
@@ -42,10 +63,25 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
 
     useEffect(() => {
         setFollow(true);
+        for (const axis of autoRanges.current) axis.reset();
     }, [record?.summary.id, inReplay]);
     useEffect(() => {
         try { localStorage.setItem(WINDOW_KEY, String(seconds)); } catch { /* Хранилище недоступно. */ }
     }, [seconds]);
+    useEffect(() => {
+        preferencesRef.current = preferences;
+        try { localStorage.setItem(PLOT_KEY, JSON.stringify(preferences)); } catch { /* Хранилище недоступно. */ }
+    }, [preferences]);
+    useEffect(() => {
+        if (!openPlot) return;
+        const outside = (event: PointerEvent) => {
+            if (!(event.target instanceof Element) || !event.target.closest('[data-plot-settings], [data-plot-gear]')) setOpenPlot(null);
+        };
+        const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenPlot(null); };
+        document.addEventListener('pointerdown', outside, true);
+        document.addEventListener('keydown', escape);
+        return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escape); };
+    }, [openPlot]);
 
     useEffect(() => {
         const instances: uPlot[] = [];
@@ -78,8 +114,9 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
         EMPTY_PLOTS.forEach((definition, index) => {
             const host = hosts.current[index];
             if (!host) return;
+            const pref = preferencesRef.current[definition.id];
             const plot = new uPlot({
-                width: Math.max(240, host.clientWidth), height: 190,
+                width: Math.max(240, host.clientWidth), height: pref.height,
                 scales: { x: { time: false, auto: false, range: [0, 10] }, y: { auto: false, range: [-1, 1] } },
                 axes: [
                     { label: 'Модельное время, с', stroke: '#52657e' },
@@ -87,25 +124,38 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                 ],
                 series: [
                     { label: 'Время, с' },
-                    ...definition.series.map(series => ({ label: series.label, stroke: series.color,
-                        width: 1.5, points: { show: false } })),
+                    ...definition.series.map((series, seriesIndex) => ({ label: series.label, stroke: series.color,
+                        show: pref.visible[seriesIndex], width: 1.5, points: { show: false } })),
                 ],
                 cursor: { y: false, drag: { x: true, y: false, setScale: false },
                     sync: { key: syncKey, scales: ['x', null], setSeries: false } },
-                hooks: { draw: [drawMarkers] },
+                hooks: { draw: [drawMarkers], setSeries: [self => {
+                    const visible = self.series.slice(1).map(series => series.show !== false);
+                    updatePlot(definition.id, { visible });
+                }] },
             }, definition.data, host);
             instances.push(plot);
-            let origin: number | null = null;
-            const down = (event: PointerEvent) => { origin = event.button === 0 ? event.clientX : null; };
+            let origin: { x: number; value: number; range: PlotRange; width: number; dragged: boolean } | null = null;
+            const down = (event: PointerEvent) => {
+                const { min, max } = plot.scales.x;
+                if (event.button !== 0 || min == null || max == null || max <= min) { origin = null; return; }
+                const box = plot.over.getBoundingClientRect();
+                origin = { x: event.clientX, value: plot.posToVal(event.clientX - box.left, 'x'), range: { min, max }, width: box.width, dragged: false };
+            };
+            const move = (event: PointerEvent) => {
+                if (!origin || origin.dragged || Math.abs(event.clientX - origin.x) < 4) return;
+                origin.dragged = true;
+                setManualRange(origin.range);
+                setFollow(false);
+            };
             const up = (event: PointerEvent) => {
                 if (origin === null) return;
-                const startX = origin;
+                const start = origin;
                 origin = null;
-                const left = plot.over.getBoundingClientRect().left;
-                const a = plot.posToVal(startX - left, 'x');
-                const b = plot.posToVal(event.clientX - left, 'x');
+                const a = start.value;
+                const b = Math.max(start.range.min, Math.min(start.range.max, a + (event.clientX - start.x) / Math.max(1, start.width) * (start.range.max - start.range.min)));
                 if (!Number.isFinite(a) || !Number.isFinite(b)) return;
-                if (Math.abs(event.clientX - startX) < 4) {
+                if (Math.abs(event.clientX - start.x) < 4 && !start.dragged) {
                     inputs.current.onSeek?.(b);
                 } else {
                     const min = Math.max(inputs.current.first, Math.min(a, b));
@@ -113,6 +163,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                     setManualRange({ min, max });
                     setFollow(false);
                 }
+                plot.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
             };
             const cancel = () => { origin = null; };
             const preventDoubleReset = (event: MouseEvent) => {
@@ -121,18 +172,20 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
             };
             plot.over.addEventListener('pointerdown', down);
             plot.over.addEventListener('pointerup', up);
+            plot.over.addEventListener('pointermove', move);
             plot.over.addEventListener('pointercancel', cancel);
             plot.over.addEventListener('pointerleave', cancel);
             plot.over.addEventListener('dblclick', preventDoubleReset, true);
             cleanup.push(() => {
                 plot.over.removeEventListener('pointerdown', down);
                 plot.over.removeEventListener('pointerup', up);
+                plot.over.removeEventListener('pointermove', move);
                 plot.over.removeEventListener('pointercancel', cancel);
                 plot.over.removeEventListener('pointerleave', cancel);
                 plot.over.removeEventListener('dblclick', preventDoubleReset, true);
             });
             const observer = new ResizeObserver(() => {
-                if (host.clientWidth > 0) plot.setSize({ width: Math.max(240, host.clientWidth), height: 190 });
+                if (host.clientWidth > 0) plot.setSize({ width: Math.max(240, host.clientWidth), height: preferencesRef.current[definition.id].height });
             });
             observer.observe(host);
             observers.push(observer);
@@ -146,24 +199,44 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
             charts.current = [];
             lastData.current = [];
         };
-    }, [syncKey]);
+    }, [syncKey, updatePlot]);
 
     useEffect(() => {
         inputs.current = { eventTimes, playheadTime, onSeek, first, last };
+        const before = previousWindow.current;
+        if (!follow && before && (before.min !== range.min || before.max !== range.max)) {
+            for (const axis of autoRanges.current) axis.reset();
+        }
+        previousWindow.current = range;
+        const now = performance.now() / 1000;
         for (let index = 0; index < charts.current.length; index++) {
             const plot = charts.current[index];
             const data = definitions[index].data;
+            const pref = preferences[definitions[index].id];
+            const host = hosts.current[index];
+            let y: PlotRange;
+            if (pref.mode === 'fixed') {
+                y = { min: pref.min, max: pref.max };
+                autoRanges.current[index].reset();
+            } else {
+                y = autoRanges.current[index].update(visibleYRange(data, range, pref.visible), now);
+            }
             plot.batch(() => {
                 if (lastData.current[index] !== data) plot.setData(data, false);
+                pref.visible.forEach((show, i) => {
+                    if ((plot.series[i + 1].show !== false) !== show) plot.setSeries(i + 1, { show }, false);
+                });
                 plot.setScale('x', range);
-                const visibility = plot.series.slice(1).map(series => series.show !== false);
-                plot.setScale('y', visibleYRange(data, range, visibility));
-                plot.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
+                plot.setScale('y', y);
+                if (host && host.clientWidth > 0 && plot.height !== pref.height) {
+                    plot.setSize({ width: Math.max(240, host.clientWidth), height: pref.height });
+                }
             });
+            if (host) { host.dataset.yMin = String(y.min); host.dataset.yMax = String(y.max); }
             plot.redraw(false);
         }
         lastData.current = definitions.map(definition => definition.data);
-    }, [definitions, eventTimes, playheadTime, onSeek, first, last, range.min, range.max]);
+    }, [definitions, eventTimes, playheadTime, onSeek, first, last, range.min, range.max, preferences, follow]);
 
     function pan(direction: number) {
         setManualRange(panWindow(range, direction, first, last));
@@ -193,10 +266,48 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
             <button type="button" className="secondary-button" onClick={() => pan(1)}>Позднее →</button>
             <button type="button" className="secondary-button" onClick={full}>Full</button>
         </div>
-        {EMPTY_PLOTS.map((definition, index) => <details className="vtol-plot" key={definition.id} open>
-            <summary>{definition.title}</summary>
-            <div className="vtol-plot-host" ref={element => { hosts.current[index] = element; }}/>
-        </details>)}
+        {EMPTY_PLOTS.map((definition, index) => {
+            const pref = preferences[definition.id];
+            const open = openPlot === definition.id && !pref.collapsed;
+            return <article className="vtol-plot vtol-configurable-plot" key={definition.id} data-plot-id={definition.id}
+                data-height={pref.height} data-y-mode={pref.mode}>
+                <header className="vtol-plot-header">
+                    <strong>{definition.title}</strong>
+                    <button className="secondary-button vtol-plot-button" type="button" data-plot-gear
+                        aria-label={'Настройки ' + definition.title} aria-expanded={open} disabled={pref.collapsed}
+                        title="Настройки графика" onClick={() => setOpenPlot(open ? null : definition.id)}>⚙</button>
+                    <button className="secondary-button vtol-plot-button" type="button"
+                        aria-label={(pref.collapsed ? 'Развернуть ' : 'Свернуть ') + definition.title} aria-expanded={!pref.collapsed}
+                        title={pref.collapsed ? 'Развернуть' : 'Свернуть'} onClick={() => {
+                            setOpenPlot(null); updatePlot(definition.id, { collapsed: !pref.collapsed });
+                        }}>{pref.collapsed ? '▾' : '▴'}</button>
+                </header>
+                <div className="vtol-plot-body" hidden={pref.collapsed}>
+                    <div className="vtol-plot-host" ref={element => { hosts.current[index] = element; }}/>
+                    <div className="vtol-plot-resize" role="separator" aria-orientation="horizontal"
+                        aria-label={'Высота ' + definition.title} aria-valuemin={MIN_PLOT_HEIGHT} aria-valuemax={MAX_PLOT_HEIGHT}
+                        aria-valuenow={pref.height} tabIndex={0}
+                        onPointerDown={event => {
+                            if (event.button !== 0) return;
+                            event.preventDefault();
+                            event.currentTarget.setPointerCapture(event.pointerId);
+                            heightDrag.current = { id: definition.id, pointer: event.pointerId, start: event.clientY, height: pref.height };
+                        }} onPointerMove={event => {
+                            const drag = heightDrag.current;
+                            if (!drag || drag.id !== definition.id || drag.pointer !== event.pointerId) return;
+                            updatePlot(definition.id, { height: clampPlotHeight(drag.height + event.clientY - drag.start) });
+                        }} onPointerUp={() => { heightDrag.current = null; }} onPointerCancel={() => { heightDrag.current = null; }}
+                        onLostPointerCapture={() => { heightDrag.current = null; }}
+                        onKeyDown={event => {
+                            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                            event.preventDefault();
+                            updatePlot(definition.id, { height: clampPlotHeight(pref.height + (event.key === 'ArrowDown' ? 10 : -10)) });
+                        }}/>
+                </div>
+                {open && <PlotSettingsPanel title={definition.title} preference={pref} series={definition.series}
+                    onChange={patch => updatePlot(definition.id, patch)} onClose={() => setOpenPlot(null)}/>}
+            </article>;
+        })}
         <details className="vtol-plot">
             <summary>События ({record?.events.length ?? 0})</summary>
             <ol className="vtol-event-list">
