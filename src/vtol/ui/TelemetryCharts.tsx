@@ -33,6 +33,9 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
 }) {
     const syncKey = useId();
     const charts = useRef<uPlot[]>([]);
+    // uPlot 1.6.32 вызывает scale.range даже при явном setScale на пустых данных.
+    // Диапазон принадлежит GUI, библиотека получает отдельные объекты/массивы.
+    const desiredRanges = useRef(EMPTY_PLOTS.map(() => ({ x: { min: 0, max: 10 }, y: { min: -1, max: 1 } })));
     const hosts = useRef<(HTMLDivElement | null)[]>([]);
     const [seconds, setSeconds] = useState(loadWindow);
     const [preferences, setPreferences] = useState(loadPlotPreferences);
@@ -115,9 +118,22 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
             const host = hosts.current[index];
             if (!host) return;
             const pref = preferencesRef.current[definition.id];
+            const desired = desiredRanges.current[index];
+            const publishScale = (self: uPlot) => {
+                const x = self.scales.x, y = self.scales.y;
+                if (x.min != null && x.max != null) {
+                    host.dataset.xMin = String(x.min); host.dataset.xMax = String(x.max);
+                }
+                if (y.min != null && y.max != null) {
+                    host.dataset.yMin = String(y.min); host.dataset.yMax = String(y.max);
+                }
+            };
             const plot = new uPlot({
                 width: Math.max(240, host.clientWidth), height: pref.height,
-                scales: { x: { time: false, auto: false, range: [0, 10] }, y: { auto: false, range: [-1, 1] } },
+                scales: {
+                    x: { time: false, auto: false, range: () => [desired.x.min, desired.x.max] },
+                    y: { auto: false, range: () => [desired.y.min, desired.y.max] },
+                },
                 axes: [
                     { label: 'Модельное время, с', stroke: '#52657e' },
                     { size: 74, stroke: '#52657e' },
@@ -129,7 +145,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                 ],
                 cursor: { y: false, drag: { x: true, y: false, setScale: false },
                     sync: { key: syncKey, scales: ['x', null], setSeries: false } },
-                hooks: { draw: [drawMarkers], setSeries: [self => {
+                hooks: { draw: [drawMarkers, publishScale], setScale: [publishScale], ready: [publishScale], setSeries: [self => {
                     const visible = self.series.slice(1).map(series => series.show !== false);
                     updatePlot(definition.id, { visible });
                 }] },
@@ -221,18 +237,21 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
             } else {
                 y = autoRanges.current[index].update(visibleYRange(data, range, pref.visible), now);
             }
+            const desired = desiredRanges.current[index];
+            desired.x = { ...range };
+            desired.y = { ...y };
             plot.batch(() => {
                 if (lastData.current[index] !== data) plot.setData(data, false);
                 pref.visible.forEach((show, i) => {
                     if ((plot.series[i + 1].show !== false) !== show) plot.setSeries(i + 1, { show }, false);
                 });
-                plot.setScale('x', range);
-                plot.setScale('y', y);
+                plot.setScale('x', { ...desired.x });
+                plot.setScale('y', { ...desired.y });
                 if (host && host.clientWidth > 0 && plot.height !== pref.height) {
                     plot.setSize({ width: Math.max(240, host.clientWidth), height: pref.height });
                 }
             });
-            if (host) { host.dataset.yMin = String(y.min); host.dataset.yMax = String(y.max); }
+            // Атрибуты для проверки интеграции публикуются из реальных scales через hooks.
             plot.redraw(false);
         }
         lastData.current = definitions.map(definition => definition.data);

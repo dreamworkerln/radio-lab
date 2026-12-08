@@ -111,14 +111,20 @@ test('live plots use a shared rolling window and survive mode changes', async ({
     const handle = await firstPlot.elementHandle();
     await expect(charts).toHaveAttribute('data-x-min', '0');
     await expect(charts).toHaveAttribute('data-x-max', '10');
+    const host = charts.locator('.vtol-plot-host').first();
+    await charts.getByRole('combobox', { name: 'Временное окно' }).selectOption('5');
+    await expect(host).toHaveAttribute('data-x-max', '5');
+    await charts.getByRole('combobox', { name: 'Временное окно' }).selectOption('10');
+    await expect(host).toHaveAttribute('data-x-max', '10');
     await toolbar.getByRole('combobox').selectOption('10');
     await toolbar.getByRole('button', { name: 'Запустить', exact: true }).click();
     await expect.poll(async () => Number(await charts.getAttribute('data-x-min'))).toBeGreaterThan(0);
     const min = Number(await charts.getAttribute('data-x-min'));
     const max = Number(await charts.getAttribute('data-x-max'));
     expect(max - min).toBeCloseTo(10, 0);
-    const stop = toolbar.getByRole('button', { name: 'Stop', exact: true });
-    if (await stop.isEnabled()) await stop.click();
+    // Не соревнуемся с автоматическим завершением при скорости 10×.
+    // Ручной Stop проверяется в первом тесте; здесь нужна готовая полная запись.
+    await expect(panel.locator('.vtol-status')).toHaveText('Демонстрация завершена');
     await charts.getByRole('button', { name: 'Full', exact: true }).click();
     await expect(charts.getByRole('checkbox', { name: 'Auto Follow' })).not.toBeChecked();
     await expect(charts).toHaveAttribute('data-x-min', '0');
@@ -171,6 +177,16 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await expect(host).toHaveAttribute('data-y-min', '-2');
     await expect(host).toHaveAttribute('data-y-max', '3');
     await expect(plot).toHaveAttribute('data-y-mode', 'fixed');
+    const panel = page.getByRole('region', { name: 'Учебный стенд Hovering' });
+    const toolbar = panel.locator('.vtol-toolbar');
+    const time = panel.locator('.vtol-readouts strong').first();
+    await toolbar.getByRole('button', { name: 'Запустить', exact: true }).click();
+    await expect.poll(async () => parseFloat(await time.innerText())).toBeGreaterThan(0.1);
+    await expect(host).toHaveAttribute('data-y-min', '-2');
+    await expect(host).toHaveAttribute('data-y-max', '3');
+    await toolbar.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(host).toHaveAttribute('data-y-min', '-2');
+    await expect(host).toHaveAttribute('data-y-max', '3');
     await expect.poll(() => page.evaluate(() => {
         const saved = JSON.parse(localStorage.getItem('radio-lab.vtol.plot-preferences.v1'));
         return [saved.distance.mode, saved.distance.min, saved.distance.max];
