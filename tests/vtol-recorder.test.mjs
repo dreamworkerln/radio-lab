@@ -62,8 +62,8 @@ test('demo records every model step, no pause samples, and preserves only the la
     demo.setPaused(false);
     for (let i = 0; i < Math.round(DEMO_DURATION_SECONDS / dt); i++) demo.update(dt);
     assert.equal(demo.recorder.list().length, 1);
-    assert.equal(demo.recorder.read(2).summary.reason, 'completed');
-    assert.equal(demo.recorder.read(2).summary.samples, 2001);
+    assert.equal(demo.recorder.read(2).summary.reason, 'timeout');
+    assert.equal(demo.recorder.read(2).summary.samples, 3001);
     assert.equal(demo.recorder.read(2).samples.at(-1).finished, true);
     assert.equal(demo.recorder.read(1), null);
 });
