@@ -76,7 +76,7 @@ test('latest-only import replaces completed record but never active record; manu
     assert.equal(recorder.list().length, 1);
 });
 
-test('V3 preserves bounded actuator telemetry and objective; V1/V2 do not invent it', () => {
+test('V4 preserves bounded actuator telemetry and objective; V1/V2 do not invent it', () => {
     const demo = new HoveringDemo({kp:100,ki:0,kd:0});
     demo.setPaused(false);
     demo.update(0.01);
@@ -94,11 +94,9 @@ test('V3 preserves bounded actuator telemetry and objective; V1/V2 do not invent
     invalid.record.samples[1].pid.actuation.command = 101;
     assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
     // Старый V2 с целью 1 м сохраняет исходные записанные данные.
-    const legacyV2 = JSON.parse(text);
-    legacyV2.version = 2;
-    delete legacyV2.record.metadata.objective;
-    legacyV2.record.metadata.target = 1;
-    for (const sample of legacyV2.record.samples) { sample.target = 1; delete sample.objective; }
+    const legacyV2 = {format:RECORD_FORMAT,version:2,record:fixture()};
+    legacyV2.record.metadata.actuatorMaxForce=12;
+    legacyV2.record.samples[1].pid.actuation={rawCommand:0,command:0,actualForce:0,saturated:false};
     assert.equal(decodeRecord(JSON.stringify(legacyV2)).metadata.target, 1);
     const old = encodeRecord(fixture());
     assert.equal(JSON.parse(old).version,1);
@@ -113,7 +111,12 @@ test('V3 uses recorded hold rules and preserves historical V3 without duration',
     demo.setPaused(false); demo.update(0.01); demo.stop();
     const record = demo.recorder.read(demo.recorder.list()[0].id);
     const encoded = JSON.parse(encodeRecord(record));
-    assert.equal(encoded.record.metadata.objective.durationSeconds,20);
+    assert.equal(encoded.record.metadata.objective.durationSeconds,30);
+    encoded.version=3;
+    encoded.record.metadata.config.plant.gravity=8;
+    encoded.record.metadata.actuatorMaxForce=12;
+    delete encoded.record.metadata.impactLimit;
+    for(const sample of encoded.record.samples){delete sample.acceleration;delete sample.outcome;}
     delete encoded.record.metadata.objective.durationSeconds;
     assert.equal(decodeRecord(JSON.stringify(encoded)).metadata.objective.durationSeconds,undefined);
     encoded.record.metadata.objective.tolerance=0.25;
@@ -128,4 +131,14 @@ test('V3 rejects nonnumeric duration instead of coercing it', () => {
         encoded.record.metadata.objective.durationSeconds = value;
         assert.throws(() => decodeRecord(JSON.stringify(encoded)), RangeError);
     }
+});
+
+test('V4 preserves crash and rejects forged acceleration',()=>{
+    const demo=new HoveringDemo({kp:0,ki:10,kd:0}); demo.setPaused(false);
+    for(let i=0;i<3000&&!demo.finished;i++)demo.update(0.01);
+    const record=demo.recorder.read(demo.recorder.list()[0].id);
+    const json=JSON.parse(encodeRecord(record));
+    assert.equal(decodeRecord(JSON.stringify(json)).summary.reason,'crashed');
+    json.record.samples.at(-1).acceleration=0;
+    assert.throws(()=>decodeRecord(JSON.stringify(json)),RangeError);
 });

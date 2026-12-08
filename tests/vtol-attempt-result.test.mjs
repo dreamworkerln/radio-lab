@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { impactExceeded, stepAcceleration } from '../src/vtol/application/AttemptResult.ts';
+test('only contact transition at or above the game threshold is a crash',()=>{
+    const air={supported:false}, ground={supported:true};
+    assert.equal(stepAcceleration(-1,0,0.01),100);
+    assert.equal(impactExceeded(air,ground,100,100),true);
+    assert.equal(impactExceeded(air,ground,99.9,100),false);
+    assert.equal(impactExceeded(ground,ground,100,100),false);
+    assert.equal(impactExceeded(air,air,100,100),false);
+});

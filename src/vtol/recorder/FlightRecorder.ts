@@ -2,7 +2,7 @@ export interface TimedState {
     readonly clock: { readonly tick: number; readonly time: number };
 }
 
-export type EndReason = 'completed' | 'reset' | 'sample-limit' | 'stopped';
+export type EndReason = 'completed' | 'reset' | 'sample-limit' | 'stopped' | 'won' | 'timeout' | 'crashed';
 export type EventKind = 'start' | 'pause' | 'resume' | 'settings' | 'finish';
 
 export interface RecordEvent {

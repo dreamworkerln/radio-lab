@@ -1,10 +1,12 @@
 import type { ExperimentRecord, EndReason } from './FlightRecorder.ts';
 import { type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
+import { impactExceeded, stepAcceleration, type AttemptEnd } from '../application/AttemptResult.ts';
 import { EMPTY_HOLD, observeHold } from '../application/HoldObjective.ts';
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
 export const RECORD_FORMAT = 'radio-lab.hovering';
-export const RECORD_VERSION = 3;
+export const RECORD_VERSION = 4;
+const CAMPAIGN_VERSION = 3;
 const ACTUATOR_VERSION = 2;
 const LEGACY_VERSION = 1;
 export const MAX_RECORD_BYTES = 32 * 1024 * 1024;
@@ -32,15 +34,16 @@ function gains(value: unknown): void {
     requireValid(['kp', 'ki', 'kd'].every(key => { const n = g[key]; return numeric(n) && n >= 0; }), 'Некорректные коэффициенты.');
 }
 function reason(value: unknown): value is EndReason {
-    return value === 'completed' || value === 'reset' || value === 'sample-limit' || value === 'stopped';
+    return value === 'completed' || value === 'reset' || value === 'sample-limit' || value === 'stopped' || value === 'won' || value === 'timeout' || value === 'crashed';
 }
 
-/** V1/V2 — отладочный стенд, V3 — запись первого уровня с игровой оценкой. */
+/** V1/V2 — отладочный стенд, V3 — игровая оценка, V4 — ускорение и причины завершения. */
 export function decodeRecord(text: string): HoveringRecord {
     requireValid(new TextEncoder().encode(text).byteLength <= MAX_RECORD_BYTES, 'Файл превышает 32 МиБ.');
     const root = object(JSON.parse(text));
-    requireValid(root.format === RECORD_FORMAT && (root.version === LEGACY_VERSION || root.version === ACTUATOR_VERSION || root.version === RECORD_VERSION), 'Неподдерживаемый формат или версия записи.');
-    const campaign = root.version === RECORD_VERSION;
+    requireValid(root.format === RECORD_FORMAT && (root.version === LEGACY_VERSION || root.version === ACTUATOR_VERSION || root.version === CAMPAIGN_VERSION || root.version === RECORD_VERSION), 'Неподдерживаемый формат или версия записи.');
+    const current = root.version === RECORD_VERSION;
+    const campaign = current || root.version === CAMPAIGN_VERSION;
     const modern = root.version !== LEGACY_VERSION;
     const record = object(root.record);
     const summary = object(record.summary);
@@ -48,9 +51,11 @@ export function decodeRecord(text: string): HoveringRecord {
     const config = object(metadata.config);
     const clockConfig = object(config.clock);
     const plant = object(config.plant);
-    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 8 && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && (campaign ? numeric(metadata.target) && metadata.target >= 0 : metadata.target === 1 || (modern && metadata.target === 10)),
+    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === (current ? 10 : 8) && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && (campaign ? numeric(metadata.target) && metadata.target >= 0 : metadata.target === 1 || (modern && metadata.target === 10)),
         'Неподдерживаемая конфигурация учебного стенда.');
-    requireValid(modern ? metadata.actuatorMaxForce === 12 : metadata.actuatorMaxForce === undefined, 'Некорректный номинал исполнительного механизма.');
+    requireValid(modern ? metadata.actuatorMaxForce === (current ? 15 : 12) : metadata.actuatorMaxForce === undefined, 'Некорректный номинал исполнительного механизма.');
+    const nominalForce = Number(metadata.actuatorMaxForce);
+    requireValid(current ? numeric(metadata.impactLimit) && metadata.impactLimit > 0 : metadata.impactLimit === undefined, 'Некорректный порог удара.');
     // Старые V3 не содержали лимит времени: их исторический лимит равен 20 с.
     // Проверяется сохранённое задание, не текущие настройки уровня.
     const objective = campaign ? object(metadata.objective) : null;
@@ -67,12 +72,15 @@ export function decodeRecord(text: string): HoveringRecord {
     } else requireValid(metadata.objective === undefined, 'Игровая оценка отсутствует в V1/V2.');
     gains(metadata.initialGains);
     requireValid(typeof summary.id === 'number' && Number.isSafeInteger(summary.id) && summary.id > 0 && typeof summary.name === 'string' && summary.name.trim().length > 0 && summary.name.length <= 120 && reason(summary.reason), 'Некорректное имя или статус записи.');
+    requireValid(current ? summary.reason !== 'completed' : !['won','timeout','crashed'].includes(String(summary.reason)), 'Причина завершения не соответствует версии.');
     const samples = record.samples;
     const events = record.events;
     requireValid(Array.isArray(samples) && samples.length > 0 && samples.length <= MAX_SAMPLES && summary.samples === samples.length, 'Некорректное число отсчётов.');
     requireValid(Array.isArray(events) && events.length >= 2 && events.length <= MAX_EVENTS, 'Некорректное число событий.');
     const times: number[] = [];
     let progress = EMPTY_HOLD;
+    let previousPlant: { velocity: number; supported: boolean } | null = null;
+    let finalOutcome: AttemptEnd | null = null;
     for (let i = 0; i < samples.length; i++) {
         const sample = object(samples[i]);
         const clock = object(sample.clock);
@@ -82,14 +90,22 @@ export function decodeRecord(text: string): HoveringRecord {
         const state = object(sample.plant);
         numbers(state, ['centerY', 'velocity']);
         requireValid(typeof state.supported === 'boolean', 'Некорректное состояние опоры.');
+        if (current) {
+            const acceleration = previousPlant ? stepAcceleration(previousPlant.velocity, Number(state.velocity), 0.01) : 0;
+            requireValid(numeric(sample.acceleration) && sample.acceleration === acceleration, 'Несогласованное ускорение.');
+        } else requireValid(sample.acceleration === undefined && sample.outcome === undefined, 'Поля V4 отсутствуют в прежних версиях.');
         if (campaign) {
-            requireValid(!progress.passed && i * 0.01 <= duration, 'Отсчёт после завершения задания.');
+            requireValid(!finalOutcome && !progress.passed && i * 0.01 <= duration, 'Отсчёт после завершения задания.');
             progress = observeHold(progress, i, Number(state.centerY) - Number(plant.groundY) - Number(plant.radius), Number(metadata.target), rules);
             const observed = object(sample.objective);
             requireValid(observed.enteredTick === progress.enteredTick && observed.heldTicks === progress.heldTicks && observed.passed === progress.passed, 'Несогласованный прогресс задания.');
-            const finished = progress.passed || i * 0.01 >= duration;
+            const crashed = current && previousPlant !== null && impactExceeded(previousPlant, { supported: state.supported as boolean }, Number(sample.acceleration), Number(metadata.impactLimit));
+            finalOutcome = crashed ? 'crashed' : progress.passed ? 'won' : i * 0.01 >= duration ? 'timeout' : null;
+            if (current) requireValid(sample.outcome === finalOutcome, 'Несогласованная причина завершения.');
+            const finished = finalOutcome !== null;
             requireValid(sample.finished === finished && (!finished || (clock.paused === true && i === samples.length - 1)), 'Некорректное завершение задания.');
         } else requireValid(sample.objective === undefined, 'Игровая оценка отсутствует в V1/V2.');
+        previousPlant = { velocity: Number(state.velocity), supported: state.supported as boolean };
         if (sample.distances !== null) {
             requireValid(Array.isArray(sample.distances) && sample.distances.length === 1 && numeric(sample.distances[0]), 'Некорректное измерение.');
         }
@@ -104,12 +120,13 @@ export function decodeRecord(text: string): HoveringRecord {
                 numbers(actuation, ['rawCommand', 'command', 'actualForce']);
                 const raw = Number(actuation.rawCommand);
                 const limited = Math.max(-100, Math.min(100, raw));
-                requireValid(raw === Number(pidState.output) / 12 * 100 && actuation.command === limited && actuation.saturated === (raw !== limited) && actuation.actualForce === limited / 100 * 12 && sample.force === actuation.actualForce, 'Несогласованная телеметрия исполнительного механизма.');
+                requireValid(raw === Number(pidState.output) / nominalForce * 100 && actuation.command === limited && actuation.saturated === (raw !== limited) && actuation.actualForce === limited / 100 * nominalForce && sample.force === actuation.actualForce, 'Несогласованная телеметрия исполнительного механизма.');
             } else requireValid(pid.actuation === undefined, 'Телеметрия исполнительного механизма не предусмотрена V1.');
         } else if (modern) requireValid(i === 0 && sample.force === 0, 'Нет отсчёта исполнительного механизма.');
     }
     requireValid(summary.duration === times[times.length - 1], 'Некорректная длительность записи.');
-    if (campaign) requireValid((summary.reason === 'completed') === (progress.passed || summary.duration === duration), 'Некорректный результат задания.');
+    if (current) requireValid(finalOutcome ? summary.reason === finalOutcome : ['stopped','reset','sample-limit'].includes(String(summary.reason)), 'Некорректный результат задания.');
+    else if (campaign) requireValid((summary.reason === 'completed') === (progress.passed || summary.duration === duration), 'Некорректный результат задания.');
     let previousTick = -1;
     for (let i = 0; i < events.length; i++) {
         const event = object(events[i]);
@@ -130,7 +147,7 @@ export function decodeRecord(text: string): HoveringRecord {
 
 export function encodeRecord(record: HoveringRecord): string {
     requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
-    const text = JSON.stringify({ format: RECORD_FORMAT, version: record.metadata.objective ? RECORD_VERSION : record.metadata.actuatorMaxForce === undefined ? LEGACY_VERSION : ACTUATOR_VERSION, record });
+    const text = JSON.stringify({ format: RECORD_FORMAT, version: record.metadata.impactLimit !== undefined ? RECORD_VERSION : record.metadata.objective ? CAMPAIGN_VERSION : record.metadata.actuatorMaxForce === undefined ? LEGACY_VERSION : ACTUATOR_VERSION, record });
     decodeRecord(text);
     return text;
 }
@@ -138,7 +155,7 @@ export function encodeRecord(record: HoveringRecord): string {
 /** CSV сохраняет время снимка и отдельное время PID. Пропуски — пустые ячейки. */
 export function encodeCsv(record: HoveringRecord): string {
     requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
-    const header = 'tick,time_s,center_y_m,measurement_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd,raw_command_pct,limited_command_pct,actual_force_n,saturated,hold_seconds,hold_passed';
+    const header = 'tick,time_s,center_y_m,measurement_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd,raw_command_pct,limited_command_pct,actual_force_n,saturated,hold_seconds,hold_passed,acceleration_m_s2,attempt_outcome';
     const rows = record.samples.map(sample => {
         const pid = sample.pid;
         return [sample.clock.tick, sample.clock.time, sample.plant.centerY, sample.distances?.[0], sample.target,
@@ -146,7 +163,8 @@ export function encodeCsv(record: HoveringRecord): string {
             pid?.time, pid?.state.error, pid?.state.integral, pid?.state.derivative, pid?.state.p, pid?.state.i,
             pid?.state.d, pid?.state.output, pid?.gains.kp, pid?.gains.ki, pid?.gains.kd, pid?.actuation?.rawCommand, pid?.actuation?.command,
             pid?.actuation?.actualForce, pid?.actuation ? Number(pid.actuation.saturated) : undefined,
-            sample.objective ? sample.objective.heldTicks * sample.clock.dt : undefined, sample.objective ? Number(sample.objective.passed) : undefined].join(',');
+            sample.objective ? sample.objective.heldTicks * sample.clock.dt : undefined, sample.objective ? Number(sample.objective.passed) : undefined, sample.acceleration,
+            sample.outcome ?? (sample === record.samples.at(-1) ? record.summary.reason : undefined)].join(',');
     });
     return [header, ...rows].join('\r\n') + '\r\n';
 }

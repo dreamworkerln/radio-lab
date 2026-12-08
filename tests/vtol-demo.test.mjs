@@ -20,6 +20,9 @@ test('zero gains leave the stationary object on its support; model time is bound
     assert.equal(state.plant.supported, true);
     assert.equal(state.force, 0);
     assert.equal(state.finished, true);
+    assert.equal(state.outcome,'timeout');
+    assert.equal(state.acceleration,0);
+    assert.equal(state.clock.time,30);
     assert.deepEqual(state.objective,{enteredTick:null,heldTicks:0,passed:false});
     demo.setPaused(false);
     demo.update(dt);
@@ -27,7 +30,7 @@ test('zero gains leave the stationary object on its support; model time is bound
 });
 
 test('PID samples correspond to the start of the fixed model step', () => {
-    const demo = new HoveringDemo({ kp: 1, ki: 0, kd: 0 });
+    const demo = new HoveringDemo({ kp: 1.2, ki: 0, kd: 0 });
     demo.setPaused(false);
     demo.update(dt);
     const first = demo.getState();
@@ -87,4 +90,24 @@ test('stationary educational stand records the bounded effect separately from th
     demo.stop();
     const record = demo.recorder.read(demo.recorder.list()[0].id);
     assert.deepEqual(record.samples[1].pid.actuation, sample.pid.actuation);
+});
+
+test('hard contact ends the abstract game attempt and records the last acceleration', () => {
+    const demo = new HoveringDemo({kp:0,ki:10,kd:0});
+    demo.setPaused(false);
+    for(let i=0;i<3000 && !demo.finished;i++) demo.update(dt);
+    const state = demo.getState();
+    assert.equal(state.outcome,'crashed');
+    assert.equal(state.clock.paused,true);
+    assert.ok(state.acceleration>=100);
+    assert.equal(state.plant.supported,true);
+    const record = demo.recorder.read(demo.recorder.list()[0].id);
+    assert.equal(record.summary.reason,'crashed');
+    assert.deepEqual(record.samples.at(-1),state);
+    demo.update(dt);
+    assert.equal(demo.getState().clock.tick,state.clock.tick);
+    demo.reset();
+    assert.equal(demo.getState().outcome,null);
+    assert.equal(demo.getState().acceleration,0);
+    assert.equal(demo.getGains().ki,10);
 });

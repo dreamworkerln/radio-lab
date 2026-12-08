@@ -7,5 +7,5 @@ export const HOVERING_LEVEL = Object.freeze({
     target: 10,
     tolerance: 0.5,
     holdSeconds: 5,
-    durationSeconds: 20,
+    durationSeconds: 30,
 } as const satisfies LevelConfig);

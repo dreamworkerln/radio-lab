@@ -1,6 +1,8 @@
 import { PidController, type PidGains, type PidState } from '../../lib/PidController.ts';
 import { SimulationEngine, type SimulationState } from '../simulation/SimulationEngine.ts';
 import { FlightRecorder } from '../recorder/FlightRecorder.ts';
+import { HOVER_OBJECT_CONFIG } from '../simulation/physics/HoverObjectConfig.ts';
+import { impactExceeded, stepAcceleration, type AttemptEnd } from './AttemptResult.ts';
 import { HOVERING_LEVEL } from '../levels/HoveringLevel.ts';
 import { EMPTY_HOLD, observeHold, type HoldRules, type HoldProgress } from './HoldObjective.ts';
 import { Actuator, OutputScaler, SaturationLimiter, type ActuationSample } from '../../lib/Actuator.ts';
@@ -8,9 +10,9 @@ import { Actuator, OutputScaler, SaturationLimiter, type ActuationSample } from 
 /** Параметры стационарной учебной модели; игровые правила заданы отдельно. */
 export const DEMO_CONFIG = Object.freeze({
     clock: Object.freeze({ dt: 0.01 }),
-    plant: Object.freeze({ mass: 1, gravity: 8, drag: 0.1, radius: 0.5, groundY: 0 }),
+    plant: Object.freeze({ mass: HOVER_OBJECT_CONFIG.mass, gravity: HOVER_OBJECT_CONFIG.gravity, drag: HOVER_OBJECT_CONFIG.drag, radius: HOVER_OBJECT_CONFIG.radius, groundY: HOVER_OBJECT_CONFIG.groundY }),
 });
-export const DEMO_MAX_FORCE = 1.5 * DEMO_CONFIG.plant.mass * DEMO_CONFIG.plant.gravity;
+export const DEMO_MAX_FORCE = HOVER_OBJECT_CONFIG.effortRatio * DEMO_CONFIG.plant.mass * DEMO_CONFIG.plant.gravity;
 // Совместимые имена для существующих потребителей; источник значений — уровень.
 export const DEMO_TARGET = HOVERING_LEVEL.target;
 export const DEMO_DURATION_SECONDS = HOVERING_LEVEL.durationSeconds;
@@ -32,6 +34,8 @@ export interface RecordingMetadata {
     readonly initialGains: PidGains;
     /** Отсутствует в старых записях V1. */
     readonly actuatorMaxForce?: number;
+    /** Порог ударного ускорения, присутствует в V4. */
+    readonly impactLimit?: number;
     /** Отсутствует в записях отладочного стенда V1/V2. */
     readonly objective?: HoldRules & { readonly id: 'hovering-01'; readonly durationSeconds?: number };
 }
@@ -40,6 +44,9 @@ export interface HoveringDemoState extends SimulationState {
     readonly target: number;
     readonly pid: PidSample | null;
     readonly finished: boolean;
+    /** Ускорение за завершённый шаг модели, включая контакт. */
+    readonly acceleration?: number;
+    readonly outcome?: AttemptEnd | null;
     readonly objective?: HoldProgress;
 }
 
@@ -53,7 +60,8 @@ export class HoveringDemo {
     private sample: PidSample | null = null;
     private objective = EMPTY_HOLD;
     readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>(30_001, 1, true);
-    private stopped = false;
+    private outcome: AttemptEnd | null = null;
+    private acceleration = 0;
     private recordingStarted = false;
 
     constructor(gains: PidGains = { kp: 0, ki: 0, kd: 0 }) {
@@ -62,7 +70,7 @@ export class HoveringDemo {
 
     getState(): HoveringDemoState {
         const state = this.engine.getState();
-        return { ...state, target: DEMO_TARGET, pid: this.sample, objective: this.objective, finished: this.stopped || this.objective.passed || state.clock.tick >= DEMO_TICKS };
+        return { ...state, target: DEMO_TARGET, pid: this.sample, objective: this.objective, acceleration: this.acceleration, outcome: this.outcome, finished: this.outcome !== null };
     }
 
     get finished(): boolean {
@@ -98,10 +106,13 @@ export class HoveringDemo {
         this.engine.update(dt);
         const observation = this.engine.getState();
         const actual = observation.plant.centerY - DEMO_CONFIG.plant.groundY - DEMO_CONFIG.plant.radius;
+        this.acceleration = stepAcceleration(state.plant.velocity, observation.plant.velocity, dt);
         this.objective = observeHold(this.objective, observation.clock.tick, actual, DEMO_TARGET, HOVERING_OBJECTIVE);
-        if (this.finished) this.engine.setPaused(true);
+        this.outcome = impactExceeded(state.plant, observation.plant, this.acceleration, HOVER_OBJECT_CONFIG.impactLimit)
+            ? 'crashed' : this.objective.passed ? 'won' : observation.clock.tick >= DEMO_TICKS ? 'timeout' : null;
+        if (this.outcome) this.engine.setPaused(true);
         this.recorder.append(this.getState());
-        if (this.finished) this.recorder.finish('completed');
+        if (this.outcome) this.recorder.finish(this.outcome);
     }
 
     setPaused(paused: boolean): void {
@@ -110,7 +121,7 @@ export class HoveringDemo {
         this.engine.setPaused(paused);
         if (!paused && !this.recordingStarted) {
             this.recordingStarted = true;
-            this.recorder.start(this.getState(), { config: DEMO_CONFIG, target: DEMO_TARGET, initialGains: this.getGains(), actuatorMaxForce: DEMO_MAX_FORCE, objective: HOVERING_OBJECTIVE });
+            this.recorder.start(this.getState(), { config: DEMO_CONFIG, target: DEMO_TARGET, initialGains: this.getGains(), actuatorMaxForce: DEMO_MAX_FORCE, impactLimit: HOVER_OBJECT_CONFIG.impactLimit, objective: HOVERING_OBJECTIVE });
         } else {
             this.recorder.event(paused ? 'pause' : 'resume');
         }
@@ -125,13 +136,14 @@ export class HoveringDemo {
     stop(): void {
         if (!this.recordingStarted || this.finished) return;
         this.engine.setPaused(true);
-        this.stopped = true;
+        this.outcome = 'stopped';
         this.recorder.finish('stopped');
     }
 
     reset(): void {
         this.recorder.finish('reset');
-        this.stopped = false;
+        this.outcome = null;
+        this.acceleration = 0;
         this.recordingStarted = false;
         this.engine.reset();
         this.controller.reset();
