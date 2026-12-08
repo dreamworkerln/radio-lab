@@ -27,8 +27,14 @@ export default function HoverCampaignPage() {
                     return <a key={level.id} href={base+'others/vtol/campaign/'+level.route} className="model-card model-card-live" data-level-id={level.id}>
                     <div className="model-preview">
                         <svg className="preview-svg" viewBox="0 0 210 120" role="img" aria-label={level.title + ': ' + level.subtitle}>
+                            {level.objective.kind === 'hold-position' && <rect width="210" height="120" fill="#192531"/>}
                             <path d="M20 105H195M20 15V105" stroke="#45617d"/>
-                            {level.objective.kind === 'hold-circle' ? <g><circle cx="158" cy="31" r="13" fill="#65e5ad" fillOpacity=".12" stroke="#65e5ad" strokeDasharray="5 4"/><path d="M25 101C57 98 72 44 112 31S142 26 158 31" stroke="#63a0ff" fill="none" strokeWidth="2"/></g> : <g transform={level.approach === 'lower' ? 'translate(0 120) scale(1 -1)' : undefined}>
+                            {level.objective.kind === 'hold-circle' ? <g><circle cx="158" cy="31" r="13" fill="#65e5ad" fillOpacity=".12" stroke="#65e5ad" strokeDasharray="5 4"/><path d="M25 101C57 98 72 44 112 31S142 26 158 31" stroke="#63a0ff" fill="none" strokeWidth="2"/></g> : level.objective.kind === 'hold-position' ? <g>
+                                <rect x="145" y="96" width="30" height="9" fill="#65e5ad" opacity=".18"/>
+                                <rect x="145" y="96" width="30" height="9" fill="none" stroke="#65e5ad" strokeDasharray="5 4"/>
+                                <path d="M35 28C52 28 65 35 82 48S116 76 145 96" stroke="#63a0ff" fill="none" strokeWidth="2"/>
+                                <circle cx="35" cy="28" r="4" fill="#63a0ff"/>
+                            </g> : <g transform={level.approach === 'lower' ? 'translate(0 120) scale(1 -1)' : undefined}>
                                 <rect x="20" y="33" width="175" height="18" fill="#65e5ad" opacity=".12"/>
                                 <path d="M20 33H195M20 51H195" stroke="#65e5ad" strokeDasharray="5 4"/>
                                 <path d="M20 100C48 100 48 25 86 31S124 45 150 42H195" stroke="#63a0ff" fill="none" strokeWidth="2"/>

@@ -162,7 +162,9 @@ test('live plots use a shared rolling window and survive mode changes', async ({
     // Не соревнуемся с автоматическим завершением при скорости 10×.
     // Ручной Stop проверяется в первом тесте; здесь нужна готовая полная запись.
     await expect(panel.getByRole('button', { name: 'Flight Recorder', exact: true })).toBeEnabled();
-    await expect(panel.locator('.vtol-status')).toHaveText('Готовность');
+    await expect(panel.getByTestId('attempt-overlay')).toContainText('FAIL');
+    await expect(panel.locator('.vtol-readouts strong').first()).toHaveText('30.00 с');
+    await expect(panel.locator('.vtol-status')).toHaveText('Готовность',{timeout:10000});
     await expect(panel.getByTestId('attempt-overlay')).toHaveCount(0);
     await expect(panel.locator('.vtol-readouts strong').first()).toHaveText('0.00 с');
     await charts.getByRole('button', { name: 'Full', exact: true }).click();
@@ -521,7 +523,10 @@ test('crash automatically resets live simulation and preserves failed replay',as
     await toolbar.getByRole('button',{name:'Запустить',exact:true}).click();
     const recorder=panel.getByRole('button',{name:'Flight Recorder',exact:true});
     await expect(recorder).toBeEnabled();
-    await expect(panel.locator('.vtol-status')).toHaveText('Готовность');
+    await expect(panel.getByTestId('attempt-overlay')).toContainText('FAIL');
+    await page.waitForTimeout(700);
+    await expect(panel.getByTestId('attempt-overlay')).toContainText('FAIL');
+    await expect(panel.locator('.vtol-status')).toHaveText('Готовность',{timeout:10000});
     await expect(panel.locator('.vtol-readouts strong').first()).toHaveText('0.00 с');
     await expect(panel.getByTestId('height-readout')).toHaveText('10.000 м');
     await expect(panel.getByTestId('attempt-overlay')).toHaveCount(0);
@@ -537,7 +542,7 @@ test('crash automatically resets live simulation and preserves failed replay',as
 test('Takeoff has a circular target and compact distance readout',async ({page})=>{
     await page.goto(rootPath+'campaign/takeoff/');
     const panel=page.getByRole('region',{name:'Учебный стенд Takeoff and Hover'});
-    await expect(panel.getByText('зелёного круга (радиус 2 м)',{exact:false})).toBeVisible();
+    await expect(panel.getByText('зелёного круга (радиус 1 м)',{exact:false})).toBeVisible();
     await expect(panel.getByTestId('position-x-readout')).toHaveText('0.000 м');
     await expect(panel.getByTestId('height-readout')).toHaveText('0.500 м');
     await expect(panel.getByTestId('target-distance-readout')).toHaveText('58.31 м');

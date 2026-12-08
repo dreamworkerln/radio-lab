@@ -16,17 +16,18 @@ test('Takeoff starts on the surface, targets displacement (30,50) and holds a ra
     assert.equal(s.target,50.5);
     assert.equal(targetDistance({x:0,y:.5},{x:30,y:50.5}),Math.hypot(30,50));
     const band=levelBand(TAKEOFF_LEVEL);
-    assert.equal(containsTarget(band,52.5,30),true);
-    assert.equal(containsTarget(band,50.5,32),true);
-    assert.equal(containsTarget(band,52.5,32),false);
+    assert.equal(band.circle.radius,1);
+    assert.equal(containsTarget(band,51.5,30),true);
+    assert.equal(containsTarget(band,50.5,31),true);
+    assert.equal(containsTarget(band,51.5,31),false);
     const rules=objectiveRules(TAKEOFF_LEVEL,.01);
-    const enter=observeHold(EMPTY_HOLD,1,50.5,50.5,rules,32);
+    const enter=observeHold(EMPTY_HOLD,1,50.5,50.5,rules,31);
     assert.equal(enter.enteredTick,1);
-    assert.deepEqual(observeHold(enter,500,52.5,50.5,rules,32),EMPTY_HOLD);
-    assert.equal(observeHold(enter,501,52.5,50.5,rules,30).passed,true);
+    assert.deepEqual(observeHold(enter,500,51.5,50.5,rules,31),EMPTY_HOLD);
+    assert.equal(observeHold(enter,501,51.5,50.5,rules,30).passed,true);
 });
 test('Takeoff is winnable and V8 validates the circular goal', () => {
-    const demo=new HoverSimulator(TAKEOFF_LEVEL,{kp:10,ki:0,kd:6},{kp:10,ki:0,kd:5});
+    const demo=new HoverSimulator(TAKEOFF_LEVEL,{kp:10,ki:0.03,kd:2},{kp:10,ki:0,kd:5});
     demo.setPaused(false);
     for(let i=0;i<3000&&!demo.finished;i++)demo.update(.01);
     assert.equal(demo.getState().outcome,'won');

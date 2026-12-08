@@ -135,6 +135,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const runtime = useRef<Runtime | null>(null);
     const replayRef = useRef<ReplaySession | null>(null);
+    const failResetTimer = useRef<number | null>(null);
     const { display, gains } = preferences;
 
     const refreshReplay = useCallback(() => {
@@ -147,16 +148,28 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         setReplayView(view);
     }, []);
 
+    const cancelFailReset = useCallback(() => {
+        if (failResetTimer.current !== null) {
+            window.clearTimeout(failResetTimer.current);
+            failResetTimer.current = null;
+        }
+    }, []);
+
     // Общий сброс живой симуляции: ручной Reset и автоматический FAIL.
     const resetLive = useCallback(() => {
+        cancelFailReset();
         const current = runtime.current;
         if (!current) return;
         current.loop.reset();
-        current.renderer.reset();
         const snapshot = demo.getState();
-        current.renderer.render(snapshot, 0, levelBand(demo.level));
+        // Если пользователь открыл запись во время FAIL, сбрасываем только
+        // живую модель: просмотр Replay и его камера не прерываются.
+        if (!replayRef.current) {
+            current.renderer.reset();
+            current.renderer.render(snapshot, 0, levelBand(demo.level));
+        }
         setState(snapshot);
-    }, [demo]);
+    }, [demo, cancelFailReset]);
 
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -202,9 +215,17 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                 const session = replayRef.current;
                 if (!session) {
                     loop.frame(seconds);
-                    // К этому моменту последний отсчёт и причина FAIL уже записаны.
-                    const outcome = demo.getState().outcome;
-                    if (outcome === 'timeout' || outcome === 'crashed') resetLive();
+                    // Последний отсчёт и причина FAIL уже записаны. Оставляем
+                    // финальный кадр на 2 реальные секунды, независимо от timeScale.
+                    const failed = demo.getState();
+                    if ((failed.outcome === 'timeout' || failed.outcome === 'crashed') && failResetTimer.current === null) {
+                        setState(failed);
+                        failResetTimer.current = window.setTimeout(() => {
+                            failResetTimer.current = null;
+                            const outcome = demo.getState().outcome;
+                            if (outcome === 'timeout' || outcome === 'crashed') resetLive();
+                        }, 2000);
+                    }
                     return;
                 }
                 if (!session.reader.isPlaying) return;
@@ -229,8 +250,8 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         observer.observe(canvas);
         resize();
         driver.start();
-        return () => { driver.stop(); observer.disconnect(); runtime.current = null; };
-    }, [demo, resetLive]);
+        return () => { cancelFailReset(); driver.stop(); observer.disconnect(); runtime.current = null; };
+    }, [demo, resetLive, cancelFailReset]);
 
     useEffect(() => {
         runtime.current?.renderer.setDisplay(display);
@@ -351,7 +372,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         const loop = runtime.current?.loop;
         if (!loop) return;
         const current = demo.getState();
-        if (current.finished) { loop.reset(); runtime.current?.renderer.reset(); }
+        if (current.finished) resetLive();
         loop.setPaused(!demo.getState().clock.paused);
         refresh();
     }
