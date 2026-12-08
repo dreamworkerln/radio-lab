@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { HoveringDemo } from '../src/vtol/application/HoveringDemo.ts';
 import { FlightRecorder } from '../src/vtol/recorder/FlightRecorder.ts';
 import { RECORD_FORMAT, RECORD_VERSION, decodeRecord, encodeRecord, encodeCsv } from '../src/vtol/recorder/RecordFormat.ts';
 
@@ -14,7 +15,7 @@ function fixture() {
     recorder.finish('reset');
     return recorder.read(id);
 }
-const raw = record => JSON.stringify({ format: RECORD_FORMAT, version: RECORD_VERSION, record });
+const raw = record => JSON.stringify({ format: RECORD_FORMAT, version: 1, record });
 
 test('JSON round trip preserves samples, metadata and events', () => {
     const record = fixture();
@@ -26,7 +27,7 @@ test('JSON round trip preserves samples, metadata and events', () => {
 
 test('unknown version, incomplete records and corrupt samples/events are rejected', () => {
     const record = fixture();
-    assert.throws(() => decodeRecord(JSON.stringify({ format: RECORD_FORMAT, version: 2, record })), RangeError);
+    assert.throws(() => decodeRecord(JSON.stringify({ format: RECORD_FORMAT, version: 999, record })), RangeError);
     assert.throws(() => encodeRecord({ ...record, summary: { ...record.summary, reason: null } }), RangeError);
     for (const corrupt of [r => { r.samples[1].clock.time = 0; }, r => { r.samples[1].plant.centerY = 'bad'; }, r => { r.samples[1].pid.time = 0.01; }, r => { r.events[1].tick = 50; }, r => { r.metadata.config.plant.radius = 0; }, r => { r.summary.samples = 999; }]) {
         const copy = structuredClone(record); corrupt(copy);
@@ -73,4 +74,24 @@ test('latest-only import replaces completed record but never active record; manu
     const next = recorder.start(record.samples[0], record.metadata);
     assert.notEqual(next, imported);
     assert.equal(recorder.list().length, 1);
+});
+
+test('V2 preserves bounded actuator telemetry and V1 does not invent it', () => {
+    const demo = new HoveringDemo({kp:100,ki:0,kd:0});
+    demo.setPaused(false);
+    demo.update(0.01);
+    demo.stop();
+    const record = demo.recorder.read(demo.recorder.list()[0].id);
+    const text = encodeRecord(record);
+    assert.equal(JSON.parse(text).version, RECORD_VERSION);
+    assert.deepEqual(decodeRecord(text),record);
+    const invalid = JSON.parse(text);
+    invalid.record.samples[1].pid.actuation.command = 101;
+    assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
+    const old = encodeRecord(fixture());
+    assert.equal(JSON.parse(old).version,1);
+    assert.equal(decodeRecord(old).samples[1].pid.actuation,undefined);
+    const [header,,row] = encodeCsv(record).trimEnd().split('\r\n').map(line=>line.split(','));
+    assert.equal(row[header.indexOf('limited_command_pct')],'100');
+    assert.equal(row[header.indexOf('saturated')],'1');
 });

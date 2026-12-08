@@ -113,3 +113,5 @@
 .vtol-overlay-series input{accent-color:#377cff}
 .vtol-plot-overlay .vtol-overlay-ok{justify-self:end;width:64px;height:30px;padding:4px}
 .vtol-plot-overlay [role=alert]{color:#ffe1b3}
+
+.vtol-pid-readout .vtol-sat-active{color:#9a4c10;font-weight:800}

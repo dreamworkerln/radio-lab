@@ -64,7 +64,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     await expect(range).toHaveValue(String(saved.record.samples.length - 1));
     await stop.click();
     await expect(range).toHaveValue('0');
-    await expect(panel.locator('.uplot')).toHaveCount(5);
+    await expect(panel.locator('.uplot')).toHaveCount(7);
     await mode.getByRole('button', { name: 'Simulation', exact: true }).click();
     await expect(time).toHaveText(pausedAt);
     await expect(panel.getByRole('spinbutton', { name: 'kp — значение' })).toBeEnabled();
@@ -107,7 +107,7 @@ test('live plots use a shared rolling window and survive mode changes', async ({
     const toolbar = panel.locator('.vtol-toolbar');
     const charts = panel.getByRole('region', { name: 'Графики', exact: true });
     const firstPlot = charts.locator('.uplot').first();
-    await expect(charts.locator('.uplot')).toHaveCount(5);
+    await expect(charts.locator('.uplot')).toHaveCount(7);
     const handle = await firstPlot.elementHandle();
     await expect(charts).toHaveAttribute('data-x-min', '0');
     await expect(charts).toHaveAttribute('data-x-max', '10');
@@ -129,7 +129,7 @@ test('live plots use a shared rolling window and survive mode changes', async ({
     await expect(charts.getByRole('checkbox', { name: 'Auto Follow' })).not.toBeChecked();
     await expect(charts).toHaveAttribute('data-x-min', '0');
     await panel.getByRole('button', { name: 'Flight Recorder', exact: true }).click();
-    await expect(charts.locator('.uplot')).toHaveCount(5);
+    await expect(charts.locator('.uplot')).toHaveCount(7);
     expect(await handle.evaluate(element => element.isConnected)).toBe(true);
     await expect(charts.getByRole('checkbox', { name: 'Auto Follow' })).toBeChecked();
     await expect(charts).toHaveAttribute('data-x-min', '0');

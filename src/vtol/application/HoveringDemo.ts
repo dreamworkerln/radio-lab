@@ -1,12 +1,14 @@
 import { PidController, type PidGains, type PidState } from '../../lib/PidController.ts';
 import { SimulationEngine, type SimulationState } from '../simulation/SimulationEngine.ts';
 import { FlightRecorder } from '../recorder/FlightRecorder.ts';
+import { Actuator, OutputScaler, SaturationLimiter, type ActuationSample } from '../../lib/Actuator.ts';
 
 /** Временные параметры стационарного учебного стенда, не параметры уровня. */
 export const DEMO_CONFIG = Object.freeze({
     clock: Object.freeze({ dt: 0.01 }),
     plant: Object.freeze({ mass: 1, gravity: 8, drag: 0.1, radius: 0.5, groundY: 0 }),
 });
+export const DEMO_MAX_FORCE = 1.5 * DEMO_CONFIG.plant.mass * DEMO_CONFIG.plant.gravity;
 export const DEMO_TARGET = 1;
 export const DEMO_DURATION_SECONDS = 20;
 const DEMO_TICKS = Math.round(DEMO_DURATION_SECONDS / DEMO_CONFIG.clock.dt);
@@ -16,12 +18,16 @@ export interface PidSample {
     readonly measured: number;
     readonly gains: PidGains;
     readonly state: PidState;
+    /** Отсутствует в старых записях V1. */
+    readonly actuation?: ActuationSample;
 }
 
 export interface RecordingMetadata {
     readonly config: typeof DEMO_CONFIG;
     readonly target: number;
     readonly initialGains: PidGains;
+    /** Отсутствует в старых записях V1. */
+    readonly actuatorMaxForce?: number;
 }
 
 export interface HoveringDemoState extends SimulationState {
@@ -34,6 +40,9 @@ export interface HoveringDemoState extends SimulationState {
 export class HoveringDemo {
     private readonly engine = new SimulationEngine(DEMO_CONFIG);
     private readonly controller: PidController;
+    private readonly scaler = new OutputScaler(DEMO_MAX_FORCE);
+    private readonly limiter = new SaturationLimiter();
+    private readonly actuator = new Actuator(DEMO_MAX_FORCE);
     private sample: PidSample | null = null;
     readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>(30_001, 1, true);
     private stopped = false;
@@ -72,8 +81,12 @@ export class HoveringDemo {
         // В начальной геометрии объект находится на опоре; первый зазор равен нулю.
         const measured = state.distances?.[0] ?? 0;
         const pid = this.controller.update(dt, state.target - measured);
-        this.sample = Object.freeze({ time: state.clock.time, measured, gains: this.getGains(), state: pid });
-        this.engine.setForce(pid.output);
+        const rawCommand = this.scaler.toPercent(pid.output);
+        const limited = this.limiter.limit(rawCommand);
+        const actualForce = this.actuator.output(limited.command);
+        const actuation = Object.freeze({ rawCommand, ...limited, actualForce });
+        this.sample = Object.freeze({ time: state.clock.time, measured, gains: this.getGains(), state: pid, actuation });
+        this.engine.setForce(actualForce);
         this.engine.update(dt);
         if (this.finished) this.engine.setPaused(true);
         this.recorder.append(this.getState());
@@ -86,7 +99,7 @@ export class HoveringDemo {
         this.engine.setPaused(paused);
         if (!paused && !this.recordingStarted) {
             this.recordingStarted = true;
-            this.recorder.start(this.getState(), { config: DEMO_CONFIG, target: DEMO_TARGET, initialGains: this.getGains() });
+            this.recorder.start(this.getState(), { config: DEMO_CONFIG, target: DEMO_TARGET, initialGains: this.getGains(), actuatorMaxForce: DEMO_MAX_FORCE });
         } else {
             this.recorder.event(paused ? 'pause' : 'resume');
         }

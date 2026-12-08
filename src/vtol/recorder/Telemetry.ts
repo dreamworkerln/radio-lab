@@ -1,3 +1,5 @@
+import type { ActuationSample } from '../../lib/Actuator.ts';
+
 /** Подготовка числовых рядов для графиков записанного учебного эксперимента. */
 export interface TelemetrySample {
     readonly clock: { readonly time: number };
@@ -6,6 +8,7 @@ export interface TelemetrySample {
     readonly target: number;
     readonly pid: {
         readonly time: number;
+        readonly actuation?: ActuationSample;
         readonly gains: { readonly kp: number; readonly ki: number; readonly kd: number };
         readonly state: { readonly error: number; readonly p: number; readonly i: number; readonly d: number; readonly output: number };
     } | null;
@@ -55,6 +58,13 @@ export function buildTelemetryPlots(samples: readonly TelemetrySample[], geometr
             ['Kp', '#287ab9', pid.map(s => s?.gains.kp ?? null)],
             ['Ki', '#27806a', pid.map(s => s?.gains.ki ?? null)],
             ['Kd', '#ad6c19', pid.map(s => s?.gains.kd ?? null)],
+        ]),
+        make('command', 'Command, %', [
+            ['Raw Command', '#8995a3', pid.map(s => s?.actuation?.rawCommand ?? null)],
+            ['Limited Command', '#287ab9', pid.map(s => s?.actuation?.command ?? null)],
+        ]),
+        make('force', 'Force, Н', [
+            ['Actual Force', '#27806a', pid.map(s => s?.actuation?.actualForce ?? null)],
         ]),
     ];
 }

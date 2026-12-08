@@ -3,7 +3,8 @@ import type { HoveringDemoState, RecordingMetadata } from '../application/Hoveri
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
 export const RECORD_FORMAT = 'radio-lab.hovering';
-export const RECORD_VERSION = 1;
+export const RECORD_VERSION = 2;
+const LEGACY_VERSION = 1;
 export const MAX_RECORD_BYTES = 32 * 1024 * 1024;
 const MAX_SAMPLES = 30_001;
 const MAX_EVENTS = 100_000;
@@ -32,11 +33,12 @@ function reason(value: unknown): value is EndReason {
     return value === 'completed' || value === 'reset' || value === 'sample-limit' || value === 'stopped';
 }
 
-/** V1 поддерживает только записи текущего плоского учебного стенда. */
+/** V1 — исходная запись, V2 — добавлена телеметрия исполнительного механизма. */
 export function decodeRecord(text: string): HoveringRecord {
     requireValid(new TextEncoder().encode(text).byteLength <= MAX_RECORD_BYTES, 'Файл превышает 32 МиБ.');
     const root = object(JSON.parse(text));
-    requireValid(root.format === RECORD_FORMAT && root.version === RECORD_VERSION, 'Неподдерживаемый формат или версия записи.');
+    requireValid(root.format === RECORD_FORMAT && (root.version === LEGACY_VERSION || root.version === RECORD_VERSION), 'Неподдерживаемый формат или версия записи.');
+    const modern = root.version === RECORD_VERSION;
     const record = object(root.record);
     const summary = object(record.summary);
     const metadata = object(record.metadata);
@@ -44,7 +46,8 @@ export function decodeRecord(text: string): HoveringRecord {
     const clockConfig = object(config.clock);
     const plant = object(config.plant);
     requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 8 && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && metadata.target === 1,
-        'Версия 1 поддерживает только текущую конфигурацию учебного стенда.');
+        'Неподдерживаемая конфигурация учебного стенда.');
+    requireValid(modern ? metadata.actuatorMaxForce === 12 : metadata.actuatorMaxForce === undefined, 'Некорректный номинал исполнительного механизма.');
     gains(metadata.initialGains);
     requireValid(typeof summary.id === 'number' && Number.isSafeInteger(summary.id) && summary.id > 0 && typeof summary.name === 'string' && summary.name.trim().length > 0 && summary.name.length <= 120 && reason(summary.reason), 'Некорректное имя или статус записи.');
     const samples = record.samples;
@@ -68,8 +71,16 @@ export function decodeRecord(text: string): HoveringRecord {
             const pid = object(sample.pid);
             requireValid(i > 0 && pid.time === times[i - 1] && numeric(pid.measured), 'Некорректное время регулятора.');
             gains(pid.gains);
-            numbers(object(pid.state), ['error', 'integral', 'derivative', 'p', 'i', 'd', 'output']);
-        }
+            const pidState = object(pid.state);
+            numbers(pidState, ['error', 'integral', 'derivative', 'p', 'i', 'd', 'output']);
+            if (modern) {
+                const actuation = object(pid.actuation);
+                numbers(actuation, ['rawCommand', 'command', 'actualForce']);
+                const raw = Number(actuation.rawCommand);
+                const limited = Math.max(-100, Math.min(100, raw));
+                requireValid(raw === Number(pidState.output) / 12 * 100 && actuation.command === limited && actuation.saturated === (raw !== limited) && actuation.actualForce === limited / 100 * 12 && sample.force === actuation.actualForce, 'Несогласованная телеметрия исполнительного механизма.');
+            } else requireValid(pid.actuation === undefined, 'Телеметрия исполнительного механизма не предусмотрена V1.');
+        } else if (modern) requireValid(i === 0 && sample.force === 0, 'Нет отсчёта исполнительного механизма.');
     }
     requireValid(summary.duration === times[times.length - 1], 'Некорректная длительность записи.');
     let previousTick = -1;
@@ -92,7 +103,7 @@ export function decodeRecord(text: string): HoveringRecord {
 
 export function encodeRecord(record: HoveringRecord): string {
     requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
-    const text = JSON.stringify({ format: RECORD_FORMAT, version: RECORD_VERSION, record });
+    const text = JSON.stringify({ format: RECORD_FORMAT, version: record.metadata.actuatorMaxForce === undefined ? LEGACY_VERSION : RECORD_VERSION, record });
     decodeRecord(text);
     return text;
 }
@@ -100,13 +111,14 @@ export function encodeRecord(record: HoveringRecord): string {
 /** CSV сохраняет время снимка и отдельное время PID. Пропуски — пустые ячейки. */
 export function encodeCsv(record: HoveringRecord): string {
     requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
-    const header = 'tick,time_s,center_y_m,measurement_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd';
+    const header = 'tick,time_s,center_y_m,measurement_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd,raw_command_pct,limited_command_pct,actual_force_n,saturated';
     const rows = record.samples.map(sample => {
         const pid = sample.pid;
         return [sample.clock.tick, sample.clock.time, sample.plant.centerY, sample.distances?.[0], sample.target,
             sample.plant.velocity, Number(sample.plant.supported), sample.force, sample.clock.timeScale,
             pid?.time, pid?.state.error, pid?.state.integral, pid?.state.derivative, pid?.state.p, pid?.state.i,
-            pid?.state.d, pid?.state.output, pid?.gains.kp, pid?.gains.ki, pid?.gains.kd].join(',');
+            pid?.state.d, pid?.state.output, pid?.gains.kp, pid?.gains.ki, pid?.gains.kd, pid?.actuation?.rawCommand, pid?.actuation?.command,
+            pid?.actuation?.actualForce, pid?.actuation ? Number(pid.actuation.saturated) : undefined].join(',');
     });
     return [header, ...rows].join('\r\n') + '\r\n';
 }

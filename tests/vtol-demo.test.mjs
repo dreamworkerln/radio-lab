@@ -32,14 +32,14 @@ test('PID samples correspond to the start of the fixed model step', () => {
     assert.equal(first.pid.measured, 0);
     assert.equal(first.pid.state.error, DEMO_TARGET);
     assert.equal(first.pid.state.d, 0);
-    assert.equal(first.force, first.pid.state.output);
+    assert.ok(Math.abs(first.force - first.pid.state.output) < 1e-12);
     assert.ok(first.distances[0] > 0);
     demo.update(dt);
     const second = demo.getState();
     assert.equal(second.pid.time, first.clock.time);
     assert.equal(second.pid.measured, first.distances[0]);
     assert.equal(second.pid.state.error, DEMO_TARGET - first.distances[0]);
-    assert.equal(second.force, second.pid.state.output);
+    assert.ok(Math.abs(second.force - second.pid.state.output) < 1e-12);
     assert.equal(first.pid.time, 0);
 });
 
@@ -68,4 +68,19 @@ test('gain edits preserve controller history; pause and reset behave independent
     assert.equal(demo.getState().clock.time, 0);
     assert.equal(demo.getState().clock.timeScale, 2);
     assert.deepEqual(demo.getGains(), { kp: 1, ki: 2, kd: 0 });
+});
+
+test('stationary educational stand records the bounded effect separately from the request', () => {
+    const demo = new HoveringDemo({kp: 100, ki: 0, kd: 0});
+    demo.setPaused(false);
+    demo.update(dt);
+    const sample = demo.getState();
+    assert.equal(sample.pid.state.output, 100);
+    assert.equal(sample.pid.actuation.command, 100);
+    assert.equal(sample.pid.actuation.saturated, true);
+    assert.equal(sample.force, sample.pid.actuation.actualForce);
+    assert.equal(sample.force, 1.5 * DEMO_CONFIG.plant.mass * DEMO_CONFIG.plant.gravity);
+    demo.stop();
+    const record = demo.recorder.read(demo.recorder.list()[0].id);
+    assert.deepEqual(record.samples[1].pid.actuation, sample.pid.actuation);
 });

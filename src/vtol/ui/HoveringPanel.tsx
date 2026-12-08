@@ -325,6 +325,10 @@ export default function HoveringPanel() {
                             <dt>{key === 'output' ? 'Выход PID' : key.toUpperCase()}</dt>
                             <dd>{visible.pid ? visible.pid.state[key].toFixed(3) + ' Н' : '—'}</dd>
                         </div>)}
+                        <dt>Raw Command</dt><dd>{visible.pid?.actuation ? visible.pid.actuation.rawCommand.toFixed(1) + ' %' : '—'}</dd>
+                        <dt>Limited Command</dt><dd data-testid="limited-command">{visible.pid?.actuation ? visible.pid.actuation.command.toFixed(1) + ' %' : '—'}</dd>
+                        <dt>Actual Force</dt><dd data-testid="actual-force">{visible.pid?.actuation ? visible.pid.actuation.actualForce.toFixed(3) + ' Н' : '—'}</dd>
+                        <dt>Насыщение</dt><dd className={visible.pid?.actuation?.saturated ? 'vtol-sat-active' : ''} data-testid="saturation">{visible.pid?.actuation ? (visible.pid.actuation.saturated ? 'SAT' : 'Нет') : '—'}</dd>
                     </dl>
                     <p className="vtol-muted">PID · начало шага: <span className="vtol-numeric">{visible.pid ? visible.pid.time.toFixed(2) + ' с' : '—'}</span></p>
                     <p className="vtol-copy-status" role="status">{copyStatus}</p>

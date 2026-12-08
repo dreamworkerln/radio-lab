@@ -9,7 +9,7 @@ const sample = (time, distances, previous) => ({ clock: { time }, plant: { veloc
 test('all charts share exact recorded times; actual position is not the sensor reading', () => {
     const samples = [sample(0, null, null), sample(0.1, [0], pid(0, 1)), sample(0.2, [0.2], pid(0.1, 2))];
     const plots = buildTelemetryPlots(samples, geometry);
-    assert.equal(plots.length, 5);
+    assert.equal(plots.length, 7);
     for (const plot of plots) {
         assert.deepEqual(plot.data[0], [0, 0.1, 0.2]);
         assert.equal(plot.data.length, plot.series.length + 1);
@@ -29,4 +29,11 @@ test('missing or mismatched controller timestamps are not invented', () => {
     assert.deepEqual(plots[2].data[1], [null, null]);
     assert.deepEqual(buildTelemetryPlots([], geometry)[0].data, [[], [], []]);
     assert.deepEqual(buildTelemetryPlots([sample(0, null, null)], geometry)[2].data, [[0], [null]]);
+});
+
+test('command and force align with controller timestamps; missing legacy values remain blank', () => {
+    const modern = {...pid(0, 1), actuation: {rawCommand: 150, command: 100, actualForce: 20, saturated: true}};
+    const plots = buildTelemetryPlots([sample(0,null,null),sample(0.1,[0],modern),sample(0.2,[0],pid(0.1,2))], geometry);
+    assert.deepEqual(plots.find(p=>p.id==='command').data, [[0,0.1,0.2],[150,null,null],[100,null,null]]);
+    assert.deepEqual(plots.find(p=>p.id==='force').data, [[0,0.1,0.2],[20,null,null]]);
 });
