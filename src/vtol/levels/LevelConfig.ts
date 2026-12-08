@@ -5,6 +5,9 @@ import type { VerticalInitialState } from '../simulation/physics/VerticalPlant.t
 export interface LevelConfig {
     readonly id: string;
     readonly number: number;
+    readonly axes: readonly ['vert'] | readonly ['vert', 'hor'];
+    /** Горизонтальные параметры присутствуют только для активной оси Hor. */
+    readonly horizontal?: { readonly initialX: number; readonly initialVelocity: number; readonly target: number; readonly tolerance: number };
     readonly title: string;
     readonly route: string;
     readonly description: string;
@@ -21,8 +24,8 @@ export interface LevelConfig {
     readonly medals: MedalRules;
     readonly durationSeconds: number;
 }
-export type ObjectiveConfig = { readonly kind: 'hold-height'; readonly tolerance: number; readonly holdSeconds: number };
-export type SceneElement = { readonly kind: 'hold-band' };
+export type ObjectiveConfig = { readonly kind: 'hold-height' | 'hold-position'; readonly tolerance: number; readonly holdSeconds: number };
+export type SceneElement = { readonly kind: 'hold-band' | 'hold-zone' };
 export interface MedalRules {
     readonly goldSeconds: number;
     readonly silverSeconds: number;
@@ -35,7 +38,7 @@ export function holdBand(target: number, tolerance: number): HoldBand {
     return { min: target - tolerance, max: target + tolerance };
 }
 export function levelBand(level: LevelConfig): HoldBand | undefined {
-    return level.scene.some(element => element.kind === 'hold-band')
+    return level.scene.some(element => element.kind === 'hold-band' || element.kind === 'hold-zone')
         ? holdBand(level.target, level.objective.tolerance) : undefined;
 }
 

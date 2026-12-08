@@ -2,6 +2,7 @@ import type { LevelConfig } from './LevelConfig.ts';
 
 export const HOVERING_LEVEL = Object.freeze({
     id: 'hovering-01',
+    axes: ['vert'] as const,
     number: 1,
     title: 'Hovering',
     route: 'hovering/',

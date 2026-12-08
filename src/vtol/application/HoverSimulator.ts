@@ -14,13 +14,15 @@ export function simulationConfig(level: LevelConfig): SimulationConfig {
         clock: Object.freeze({ dt: 0.01 }),
         plant: Object.freeze({ mass: HOVER_OBJECT_CONFIG.mass, gravity: HOVER_OBJECT_CONFIG.gravity, drag: HOVER_OBJECT_CONFIG.drag, radius: HOVER_OBJECT_CONFIG.radius, groundY: level.environment.groundY, contact: HOVER_OBJECT_CONFIG.contact }),
         initial: level.initial,
+        ...(level.axes.includes('hor') && level.horizontal ? { horizontal: Object.freeze({ centerX: level.horizontal.initialX, velocity: level.horizontal.initialVelocity }) } : {}),
         lidar: level.lidar,
     });
 }
-export type RecordedObjective = HoldRules & { readonly id: string; readonly kind?: 'hold-height'; readonly durationSeconds: number };
+export type RecordedObjective = HoldRules & { readonly id: string; readonly kind?: 'hold-height' | 'hold-position'; readonly durationSeconds: number };
 export function objectiveRules(level: LevelConfig, dt: number): RecordedObjective {
     return Object.freeze({ id: level.id, kind: level.objective.kind, tolerance: level.objective.tolerance,
-        holdTicks: Math.round(level.objective.holdSeconds / dt), durationSeconds: level.durationSeconds });
+        holdTicks: Math.round(level.objective.holdSeconds / dt), durationSeconds: level.durationSeconds,
+        ...(level.axes.includes('hor') && level.horizontal ? { horizontal: { target: level.horizontal.target, tolerance: level.horizontal.tolerance } } : {}) });
 }
 // Совместимые имена для первого уровня и существующих проверок.
 export const DEMO_CONFIG = simulationConfig(HOVERING_LEVEL);
@@ -31,7 +33,7 @@ export const HOVERING_OBJECTIVE = objectiveRules(HOVERING_LEVEL, DEMO_CONFIG.clo
 
 export interface PidSample {
     readonly time: number;
-    /** Высота центра над опорой, восстановленная из измеренного зазора. */
+    /** Измеренная высота центра или мировая координата X активной оси. */
     readonly measured: number;
     readonly gains: PidGains;
     readonly state: PidState;
@@ -43,6 +45,8 @@ export interface RecordingMetadata {
     readonly config: SimulationConfig;
     readonly target: number;
     readonly initialGains: PidGains;
+    readonly axes: LevelConfig['axes'];
+    readonly initialHorGains?: PidGains;
     readonly heightReference: 'center';
     readonly lidarReference: 'hitbox-bottom';
     readonly actuatorMaxForce: number;
@@ -62,6 +66,9 @@ export interface HoveringDemoState extends SimulationState {
     readonly crashTick: number | null;
     /** Ускорение за завершённый шаг модели, включая контакт. */
     readonly acceleration: number;
+    readonly horAcceleration?: number;
+    readonly horPid?: PidSample | null;
+    readonly targetX?: number;
     readonly outcome: AttemptEnd | null;
     readonly objective: HoldProgress;
 }
@@ -76,6 +83,9 @@ export class HoverSimulator {
     readonly level: LevelConfig;
     private readonly engine: SimulationEngine;
     private readonly controller: PidController;
+    private readonly horController: PidController | null;
+    private horSample: PidSample | null = null;
+    private horAcceleration = 0;
     private readonly scaler: OutputScaler;
     private readonly limiter = new SaturationLimiter();
     private readonly actuator: Actuator;
@@ -87,7 +97,9 @@ export class HoverSimulator {
     private acceleration = 0;
     private recordingStarted = false;
 
-    constructor(level: LevelConfig, gains: PidGains = { kp: 0, ki: 0, kd: 0 }) {
+    constructor(level: LevelConfig, gains: PidGains = { kp: 0, ki: 0, kd: 0 }, horGains: PidGains = { kp: 0, ki: 0, kd: 0 }) {
+        if (level.axes.includes('hor') !== (level.horizontal !== undefined)
+            || (level.objective.kind === 'hold-position') !== level.axes.includes('hor')) throw new RangeError('Inconsistent level axes');
         this.level = level;
         this.config = simulationConfig(level);
         this.rules = objectiveRules(level, this.config.clock.dt);
@@ -97,17 +109,19 @@ export class HoverSimulator {
         this.scaler = new OutputScaler(this.maxForce);
         this.actuator = new Actuator(this.maxForce);
         this.controller = new PidController(gains);
+        this.horController = this.config.horizontal ? new PidController(horGains) : null;
         this.objective = this.initialObjective();
     }
 
     private initialObjective(): HoldProgress {
         const state = this.engine.getState();
-        return observeHold(EMPTY_HOLD, 0, state.plant.centerY - this.config.plant.groundY, this.level.target, this.rules);
+        return observeHold(EMPTY_HOLD, 0, state.plant.centerY - this.config.plant.groundY, this.level.target, this.rules, state.horizontal?.centerX);
     }
 
     getState(): HoveringDemoState {
         const state = this.engine.getState();
-        return { ...state, target: this.level.target, pid: this.sample, objective: this.objective, acceleration: this.acceleration, outcome: this.outcome, crashTick: this.crashTick, finished: this.outcome !== null };
+        return { ...state, target: this.level.target, pid: this.sample, objective: this.objective, acceleration: this.acceleration, outcome: this.outcome, crashTick: this.crashTick, finished: this.outcome !== null,
+            ...(this.horController && this.rules.horizontal ? { horPid: this.horSample, horAcceleration: this.horAcceleration, targetX: this.rules.horizontal.target } : {}) };
     }
 
     get finished(): boolean {
@@ -128,6 +142,25 @@ export class HoverSimulator {
         return this.controller.getGains();
     }
 
+    getHorGains(): PidGains | null { return this.horController?.getGains() ?? null; }
+
+    setHorGains(gains: PidGains): void {
+        if (!this.horController) throw new RangeError('Horizontal axis is disabled');
+        if (this.crashTick !== null) return;
+        const before = this.horController.getGains();
+        this.horController.setGains(gains);
+        const after = this.horController.getGains();
+        if (before.kp !== after.kp || before.ki !== after.ki || before.kd !== after.kd) this.recorder.event('settings', { horGains: after });
+    }
+
+    private control(controller: PidController, measured: number, target: number, dt: number, time: number): PidSample {
+        const pid = controller.update(dt, target - measured);
+        const rawCommand = this.scaler.toPercent(pid.output);
+        const limited = this.limiter.limit(rawCommand);
+        const actualForce = this.actuator.output(limited.command);
+        return Object.freeze({ time, measured, gains: controller.getGains(), state: pid, actuation: Object.freeze({ rawCommand, ...limited, actualForce }) });
+    }
+
     update(dt: number): void {
         const state = this.getState();
         if (state.clock.paused || state.finished) return;
@@ -136,28 +169,31 @@ export class HoverSimulator {
             // Лидар измеряет зазор от нижней точки; регулятор использует высоту центра.
             // До первого измерения используется заданная начальная высота центра.
             const measured = state.distances ? state.distances[0] + this.config.plant.radius : state.plant.centerY - this.config.plant.groundY;
-            const pid = this.controller.update(dt, state.target - measured);
-            const rawCommand = this.scaler.toPercent(pid.output);
-            const limited = this.limiter.limit(rawCommand);
-            const actualForce = this.actuator.output(limited.command);
-            const actuation = Object.freeze({ rawCommand, ...limited, actualForce });
-            this.sample = Object.freeze({ time: state.clock.time, measured, gains: this.getGains(), state: pid, actuation });
-            this.engine.setForce(actualForce);
+            this.sample = this.control(this.controller, measured, state.target, dt, state.clock.time);
+            this.engine.setForce(this.sample.actuation.actualForce);
+            if (this.horController && state.horizontal && this.rules.horizontal) {
+                this.horSample = this.control(this.horController, state.horizontal.centerX, this.rules.horizontal.target, dt, state.clock.time);
+                this.engine.setHorizontalForce(this.horSample.actuation.actualForce);
+            }
         } else {
             // После разрушения остаётся только пассивная игровая физика.
             this.sample = null;
             this.engine.setForce(0);
+            this.horSample = null;
+            if (this.horController) this.engine.setHorizontalForce(0);
         }
         this.engine.update(dt);
         const observation = this.engine.getState();
         const actual = observation.plant.centerY - this.config.plant.groundY;
         this.acceleration = stepAcceleration(state.plant.velocity, observation.plant.velocity, dt);
+        if (state.horizontal && observation.horizontal) this.horAcceleration = stepAcceleration(state.horizontal.velocity, observation.horizontal.velocity, dt);
+        const impactAcceleration = this.horController ? Math.hypot(this.acceleration, this.horAcceleration) : this.acceleration;
         const tick = observation.clock.tick;
         const justCrashed = this.crashTick === null && this.destructionEnabled
-            && impactExceeded(state.plant, observation.plant, this.acceleration, this.level.failure.impactLimit);
+            && impactExceeded(state.plant, observation.plant, impactAcceleration, this.level.failure.impactLimit);
         if (justCrashed) this.crashTick = tick;
         this.objective = this.crashTick === null
-            ? observeHold(this.objective, tick, actual, this.level.target, this.rules)
+            ? observeHold(this.objective, tick, actual, this.level.target, this.rules, observation.horizontal?.centerX)
             : EMPTY_HOLD;
         this.outcome = evaluateAttempt(this.crashTick, this.crashDelayTicks,
             this.objective.passed, tick, Math.round(this.level.durationSeconds / dt));
@@ -167,6 +203,7 @@ export class HoverSimulator {
         if (justCrashed) this.recorder.event('crash', {
             acceleration: this.acceleration, impactLimit: this.level.failure.impactLimit,
             centerHeight: actual, velocity: observation.plant.velocity,
+            ...(observation.horizontal ? { centerX: observation.horizontal.centerX, velocityX: observation.horizontal.velocity, horAcceleration: this.horAcceleration, impactAcceleration } : {}),
         });
         if (this.outcome) this.recorder.finish(this.outcome);
     }
@@ -177,7 +214,7 @@ export class HoverSimulator {
         this.engine.setPaused(paused);
         if (!paused && !this.recordingStarted) {
             this.recordingStarted = true;
-            this.recorder.start(this.getState(), { config: this.config, target: this.level.target, initialGains: this.getGains(), heightReference: 'center', lidarReference: 'hitbox-bottom', actuatorMaxForce: this.maxForce, impactLimit: this.level.failure.impactLimit, destructionEnabled: this.destructionEnabled, crashDelayTicks: this.crashDelayTicks, objective: this.rules, medals: this.level.medals, scene: this.level.scene });
+            this.recorder.start(this.getState(), { config: this.config, target: this.level.target, initialGains: this.getGains(), axes: this.level.axes, ...(this.horController ? { initialHorGains: this.horController.getGains() } : {}), heightReference: 'center', lidarReference: 'hitbox-bottom', actuatorMaxForce: this.maxForce, impactLimit: this.level.failure.impactLimit, destructionEnabled: this.destructionEnabled, crashDelayTicks: this.crashDelayTicks, objective: this.rules, medals: this.level.medals, scene: this.level.scene });
         } else {
             this.recorder.event(paused ? 'pause' : 'resume');
         }
@@ -204,6 +241,9 @@ export class HoverSimulator {
         this.recordingStarted = false;
         this.engine.reset();
         this.controller.reset();
+        this.horController?.reset();
+        this.horSample = null;
+        this.horAcceleration = 0;
         this.sample = null;
         this.objective = this.initialObjective();
     }

@@ -3,6 +3,7 @@ import type { LevelConfig } from './LevelConfig.ts';
 /** Инверсия первого скалярного задания на общей игровой модели. */
 export const LANDING_LEVEL = Object.freeze({
     id: 'landing-02',
+    axes: ['vert'] as const,
     number: 2,
     title: 'Landing',
     route: 'landing/',
