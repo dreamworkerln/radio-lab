@@ -43,4 +43,6 @@ PROGRESS.md отражает фактическое состояние реал�
 
 - SHA `fa44647`: [валидация Preview](https://github.com/dreamworkerln/radio-lab/actions/runs/47908892271) — 71/71 тестов, TypeScript/Vite и HTML успешно.
 - [Публикация Preview](https://github.com/dreamworkerln/radio-lab/actions/runs/47908989522) — успешно, подтверждён SHA `fa44647` в журнале сборки.
-- Добавлены два браузерных smoke-теста Playwright и запуск в preview CI; результат нового запуска ещё не подтверждён.
+- Добавлены два браузерных smoke-теста Playwright и запуск в preview CI; [CI для 8400555](https://github.com/dreamworkerln/radio-lab/actions/runs/47909538033) — успешны сборка и браузерные smoke-тесты.
+
+- 08.12.2026: согласован рефакторинг GUI (ARHITECTURE.md, §8.17). Требования зафиксированы; код на этом этапе ещё не изменён. Кампания отложена до повторной проверки GUI.
