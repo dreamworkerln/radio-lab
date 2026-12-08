@@ -119,3 +119,13 @@ test('V3 uses recorded hold rules and preserves historical V3 without duration',
     encoded.record.metadata.objective.tolerance=0.25;
     assert.equal(decodeRecord(JSON.stringify(encoded)).metadata.objective.tolerance,0.25);
 });
+
+test('V3 rejects nonnumeric duration instead of coercing it', () => {
+    const demo = new HoveringDemo(); demo.setPaused(false); demo.update(0.01); demo.stop();
+    const record = demo.recorder.read(demo.recorder.list()[0].id);
+    for (const value of ['20', null, 0, 301]) {
+        const encoded = JSON.parse(encodeRecord(record));
+        encoded.record.metadata.objective.durationSeconds = value;
+        assert.throws(() => decodeRecord(JSON.stringify(encoded)), RangeError);
+    }
+});

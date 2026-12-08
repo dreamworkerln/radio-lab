@@ -54,13 +54,14 @@ export function decodeRecord(text: string): HoveringRecord {
     // Старые V3 не содержали лимит времени: их исторический лимит равен 20 с.
     // Проверяется сохранённое задание, не текущие настройки уровня.
     const objective = campaign ? object(metadata.objective) : null;
-    const duration = objective?.durationSeconds ?? 20;
+    const recordedDuration = objective?.durationSeconds === undefined ? 20 : objective.durationSeconds;
+    const duration = Number(recordedDuration);
     const rules = { tolerance: Number(objective?.tolerance), holdTicks: Number(objective?.holdTicks) };
     if (campaign) {
         requireValid(objective?.id === 'hovering-01' && numeric(objective.tolerance) && objective.tolerance >= 0
             && objective.tolerance <= Number(metadata.target) && typeof objective.holdTicks === 'number'
             && Number.isSafeInteger(objective.holdTicks) && objective.holdTicks > 0
-            && numeric(duration) && duration > 0 && duration <= 300
+            && numeric(recordedDuration) && duration > 0 && duration <= 300
             && Math.round(duration / 0.01) * 0.01 === duration && rules.holdTicks <= Math.round(duration / 0.01),
             'Некорректное игровое задание.');
     } else requireValid(metadata.objective === undefined, 'Игровая оценка отсутствует в V1/V2.');
