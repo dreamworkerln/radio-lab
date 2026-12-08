@@ -20,6 +20,7 @@ export default defineConfig({
         'others/vtol/campaign/hovering/index.html',
         'others/vtol/campaign/landing/index.html',
         'others/vtol/campaign/platform/index.html',
+        'others/vtol/campaign/takeoff/index.html',
       ],
     },
   },

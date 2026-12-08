@@ -532,3 +532,14 @@ test('crash automatically resets live simulation and preserves failed replay',as
     await expect(panel.getByTestId('attempt-overlay')).toContainText('FAIL');
     await expect(panel.getByTestId('attempt-overlay')).toContainText('Ховер разбился о поверхность');
 });
+
+
+test('Takeoff has a circular target and compact distance readout',async ({page})=>{
+    await page.goto(rootPath+'campaign/takeoff/');
+    const panel=page.getByRole('region',{name:'Учебный стенд Takeoff and Hover'});
+    await expect(panel.getByText('зелёного круга (радиус 2 м)',{exact:false})).toBeVisible();
+    await expect(panel.getByTestId('position-x-readout')).toHaveText('0.000 м');
+    await expect(panel.getByTestId('height-readout')).toHaveText('0.500 м');
+    await expect(panel.getByTestId('target-distance-readout')).toHaveText('58.31 м');
+    await expect(panel.locator('[data-plot-id]')).toHaveCount(15);
+});

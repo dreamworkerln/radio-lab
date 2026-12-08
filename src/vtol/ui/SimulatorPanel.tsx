@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimationFrameDriver } from '../application/AnimationFrameDriver.ts';
 import { SimulationLoop } from '../application/SimulationLoop.ts';
 import { HoverSimulator, type HoveringDemoState } from '../application/HoverSimulator.ts';
-import { levelBand, holdBand, type LevelConfig } from '../levels/LevelConfig.ts';
+import { levelBand, holdBand, holdRegion, targetDistance, type LevelConfig } from '../levels/LevelConfig.ts';
 import { medalForVictory, MEDAL_LABELS } from '../levels/Medals.ts';
 import { saveVictory } from '../levels/CampaignProgress.ts';
 import { Camera } from '../rendering/Camera.ts';
@@ -47,8 +47,8 @@ interface ReplaySession {
 }
 function recordedBand(record: HoveringRecord) {
     const rules = record.metadata.objective;
-    return record.metadata.scene === undefined || record.metadata.scene.some(element => element.kind === 'hold-band' || element.kind === 'hold-zone')
-        ? { ...holdBand(record.metadata.target, rules.tolerance), ...(rules.horizontal ? { horizontal: holdBand(rules.horizontal.target, rules.horizontal.tolerance) } : {}) } : undefined;
+    return record.metadata.scene === undefined || record.metadata.scene.some(element => element.kind === 'hold-band' || element.kind === 'hold-zone' || element.kind === 'hold-circle')
+        ? holdRegion(record.metadata.target, rules.tolerance, rules.horizontal, rules.kind) : undefined;
 }
 interface ReplayView {
     readonly sample: HoveringDemoState;
@@ -293,6 +293,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
     const progress = visible.objective;
     const objectiveBand = holdBand(visible.target, rules.tolerance);
     const xBand = rules.horizontal ? holdBand(rules.horizontal.target, rules.horizontal.tolerance) : null;
+    const circular = rules.kind === 'hold-circle';
     const actualHeight = visible.plant.centerY - (inReplay ? selectedRecord.metadata.config.plant.groundY : demo.config.plant.groundY);
     const formatObjectiveNumber = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 3 });
     const holdSeconds = rules.holdTicks * visible.clock.dt;
@@ -422,8 +423,8 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         <section className="vtol-objective" aria-label="Задание уровня">
             <div className="vtol-objective-description">
                 <h3>Задание</h3>
-                {horizontal ? <p>Подберите коэффициенты Vert и Hor, переместите ховер к X = {formatObjectiveNumber(visible.targetX ?? 0)} м и опустите его на высоту {formatObjectiveNumber(visible.target)} м.</p> : <p>{level.approach === 'lower' ? 'Опустите' : 'Поднимите'} ховер на высоту {formatObjectiveNumber(visible.target)} м и добейтесь {level.approach === 'lower' ? 'устойчивого удержания этой высоты' : 'устойчивого зависания'}, подобрав коэффициенты PID-регулятора.</p>}
-                <p>Для прохождения уровня необходимо удерживать центр ховера внутри {xBand ? 'зелёного прямоугольника' : 'зелёного коридора'} ({xBand && <>X: {formatObjectiveNumber(xBand.min)}…{formatObjectiveNumber(xBand.max)} м; Y: </>}{formatObjectiveNumber(objectiveBand.min)}–{formatObjectiveNumber(objectiveBand.max)} м) в течение {formatObjectiveNumber(holdSeconds)} секунд подряд. При выходе из {xBand ? 'зоны' : 'коридора'} таймер сбрасывается.</p>
+                {horizontal ? <p>Подберите коэффициенты Vert и Hor, переместите ховер к X = {formatObjectiveNumber(visible.targetX ?? 0)} м и {level.approach === 'raise' ? 'поднимите' : 'опустите'} его на высоту {formatObjectiveNumber(visible.target)} м.</p> : <p>{level.approach === 'lower' ? 'Опустите' : 'Поднимите'} ховер на высоту {formatObjectiveNumber(visible.target)} м и добейтесь {level.approach === 'lower' ? 'устойчивого удержания этой высоты' : 'устойчивого зависания'}, подобрав коэффициенты PID-регулятора.</p>}
+                <p>Для прохождения уровня необходимо удерживать центр ховера внутри {circular ? <>зелёного круга (радиус {formatObjectiveNumber(rules.tolerance)} м)</> : <>{xBand ? 'зелёного прямоугольника' : 'зелёного коридора'} ({xBand && <>X: {formatObjectiveNumber(xBand.min)}…{formatObjectiveNumber(xBand.max)} м; Y: </>}{formatObjectiveNumber(objectiveBand.min)}–{formatObjectiveNumber(objectiveBand.max)} м)</>} в течение {formatObjectiveNumber(holdSeconds)} секунд подряд. При выходе из {xBand ? 'зоны' : 'коридора'} таймер сбрасывается.</p>
                 <p>Время на выполнение задания — {formatObjectiveNumber(attemptSeconds)} секунд.</p>
             </div>
             <div className="vtol-objective-progress">
@@ -442,16 +443,17 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                 {horizontal ? <div className="vtol-readouts vtol-readouts-planar">
                     <div className="vtol-readout-row" data-axis="hor">
                         <div><span>Время</span><strong>{visible.clock.time.toFixed(2)} с</strong></div>
-                        <div><span>Координата X</span><strong data-testid="position-x-readout">{visible.horizontal ? visible.horizontal.centerX.toFixed(3) + ' м' : '—'}</strong></div>
+                        <div><span>X</span><strong data-testid="position-x-readout">{visible.horizontal ? visible.horizontal.centerX.toFixed(3) + ' м' : '—'}</strong></div>
                         <div><span>Скорость X</span><strong>{visible.horizontal ? visible.horizontal.velocity.toFixed(2) + ' м/с' : '—'}</strong></div>
                         <div><span>Ускорение X</span><strong>{visible.horAcceleration === undefined ? '—' : visible.horAcceleration.toFixed(2) + ' м/с²'}</strong></div>
                     </div>
                     <div className="vtol-readout-row" data-axis="vert">
                         <div><span>Модуль ускорения |a|</span><strong data-testid="acceleration-magnitude-readout">{magnitude({ x: visible.horAcceleration ?? 0, y: visible.acceleration }).toFixed(2)} м/с²</strong></div>
-                        <div><span>Высота центра Y</span><strong data-testid="height-readout">{actualHeight.toFixed(3)} м</strong></div>
+                        <div><span>Y</span><strong data-testid="height-readout">{actualHeight.toFixed(3)} м</strong></div>
                         <div><span>Скорость Y</span><strong>{visible.plant.velocity.toFixed(2)} м/с</strong></div>
                         <div><span>Ускорение Y</span><strong data-testid="acceleration-readout">{visible.acceleration.toFixed(2)} м/с²</strong></div>
                     </div>
+                    <div className="vtol-target-distance"><span title="Расстояние до центра цели">Tar</span><strong data-testid="target-distance-readout">{visible.horizontal && rules.horizontal ? targetDistance({ x: visible.horizontal.centerX, y: actualHeight }, { x: rules.horizontal.target, y: visible.target }).toFixed(2) + ' м' : '—'}</strong></div>
                 </div> : <div className="vtol-readouts">
                     <div><span>Время</span><strong>{visible.clock.time.toFixed(2)} с</strong></div>
                     <div><span>Высота центра</span><strong data-testid="height-readout">{(visible.plant.centerY - (inReplay ? selectedRecord.metadata.config.plant.groundY : demo.config.plant.groundY)).toFixed(3)} м</strong></div>

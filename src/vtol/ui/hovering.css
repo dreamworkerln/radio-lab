@@ -194,7 +194,9 @@
 /* Общая телеметрия не относится к отдельной оси. */
 .vtol-plots-two>.vtol-plot-common{grid-column:1/-1}
 
-.vtol-readouts.vtol-readouts-planar{grid-template-columns:minmax(0,1fr);gap:7px;padding:8px 12px}
+.vtol-readouts.vtol-readouts-planar{grid-template-columns:minmax(0,4fr) minmax(0,1fr);gap:7px 8px;padding:8px 12px}
+.vtol-readouts-planar>.vtol-readout-row{grid-column:1}
+.vtol-readouts-planar>.vtol-target-distance{grid-column:2;grid-row:1/span 2;align-self:center;gap:2px;min-width:0}
 .vtol-readouts-planar>.vtol-readout-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:start}
 .vtol-readouts-planar>.vtol-readout-row>div{gap:2px;min-width:0;line-height:1.2}
-@media(max-width:480px){.vtol-readouts-planar>.vtol-readout-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.vtol-readouts.vtol-readouts-planar{grid-template-columns:minmax(0,1fr)}.vtol-readouts-planar>.vtol-readout-row{grid-template-columns:repeat(2,minmax(0,1fr))}.vtol-readouts-planar>.vtol-target-distance{grid-column:1;grid-row:auto}}
