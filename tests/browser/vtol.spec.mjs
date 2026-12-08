@@ -496,3 +496,18 @@ test('Platform desktop keeps compact PID panels to the right of the scene',async
     expect(h.x).toBeGreaterThan(v.x);
     expect(Math.abs(h.y-v.y)).toBeLessThan(3);
 });
+
+
+test('Platform uses compact X then Y readouts with shared time and acceleration magnitude',async ({page})=>{
+    await page.goto(rootPath+'campaign/platform/');
+    const readouts=page.locator('.vtol-readouts-planar');
+    const rows=readouts.locator('.vtol-readout-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toHaveAttribute('data-axis','hor');
+    await expect(rows.nth(1)).toHaveAttribute('data-axis','vert');
+    await expect(readouts.getByText('Время',{exact:true})).toHaveCount(1);
+    await expect(readouts.getByTestId('position-x-readout')).toHaveText('-20.000 м');
+    await expect(readouts.getByTestId('height-readout')).toHaveText('10.000 м');
+    await expect(readouts.getByTestId('acceleration-magnitude-readout')).toHaveText('0.00 м/с²');
+    await expect(readouts.locator('table')).toHaveCount(0);
+});

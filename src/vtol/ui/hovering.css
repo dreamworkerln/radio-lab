@@ -182,13 +182,7 @@
 .vtol-sidebar-horizontal .vtol-copy-pid{padding:3px 6px;min-height:28px}
 .vtol-sidebar-horizontal .vtol-copy-status{min-height:0;margin:3px 0}
 .vtol-sidebar-horizontal .vtol-axis-note{grid-column:1/-1;margin:2px 0}
-.vtol-layout-horizontal .vtol-axis-readouts{margin-top:auto}
 .vtol-copy-all{grid-column:1/-1;justify-self:end}
-.vtol-axis-readouts{padding:6px 12px;color:#e3edf3;font-variant-numeric:tabular-nums}
-.vtol-axis-time{margin-bottom:3px;text-align:center}
-.vtol-axis-readouts table{width:100%;border-collapse:collapse;font-size:var(--rl-font-ui);text-align:right}
-.vtol-axis-readouts th,.vtol-axis-readouts td{padding:1px 10px;line-height:1.15;border-bottom:1px solid #344451}
-.vtol-axis-readouts th:first-child{text-align:left}
 .vtol-axis-switch{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .vtol-axis-switch [aria-pressed=true]{background:#e2ecfa;border-color:#377cff}
 .vtol-plots-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}
@@ -199,3 +193,8 @@
 
 /* Общая телеметрия не относится к отдельной оси. */
 .vtol-plots-two>.vtol-plot-common{grid-column:1/-1}
+
+.vtol-readouts.vtol-readouts-planar{grid-template-columns:minmax(0,1fr);gap:7px;padding:8px 12px}
+.vtol-readouts-planar>.vtol-readout-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:start}
+.vtol-readouts-planar>.vtol-readout-row>div{gap:2px;min-width:0;line-height:1.2}
+@media(max-width:480px){.vtol-readouts-planar>.vtol-readout-row{grid-template-columns:repeat(2,minmax(0,1fr))}}

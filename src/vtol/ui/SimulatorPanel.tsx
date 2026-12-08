@@ -424,17 +424,20 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                     {crashing && <AttemptResultOverlay outcome="crashing"/>}
                     {outcome && outcome !== 'stopped' && <AttemptResultOverlay outcome={outcome} medal={medal}/>}
                 </div>
-                {horizontal ? <div className="vtol-axis-readouts"><div className="vtol-axis-time">Время: <strong>{visible.clock.time.toFixed(2)} с</strong><span> · |a|: <strong data-testid="acceleration-magnitude-readout">{magnitude({ x: visible.horAcceleration ?? 0, y: visible.acceleration }).toFixed(2)} м/с²</strong></span></div><table><thead><tr><th>Величина</th><th>Vert (Y)</th><th>Hor (X)</th></tr></thead><tbody>
-                    {[
-                        ['Координата, м',actualHeight.toFixed(3),visible.horizontal?.centerX.toFixed(3)],
-                        ['Цель, м',visible.target.toFixed(3),visible.targetX?.toFixed(3)],
-                        ['Ошибка, м',visible.pid?.state.error.toFixed(3),visible.horPid?.state.error.toFixed(3)],
-                        ['Скорость, м/с',visible.plant.velocity.toFixed(2),visible.horizontal?.velocity.toFixed(2)],
-                        ['Ускорение, м/с²',visible.acceleration.toFixed(2),visible.horAcceleration?.toFixed(2)],
-                        ['Усилие, Н',visible.force.toFixed(3),visible.horizontal?.force.toFixed(3)],
-                        ['Command, %',visible.pid?.actuation.command.toFixed(1),visible.horPid?.actuation.command.toFixed(1)]
-                    ].map(([label,y,x])=><tr key={label}><th>{label}</th><td>{y ?? '—'}</td><td>{x ?? '—'}</td></tr>)}
-                </tbody></table></div> : <div className="vtol-readouts">
+                {horizontal ? <div className="vtol-readouts vtol-readouts-planar">
+                    <div className="vtol-readout-row" data-axis="hor">
+                        <div><span>Время</span><strong>{visible.clock.time.toFixed(2)} с</strong></div>
+                        <div><span>Координата X</span><strong data-testid="position-x-readout">{visible.horizontal ? visible.horizontal.centerX.toFixed(3) + ' м' : '—'}</strong></div>
+                        <div><span>Скорость X</span><strong>{visible.horizontal ? visible.horizontal.velocity.toFixed(2) + ' м/с' : '—'}</strong></div>
+                        <div><span>Ускорение X</span><strong>{visible.horAcceleration === undefined ? '—' : visible.horAcceleration.toFixed(2) + ' м/с²'}</strong></div>
+                    </div>
+                    <div className="vtol-readout-row" data-axis="vert">
+                        <div><span>Модуль ускорения |a|</span><strong data-testid="acceleration-magnitude-readout">{magnitude({ x: visible.horAcceleration ?? 0, y: visible.acceleration }).toFixed(2)} м/с²</strong></div>
+                        <div><span>Высота центра Y</span><strong data-testid="height-readout">{actualHeight.toFixed(3)} м</strong></div>
+                        <div><span>Скорость Y</span><strong>{visible.plant.velocity.toFixed(2)} м/с</strong></div>
+                        <div><span>Ускорение Y</span><strong data-testid="acceleration-readout">{visible.acceleration.toFixed(2)} м/с²</strong></div>
+                    </div>
+                </div> : <div className="vtol-readouts">
                     <div><span>Время</span><strong>{visible.clock.time.toFixed(2)} с</strong></div>
                     <div><span>Высота центра</span><strong data-testid="height-readout">{(visible.plant.centerY - (inReplay ? selectedRecord.metadata.config.plant.groundY : demo.config.plant.groundY)).toFixed(3)} м</strong></div>
                     <div><span>Скорость Y</span><strong>{visible.plant.velocity.toFixed(2)} м/с</strong></div>
