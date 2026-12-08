@@ -145,3 +145,13 @@
 .vtol-layout>.vtol-stage>.vtol-readouts{flex:0 0 auto;margin-top:auto}
 
 .vtol-objective-description p+p{margin-top:8px}
+
+.vtol-medal-targets{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:var(--rl-font-caption);line-height:1.45}
+.vtol-medal-targets [data-medal]{font-weight:650}
+.vtol-medal-targets [data-medal=gold]{color:#85600c}
+.vtol-medal-targets [data-medal=silver]{color:#52657e}
+.vtol-medal-targets [data-medal=bronze]{color:#96552c}
+.vtol-win-medal{border:1px solid currentColor;border-radius:20px;padding:5px 16px}
+.vtol-win-medal[data-medal=gold]{color:#f3cf64}
+.vtol-win-medal[data-medal=silver]{color:#dce2e9}
+.vtol-win-medal[data-medal=bronze]{color:#dca57b}

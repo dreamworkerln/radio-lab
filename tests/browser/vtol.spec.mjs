@@ -376,3 +376,22 @@ test('PID numeric fields allow clearing and normalize only on commit', async ({p
         await expect(field).toHaveValue('0');
     }
 });
+
+
+test('campaign displays saved medal and clears only progress after confirmation',async ({page})=>{
+    await page.goto(rootPath+'campaign/');
+    await page.evaluate(()=>{
+        localStorage.setItem('radio-lab.vtol.campaign-progress.v1',JSON.stringify({'hovering-01':{medal:'silver',bestTime:12}}));
+        localStorage.setItem('radio-lab.vtol.hovering.v1',JSON.stringify({display:{grid:false}}));
+    });
+    await page.reload();
+    await expect(page.locator('[data-level-id="hovering-01"]')).toContainText('Пройден · Серебро');
+    await expect(page.locator('[data-level-id="hovering-01"]')).toContainText('12,00 с');
+    page.once('dialog',dialog=>dialog.dismiss());
+    await page.getByRole('button',{name:'Сбросить прогресс'}).click();
+    await expect(page.locator('[data-level-id="hovering-01"]')).toContainText('Пройден · Серебро');
+    page.once('dialog',dialog=>dialog.accept());
+    await page.getByRole('button',{name:'Сбросить прогресс'}).click();
+    await expect(page.locator('[data-level-id="hovering-01"]')).toContainText('Не пройден');
+    expect(await page.evaluate(()=>localStorage.getItem('radio-lab.vtol.hovering.v1'))).not.toBeNull();
+});

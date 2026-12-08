@@ -29,7 +29,7 @@ export class SceneRenderer {
     private initialized = false;
     private labelFontSize = 15;
     private display: Readonly<DisplayConfig>;
-    private readonly geometry: Readonly<SceneGeometry>;
+    private geometry: Readonly<SceneGeometry>;
     private readonly ctx: CanvasRenderingContext2D;
     private readonly camera: Camera;
 
@@ -48,6 +48,12 @@ export class SceneRenderer {
     /** Размер подписей передаётся из общего стиля, в CSS-пикселях. */
     setLabelFontSize(size: number): void {
         if (Number.isFinite(size) && size > 0) this.labelFontSize = size;
+    }
+
+    setGeometry(geometry: SceneGeometry): void {
+        if (!Number.isFinite(geometry.groundY) || !Number.isFinite(geometry.radius) || geometry.radius <= 0) throw new RangeError('Invalid scene geometry');
+        this.geometry = Object.freeze({ ...geometry });
+        this.reset();
     }
 
     setDisplay(display: DisplayConfig): void {

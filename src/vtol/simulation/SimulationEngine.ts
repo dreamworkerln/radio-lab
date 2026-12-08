@@ -1,10 +1,12 @@
 import { SimulationClock, type ClockConfig, type ClockState } from './SimulationClock.ts';
-import { VerticalPlant, type VerticalPlantConfig, type VerticalPlantState } from './physics/VerticalPlant.ts';
-import { Lidar, type LidarDistances } from './sensors/Lidar.ts';
+import { VerticalPlant, type VerticalPlantConfig, type VerticalPlantState, type VerticalInitialState } from './physics/VerticalPlant.ts';
+import { createLidar, type ILidar, type LidarConfig, type LidarDistances } from './sensors/Lidar.ts';
 
 export interface SimulationConfig {
     readonly clock: ClockConfig;
     readonly plant: VerticalPlantConfig;
+    readonly initial?: VerticalInitialState;
+    readonly lidar?: LidarConfig;
 }
 
 export interface SimulationState {
@@ -18,13 +20,13 @@ export interface SimulationState {
 export class SimulationEngine {
     private readonly clock: SimulationClock;
     private readonly plant: VerticalPlant;
-    private readonly lidar: Lidar;
+    private readonly lidar: ILidar;
     private force = 0;
 
     constructor(config: SimulationConfig) {
         this.clock = new SimulationClock(config.clock);
-        this.plant = new VerticalPlant(config.plant);
-        this.lidar = new Lidar(() => ({
+        this.plant = new VerticalPlant(config.plant, config.initial);
+        this.lidar = createLidar(config.lidar ?? { kind: 'single-beam' }, () => ({
             centerY: this.plant.getState().centerY,
             radius: this.plant.config.radius,
             groundY: this.plant.config.groundY,

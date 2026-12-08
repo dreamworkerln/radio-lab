@@ -9,7 +9,14 @@ export interface HoveringGeometry {
 export type LidarDistances = readonly [number];
 
 /** Идеализированный однолучевой датчик для учебной сцены Hovering. */
-export class Lidar {
+export interface LidarConfig { readonly kind: 'single-beam' }
+export interface ILidar {
+    update(dt: number): void;
+    getDistances(): LidarDistances | null;
+    reset(): void;
+}
+
+export class Lidar implements ILidar {
     private distances: LidarDistances | null = null;
     private readonly readGeometry: () => HoveringGeometry;
 
@@ -41,4 +48,10 @@ export class Lidar {
     reset(): void {
         this.distances = null;
     }
+}
+
+/** Только реализованный однолучевой тип; новые реализации добавляются здесь. */
+export function createLidar(config: LidarConfig, readGeometry: () => HoveringGeometry): ILidar {
+    if (config.kind !== 'single-beam') throw new RangeError('Unsupported lidar type');
+    return new Lidar(readGeometry);
 }

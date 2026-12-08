@@ -134,3 +134,18 @@ test('hold progress follows actual center height on every model step, not lidar 
     }
     assert.ok(observedEntry);
 });
+
+
+test('generic simulator reads level parameters rather than the Hovering constants', async () => {
+    const {HoverSimulator} = await import('../src/vtol/application/HoverSimulator.ts');
+    const {HOVERING_LEVEL} = await import('../src/vtol/levels/HoveringLevel.ts');
+    const level = {...HOVERING_LEVEL, environment:{groundY:2}, initial:{centerHeight:4,velocity:0}, target:4,
+        scene:[], objective:{kind:'hold-height',tolerance:0.5,holdSeconds:0.1}};
+    const demo = new HoverSimulator(level);
+    assert.equal(demo.getState().plant.centerY,6);
+    assert.equal(demo.getState().objective.enteredTick,0);
+    demo.setPaused(false);demo.update(dt);
+    assert.equal(demo.getState().pid.measured,4);
+    assert.equal(demo.getState().target,4);
+    demo.reset();assert.equal(demo.getState().plant.centerY,6);
+});

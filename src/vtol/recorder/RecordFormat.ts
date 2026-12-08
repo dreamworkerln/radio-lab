@@ -1,7 +1,8 @@
 import type { ExperimentRecord, EndReason } from './FlightRecorder.ts';
 import { type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
-import { impactExceeded, stepAcceleration, type AttemptEnd } from '../application/AttemptResult.ts';
+import { evaluateAttempt, impactExceeded, stepAcceleration, type AttemptEnd } from '../application/AttemptResult.ts';
 import { EMPTY_HOLD, observeHold } from '../application/HoldObjective.ts';
+import { campaignLevel } from '../levels/Campaign.ts';
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
 export const RECORD_FORMAT = 'radio-lab.hovering';
@@ -45,22 +46,37 @@ export function decodeRecord(text: string): HoveringRecord {
     const config = object(metadata.config);
     const clockConfig = object(config.clock);
     const plant = object(config.plant);
-    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 10 && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && numeric(metadata.target) && metadata.target >= 0,
+    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 10 && plant.drag === 0.1 && plant.radius === 0.5 && numeric(plant.groundY) && numeric(metadata.target) && metadata.target >= 0,
         'Неподдерживаемая конфигурация учебного стенда.');
     requireValid(metadata.actuatorMaxForce === 15, 'Некорректный номинал исполнительного механизма.');
     const nominalForce = Number(metadata.actuatorMaxForce);
+    // V5 до введения уровней не содержал начального состояния и типа лидара.
+    const initial = config.initial === undefined ? { centerHeight: plant.radius, velocity: 0 } : object(config.initial);
+    const initialHeight = initial.centerHeight, initialVelocity = initial.velocity;
+    requireValid(numeric(initialHeight) && initialHeight >= Number(plant.radius) && numeric(initialVelocity)
+        && (initialHeight > Number(plant.radius) || initialVelocity >= 0), 'Некорректное начальное состояние.');
+    requireValid(config.lidar === undefined || object(config.lidar).kind === 'single-beam', 'Неподдерживаемый тип лидара.');
     requireValid(numeric(metadata.impactLimit) && metadata.impactLimit > 0, 'Некорректный порог удара.');
     requireValid(metadata.heightReference === 'center' && metadata.lidarReference === 'hitbox-bottom', 'Некорректная система отсчёта высоты или лидара.');
     const objective = object(metadata.objective);
     const recordedDuration = objective.durationSeconds;
     const duration = Number(recordedDuration);
     const rules = { tolerance: Number(objective?.tolerance), holdTicks: Number(objective?.holdTicks) };
-    requireValid(objective.id === 'hovering-01' && numeric(objective.tolerance) && objective.tolerance >= 0
+    requireValid(campaignLevel(objective.id) !== undefined && (objective.kind === undefined || objective.kind === 'hold-height') && numeric(objective.tolerance) && objective.tolerance >= 0
             && objective.tolerance <= Number(metadata.target) && typeof objective.holdTicks === 'number'
             && Number.isSafeInteger(objective.holdTicks) && objective.holdTicks > 0
             && numeric(recordedDuration) && duration > 0 && duration <= 300
             && Math.round(duration / 0.01) * 0.01 === duration && rules.holdTicks <= Math.round(duration / 0.01),
             'Некорректное игровое задание.');
+    if (metadata.medals !== undefined) {
+        const medals = object(metadata.medals);
+        requireValid(numeric(medals.goldSeconds) && numeric(medals.silverSeconds) && medals.goldSeconds > 0
+            && medals.goldSeconds <= medals.silverSeconds && medals.silverSeconds <= duration, 'Некорректные правила медалей.');
+    }
+    if (metadata.scene !== undefined) {
+        requireValid(Array.isArray(metadata.scene) && metadata.scene.length <= 1
+            && metadata.scene.every(element => object(element).kind === 'hold-band'), 'Неподдерживаемые элементы сцены.');
+    }
     gains(metadata.initialGains);
     requireValid(typeof summary.id === 'number' && Number.isSafeInteger(summary.id) && summary.id > 0 && typeof summary.name === 'string' && summary.name.trim().length > 0 && summary.name.length <= 120 && reason(summary.reason), 'Некорректное имя или статус записи.');
     requireValid(summary.reason !== 'completed', 'Причина завершения не соответствует версии.');
@@ -90,7 +106,7 @@ export function decodeRecord(text: string): HoveringRecord {
             const observed = object(sample.objective);
             requireValid(observed.enteredTick === progress.enteredTick && observed.heldTicks === progress.heldTicks && observed.passed === progress.passed, 'Несогласованный прогресс задания.');
             const crashed = previousPlant !== null && impactExceeded(previousPlant, { supported: state.supported as boolean }, Number(sample.acceleration), Number(metadata.impactLimit));
-            finalOutcome = crashed ? 'crashed' : progress.passed ? 'won' : i * 0.01 >= duration ? 'timeout' : null;
+            finalOutcome = evaluateAttempt(crashed, progress.passed, i, Math.round(duration / 0.01));
             requireValid(sample.outcome === finalOutcome, 'Несогласованная причина завершения.');
             const finished = finalOutcome !== null;
             requireValid(sample.finished === finished && (!finished || (clock.paused === true && i === samples.length - 1)), 'Некорректное завершение задания.');
@@ -98,11 +114,12 @@ export function decodeRecord(text: string): HoveringRecord {
         previousPlant = { velocity: Number(state.velocity), supported: state.supported as boolean };
         const clearance = Number(state.centerY) - Number(plant.groundY) - Number(plant.radius);
         requireValid(i === 0 ? sample.distances === null : Array.isArray(sample.distances) && sample.distances.length === 1 && numeric(sample.distances[0]) && sample.distances[0] === clearance, 'Несогласованное измерение зазора.');
-        if (i === 0) requireValid(clearance === 0 && state.velocity === 0 && state.supported === true, 'Некорректное исходное положение.');
+        if (i === 0) requireValid(state.centerY === Number(plant.groundY) + initialHeight && state.velocity === initialVelocity
+            && state.supported === (initialHeight === Number(plant.radius) && initialVelocity === 0), 'Некорректное исходное положение.');
         if (sample.pid !== null) {
             const pid = object(sample.pid);
             requireValid(i > 0 && pid.time === times[i - 1] && numeric(pid.measured), 'Некорректное время регулятора.');
-            requireValid(pid.measured === previousClearance + Number(plant.radius), 'Несогласованная измеренная высота центра.');
+            requireValid(pid.measured === (i === 1 ? Number(plant.groundY) + initialHeight - Number(plant.groundY) : previousClearance + Number(plant.radius)), 'Несогласованная измеренная высота центра.');
             gains(pid.gains);
             const pidState = object(pid.state);
             numbers(pidState, ['error', 'integral', 'derivative', 'p', 'i', 'd', 'output']);

@@ -154,3 +154,17 @@ test('V5 preserves recorded crash threshold and rejects forged acceleration',()=
     last.acceleration=0;
     assert.throws(()=>decodeRecord(JSON.stringify(json)),RangeError);
 });
+
+
+test('extended V5 records carry the level metadata; old V5 still imports', () => {
+    const record = fixture();
+    assert.deepEqual(record.metadata.medals,{goldSeconds:9,silverSeconds:14});
+    assert.deepEqual(record.metadata.config.initial,{centerHeight:0.5,velocity:0});
+    assert.equal(record.metadata.config.lidar.kind,'single-beam');
+    const old = JSON.parse(encodeRecord(record));
+    delete old.record.metadata.config.initial;delete old.record.metadata.config.lidar;
+    delete old.record.metadata.objective.kind;delete old.record.metadata.medals;delete old.record.metadata.scene;
+    assert.equal(decodeRecord(JSON.stringify(old)).metadata.objective.id,'hovering-01');
+    const invalid=JSON.parse(encodeRecord(record));invalid.record.metadata.medals.goldSeconds=15;
+    assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
+});

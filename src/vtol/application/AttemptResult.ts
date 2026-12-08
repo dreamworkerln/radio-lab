@@ -9,3 +9,8 @@ export function stepAcceleration(previous: number, current: number, dt: number):
 export function impactExceeded(previous: { supported: boolean }, current: { supported: boolean }, acceleration: number, limit: number): boolean {
     return !previous.supported && current.supported && Math.abs(acceleration) >= limit;
 }
+
+/** Приоритет результата одинаков в Simulation и при проверке записи. */
+export function evaluateAttempt(crashed: boolean, passed: boolean, tick: number, deadlineTick: number): AttemptEnd | null {
+    return crashed ? 'crashed' : passed ? 'won' : tick >= deadlineTick ? 'timeout' : null;
+}

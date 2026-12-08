@@ -1,0 +1,188 @@
+import { PidController, type PidGains, type PidState } from '../../lib/PidController.ts';
+import { SimulationEngine, type SimulationConfig, type SimulationState } from '../simulation/SimulationEngine.ts';
+import { FlightRecorder } from '../recorder/FlightRecorder.ts';
+import { HOVER_OBJECT_CONFIG } from '../simulation/physics/HoverObjectConfig.ts';
+import { evaluateAttempt, impactExceeded, stepAcceleration, type AttemptEnd } from './AttemptResult.ts';
+import { HOVERING_LEVEL } from '../levels/HoveringLevel.ts';
+import type { LevelConfig, MedalRules, SceneElement } from '../levels/LevelConfig.ts';
+import { EMPTY_HOLD, observeHold, type HoldRules, type HoldProgress } from './HoldObjective.ts';
+import { Actuator, OutputScaler, SaturationLimiter, type ActuationSample } from '../../lib/Actuator.ts';
+
+/** Сборка общей физики и отдельно заданной среды уровня. */
+export function simulationConfig(level: LevelConfig): SimulationConfig {
+    return Object.freeze({
+        clock: Object.freeze({ dt: 0.01 }),
+        plant: Object.freeze({ mass: HOVER_OBJECT_CONFIG.mass, gravity: HOVER_OBJECT_CONFIG.gravity, drag: HOVER_OBJECT_CONFIG.drag, radius: HOVER_OBJECT_CONFIG.radius, groundY: level.environment.groundY }),
+        initial: level.initial,
+        lidar: level.lidar,
+    });
+}
+export type RecordedObjective = HoldRules & { readonly id: string; readonly kind?: 'hold-height'; readonly durationSeconds: number };
+export function objectiveRules(level: LevelConfig, dt: number): RecordedObjective {
+    return Object.freeze({ id: level.id, kind: level.objective.kind, tolerance: level.objective.tolerance,
+        holdTicks: Math.round(level.objective.holdSeconds / dt), durationSeconds: level.durationSeconds });
+}
+// Совместимые имена для первого уровня и существующих проверок.
+export const DEMO_CONFIG = simulationConfig(HOVERING_LEVEL);
+export const DEMO_MAX_FORCE = HOVER_OBJECT_CONFIG.effortRatio * DEMO_CONFIG.plant.mass * DEMO_CONFIG.plant.gravity;
+export const DEMO_TARGET = HOVERING_LEVEL.target;
+export const DEMO_DURATION_SECONDS = HOVERING_LEVEL.durationSeconds;
+export const HOVERING_OBJECTIVE = objectiveRules(HOVERING_LEVEL, DEMO_CONFIG.clock.dt);
+
+export interface PidSample {
+    readonly time: number;
+    /** Высота центра над опорой, восстановленная из измеренного зазора. */
+    readonly measured: number;
+    readonly gains: PidGains;
+    readonly state: PidState;
+    /** Телеметрия исполнительного механизма. */
+    readonly actuation: ActuationSample;
+}
+
+export interface RecordingMetadata {
+    readonly config: SimulationConfig;
+    readonly target: number;
+    readonly initialGains: PidGains;
+    readonly heightReference: 'center';
+    readonly lidarReference: 'hitbox-bottom';
+    readonly actuatorMaxForce: number;
+    readonly impactLimit: number;
+    readonly objective: RecordedObjective;
+    readonly medals?: MedalRules;
+    readonly scene?: readonly SceneElement[];
+}
+
+export interface HoveringDemoState extends SimulationState {
+    readonly target: number;
+    readonly pid: PidSample | null;
+    readonly finished: boolean;
+    /** Ускорение за завершённый шаг модели, включая контакт. */
+    readonly acceleration: number;
+    readonly outcome: AttemptEnd | null;
+    readonly objective: HoldProgress;
+}
+
+/** Учебный эксперимент с одной вертикальной координатой над плоской опорой. */
+export class HoverSimulator {
+    readonly config: SimulationConfig;
+    readonly rules: RecordedObjective;
+    readonly maxForce: number;
+    readonly level: LevelConfig;
+    private readonly engine: SimulationEngine;
+    private readonly controller: PidController;
+    private readonly scaler: OutputScaler;
+    private readonly limiter = new SaturationLimiter();
+    private readonly actuator: Actuator;
+    private sample: PidSample | null = null;
+    private objective = EMPTY_HOLD;
+    readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>(30_001, 1, true);
+    private outcome: AttemptEnd | null = null;
+    private acceleration = 0;
+    private recordingStarted = false;
+
+    constructor(level: LevelConfig, gains: PidGains = { kp: 0, ki: 0, kd: 0 }) {
+        this.level = level;
+        this.config = simulationConfig(level);
+        this.rules = objectiveRules(level, this.config.clock.dt);
+        this.maxForce = HOVER_OBJECT_CONFIG.effortRatio * this.config.plant.mass * this.config.plant.gravity;
+        this.engine = new SimulationEngine(this.config);
+        this.scaler = new OutputScaler(this.maxForce);
+        this.actuator = new Actuator(this.maxForce);
+        this.controller = new PidController(gains);
+        this.objective = this.initialObjective();
+    }
+
+    private initialObjective(): HoldProgress {
+        const state = this.engine.getState();
+        return observeHold(EMPTY_HOLD, 0, state.plant.centerY - this.config.plant.groundY, this.level.target, this.rules);
+    }
+
+    getState(): HoveringDemoState {
+        const state = this.engine.getState();
+        return { ...state, target: this.level.target, pid: this.sample, objective: this.objective, acceleration: this.acceleration, outcome: this.outcome, finished: this.outcome !== null };
+    }
+
+    get finished(): boolean {
+        return this.getState().finished;
+    }
+
+    setGains(gains: PidGains): void {
+        const before = this.controller.getGains();
+        this.controller.setGains(gains);
+        const after = this.controller.getGains();
+        if (before.kp !== after.kp || before.ki !== after.ki || before.kd !== after.kd) {
+            this.recorder.event('settings', { gains: after });
+        }
+    }
+
+    getGains(): PidGains {
+        return this.controller.getGains();
+    }
+
+    update(dt: number): void {
+        const state = this.getState();
+        if (state.clock.paused || state.finished) return;
+        if (dt !== state.clock.dt) throw new RangeError('Expected fixed time step');
+        // Лидар измеряет зазор от нижней точки; регулятор использует высоту центра.
+        // До первого измерения используется заданная начальная высота центра.
+        const measured = state.distances ? state.distances[0] + this.config.plant.radius : state.plant.centerY - this.config.plant.groundY;
+        const pid = this.controller.update(dt, state.target - measured);
+        const rawCommand = this.scaler.toPercent(pid.output);
+        const limited = this.limiter.limit(rawCommand);
+        const actualForce = this.actuator.output(limited.command);
+        const actuation = Object.freeze({ rawCommand, ...limited, actualForce });
+        this.sample = Object.freeze({ time: state.clock.time, measured, gains: this.getGains(), state: pid, actuation });
+        this.engine.setForce(actualForce);
+        this.engine.update(dt);
+        const observation = this.engine.getState();
+        const actual = observation.plant.centerY - this.config.plant.groundY;
+        this.acceleration = stepAcceleration(state.plant.velocity, observation.plant.velocity, dt);
+        this.objective = observeHold(this.objective, observation.clock.tick, actual, this.level.target, this.rules);
+        this.outcome = evaluateAttempt(impactExceeded(state.plant, observation.plant, this.acceleration, this.level.failure.impactLimit),
+            this.objective.passed, observation.clock.tick, Math.round(this.level.durationSeconds / dt));
+        if (this.outcome) this.engine.setPaused(true);
+        this.recorder.append(this.getState());
+        if (this.outcome) this.recorder.finish(this.outcome);
+    }
+
+    setPaused(paused: boolean): void {
+        const before = this.getState();
+        if (before.finished || before.clock.paused === paused) return;
+        this.engine.setPaused(paused);
+        if (!paused && !this.recordingStarted) {
+            this.recordingStarted = true;
+            this.recorder.start(this.getState(), { config: this.config, target: this.level.target, initialGains: this.getGains(), heightReference: 'center', lidarReference: 'hitbox-bottom', actuatorMaxForce: this.maxForce, impactLimit: this.level.failure.impactLimit, objective: this.rules, medals: this.level.medals, scene: this.level.scene });
+        } else {
+            this.recorder.event(paused ? 'pause' : 'resume');
+        }
+    }
+
+    setTimeScale(value: number): void {
+        const before = this.getState().clock.timeScale;
+        this.engine.setTimeScale(value);
+        if (before !== value) this.recorder.event('settings', { timeScale: value });
+    }
+
+    stop(): void {
+        if (!this.recordingStarted || this.finished) return;
+        this.engine.setPaused(true);
+        this.outcome = 'stopped';
+        this.recorder.finish('stopped');
+    }
+
+    reset(): void {
+        this.recorder.finish('reset');
+        this.outcome = null;
+        this.acceleration = 0;
+        this.recordingStarted = false;
+        this.engine.reset();
+        this.controller.reset();
+        this.sample = null;
+        this.objective = this.initialObjective();
+    }
+}
+
+/** Совместимый конструктор первого уровня. Новые страницы используют HoverSimulator. */
+export class HoveringDemo extends HoverSimulator {
+    constructor(gains: PidGains = { kp: 0, ki: 0, kd: 0 }) { super(HOVERING_LEVEL, gains); }
+}

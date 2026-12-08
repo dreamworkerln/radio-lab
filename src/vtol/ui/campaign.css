@@ -1,0 +1,9 @@
+.campaign-level-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%}
+.campaign-result{font-size:var(--rl-font-small);font-weight:750;color:#607288}
+.campaign-result[data-medal=gold]{color:#85600c}
+.campaign-result[data-medal=silver]{color:#52657e}
+.campaign-result[data-medal=bronze]{color:#96552c}
+.model-card .campaign-best-time{margin-top:12px;font-size:var(--rl-font-ui);font-variant-numeric:tabular-nums}
+.campaign-progress-controls{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:24px;color:#607288;font-size:var(--rl-font-caption)}
+.campaign-progress-controls .campaign-reset{font-size:var(--rl-font-small);min-height:32px;padding:5px 10px}
+.campaign-reset:disabled{opacity:.5;cursor:not-allowed}

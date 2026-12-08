@@ -7,6 +7,11 @@ export interface VerticalPlantConfig {
     readonly groundY: number; // м
 }
 
+export interface VerticalInitialState {
+    readonly centerHeight: number; // м над опорой
+    readonly velocity: number; // м/с
+}
+
 export interface VerticalPlantState {
     readonly centerY: number; // м, центр кругового хитбокса и центр масс
     readonly velocity: number; // м/с
@@ -17,8 +22,9 @@ export interface VerticalPlantState {
 export class VerticalPlant {
     readonly config: Readonly<VerticalPlantConfig>;
     private state: VerticalPlantState;
+    private readonly initial: Readonly<VerticalInitialState>;
 
-    constructor(config: VerticalPlantConfig) {
+    constructor(config: VerticalPlantConfig, initial: VerticalInitialState = { centerHeight: config.radius, velocity: 0 }) {
         const { mass, gravity, drag, radius, groundY } = config;
         if (![mass, gravity, drag, radius, groundY].every(Number.isFinite)
             || mass <= 0 || gravity < 0 || drag < 0 || radius <= 0
@@ -26,14 +32,19 @@ export class VerticalPlant {
             throw new RangeError('Invalid vertical plant configuration');
         }
         this.config = Object.freeze({ ...config });
+        if (!Number.isFinite(initial.centerHeight) || initial.centerHeight < radius || !Number.isFinite(groundY + initial.centerHeight)
+            || !Number.isFinite(initial.velocity) || (initial.centerHeight === radius && initial.velocity < 0)) {
+            throw new RangeError('Invalid initial state');
+        }
+        this.initial = Object.freeze({ ...initial });
         this.state = this.initialState();
     }
 
     private initialState(): VerticalPlantState {
         return {
-            centerY: this.config.groundY + this.config.radius,
-            velocity: 0,
-            supported: true,
+            centerY: this.config.groundY + this.initial.centerHeight,
+            velocity: this.initial.velocity,
+            supported: this.initial.centerHeight === this.config.radius && this.initial.velocity === 0,
         };
     }
 

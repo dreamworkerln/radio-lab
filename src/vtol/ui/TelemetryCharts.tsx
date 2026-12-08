@@ -4,7 +4,7 @@ import 'uplot/dist/uPlot.min.css';
 import { buildTelemetryPlots } from '../recorder/Telemetry.ts';
 import { AutoYRange, fullWindow, includeReferenceRange, panWindow, rollingWindow, visibleYRange, WINDOW_SECONDS, type PlotRange } from '../recorder/PlotWindow.ts';
 import { clampPlotHeight, migrateLegacyPlotPreferences, normalizePlotPreferences, MIN_PLOT_HEIGHT, MAX_PLOT_HEIGHT, type PlotPreference } from '../recorder/PlotPreferences.ts';
-import { HOVER_OBJECT_CONFIG } from '../simulation/physics/HoverObjectConfig.ts';
+import type { VerticalPlantConfig } from '../simulation/physics/VerticalPlant.ts';
 import PlotSettingsPanel from './PlotSettingsPanel.tsx';
 import type { ExperimentRecord, EventKind } from '../recorder/FlightRecorder.ts';
 import { DEMO_CONFIG, type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
@@ -34,7 +34,9 @@ function loadWindow(): number {
     } catch { return 10; }
 }
 
-export default function TelemetryCharts({ record, playheadTime, onSeek }: {
+export default function TelemetryCharts({ record, playheadTime, onSeek, geometry, impactLimit: levelImpactLimit }: {
+    readonly geometry: VerticalPlantConfig;
+    readonly impactLimit: number;
     readonly record: HoveringRecord | null;
     readonly playheadTime?: number;
     readonly onSeek?: (time: number) => void;
@@ -62,14 +64,14 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
     }, []);
     const [follow, setFollow] = useState(true);
     const [manualRange, setManualRange] = useState<PlotRange>({ min: 0, max: 10 });
-    const definitions = useMemo(() => buildTelemetryPlots(record?.samples ?? [], record?.metadata.config.plant ?? DEMO_CONFIG.plant), [record]);
+    const definitions = useMemo(() => buildTelemetryPlots(record?.samples ?? [], record?.metadata.config.plant ?? geometry), [record, geometry]);
     const first = record?.samples[0]?.clock.time ?? 0;
     const last = record?.samples.at(-1)?.clock.time ?? first;
     const inReplay = onSeek !== undefined;
     const range = follow ? rollingWindow(playheadTime ?? last, seconds, first) : manualRange;
     const eventTimes = useMemo(() => [...new Set((record?.events ?? []).filter(event => event.kind === 'settings'
         || event.kind === 'pause' || event.kind === 'resume').map(event => event.time))], [record]);
-    const impactLimit = record ? record.metadata.impactLimit : HOVER_OBJECT_CONFIG.impactLimit;
+    const impactLimit = record ? record.metadata.impactLimit : levelImpactLimit;
     const inputs = useRef({ eventTimes, playheadTime, onSeek, first, last, impactLimit });
     const lastData = useRef<readonly unknown[]>([]);
 

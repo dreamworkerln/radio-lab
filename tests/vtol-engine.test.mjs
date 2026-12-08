@@ -73,3 +73,15 @@ test('engine: synchronized measurement, pause, independent instances and reset',
     assert.equal(engine.getState().clock.time, 0);
     assert.equal(engine.getState().clock.timeScale, 10);
 });
+
+
+test('engine: level-defined initial state and reset', () => {
+    const engine = new SimulationEngine({ ...config, initial: { centerHeight: 5, velocity: -1 }, lidar: {kind:'single-beam'} });
+    assert.deepEqual(engine.getState().plant, { centerY: 8, velocity: -1, supported: false });
+    assert.equal(engine.getState().distances, null);
+    engine.setPaused(false); engine.update(0.125);
+    assert.notEqual(engine.getState().plant.centerY, 8);
+    engine.reset();
+    assert.deepEqual(engine.getState().plant, { centerY: 8, velocity: -1, supported: false });
+    assert.throws(() => new VerticalPlant(config.plant,{centerHeight:0,velocity:0}), RangeError);
+});
