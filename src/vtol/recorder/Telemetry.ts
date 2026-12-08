@@ -39,7 +39,7 @@ export function buildTelemetryPlots(samples: readonly TelemetrySample[], geometr
         data: [time, ...rows.map(row => row[2])],
     });
     return [
-        make('distance', 'Высота ховера, м', [
+        make('distance', 'Высота, м', [
             ['Текущая', '#287ab9', samples.map(s => s.plant.centerY - geometry.groundY)],
             ['Цель', '#ad6c19', samples.map(s => s.target)],
         ]),

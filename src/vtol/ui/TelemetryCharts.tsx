@@ -157,6 +157,8 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
         EMPTY_PLOTS.forEach((definition, index) => {
             const host = hosts.current[index];
             if (!host) return;
+            const chartFontSize = Number.parseFloat(getComputedStyle(host).getPropertyValue('--rl-font-chart')) || 15;
+            const chartFont = `${chartFontSize}px sans-serif`;
             const pref = preferencesRef.current[definition.id];
             const desired = desiredRanges.current[index];
             const publishScale = (self: uPlot) => {
@@ -185,7 +187,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                     ctx.strokeStyle = acceleration ? '#ae4860' : '#ad6c19';
                     ctx.fillStyle = acceleration ? '#ae4860' : '#ad6c19';
                     ctx.lineWidth = ratio;
-                    ctx.font = (11 * ratio) + 'px sans-serif';
+                    ctx.font = (chartFontSize * ratio) + 'px sans-serif';
                     ctx.textAlign = 'right';
                     for (const limit of limits) {
                         if (limit < min || limit > max) continue;
@@ -194,7 +196,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                         ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + width, y); ctx.stroke();
                         ctx.setLineDash([]);
                         const label = (limit > 0 ? '+' : '−') + Math.abs(limit);
-                        const labelY = Math.max(top + 12 * ratio, Math.min(top + height - 3 * ratio, y - 3 * ratio));
+                        const labelY = Math.max(top + (chartFontSize + 2) * ratio, Math.min(top + height - 3 * ratio, y - 3 * ratio));
                         ctx.fillText(label, left + width - 5 * ratio, labelY);
                         visible.push(limit);
                     }
@@ -209,8 +211,8 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                     y: { auto: false, range: () => [desired.y.min, desired.y.max] },
                 },
                 axes: [
-                    { label: 'Модельное время, с', stroke: '#283444', grid: { stroke: '#e1e6ed', width: 1 }, ticks: { stroke: '#52657e' } },
-                    { size: 74, stroke: '#283444', grid: { stroke: '#e1e6ed', width: 1 }, ticks: { stroke: '#52657e' } },
+                    { label: 'Модельное время, с', font: chartFont, labelFont: chartFont, size: 38, labelSize: 26, stroke: '#283444', grid: { stroke: '#e1e6ed', width: 1 }, ticks: { stroke: '#52657e' } },
+                    { size: 92, font: chartFont, stroke: '#283444', grid: { stroke: '#e1e6ed', width: 1 }, ticks: { stroke: '#52657e' } },
                 ],
                 series: [
                     { label: 'Время, с' },

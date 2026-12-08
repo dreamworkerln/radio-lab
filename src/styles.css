@@ -62,7 +62,23 @@
 
 
 /* Readable adaptive layout: larger type and plotting area without browser zoom. */
-:root{font-size:18px}
+:root{
+  /* Общая типографика Radio Lab: новые компоненты используют смысловые размеры. */
+  --rl-font-body:18px;
+  --rl-font-intro:19px;
+  --rl-font-page-title:clamp(30px,4vw,48px);
+  --rl-font-section:30px;
+  --rl-font-card-title:23px;
+  --rl-font-card-text:17px;
+  --rl-font-ui:16px;
+  --rl-font-caption:15px;
+  --rl-font-small:14px;
+  --rl-font-readout:23px;
+  --rl-font-readout-label:15px;
+  --rl-font-chart:15px;
+  --rl-font-panel-title:23px;
+  font-size:var(--rl-font-body)
+}
 .masthead{gap:20px;flex-wrap:wrap}
 .brand{font-size:24px;gap:8px;flex-wrap:wrap}
 .brand-mark{font-size:30px}
@@ -71,16 +87,16 @@
 .top-nav .github-link{font-size:16px}
 .breadcrumbs{font-size:15px;flex-wrap:wrap;row-gap:6px}
 .eyebrow{font-size:14px}
-.intro h1,.home-intro h1{max-width:1200px;font-size:clamp(30px,4vw,48px)}
-.intro p{max-width:1100px;font-size:19px}
+.intro h1,.home-intro h1{max-width:1200px;font-size:var(--rl-font-page-title)}
+.intro p{max-width:1100px;font-size:var(--rl-font-intro)}
 .footer{font-size:15px;flex-wrap:wrap}
 .section-heading{flex-wrap:wrap}
-.section-heading h2{font-size:30px}
+.section-heading h2{font-size:var(--rl-font-section)}
 .section-count{font-size:15px}
 .category-grid,.model-grid{gap:22px}
 .category-card{padding:24px;min-height:400px}
-.category-card h3,.model-card h3{font-size:23px}
-.category-card p,.model-card p{font-size:17px}
+.category-card h3,.model-card h3{font-size:var(--rl-font-card-title)}
+.category-card p,.model-card p{font-size:var(--rl-font-card-text)}
 .card-status{font-size:14px}
 .category-link{font-size:16px}
 .category-visual,.category-placeholder{height:170px}
@@ -97,13 +113,13 @@
 .autoplay-repeat{font-size:20px}
 .visuals{grid-template-columns:43% 57%;padding:0 20px 22px 12px}
 .visuals svg{min-width:0;max-height:500px;max-width:none;margin:0}
-.readouts span{font-size:15px}
-.readouts strong{font-size:23px}
-.timeline-row,.field,.actions-row{font-size:16px}
+.readouts span{font-size:var(--rl-font-readout-label)}
+.readouts strong{font-size:var(--rl-font-readout)}
+.timeline-row,.field,.actions-row{font-size:var(--rl-font-ui)}
 .timeline-row span,.field-hint{font-size:14px}
 .timeline,.small-range{min-height:24px}
 .settings-grid{gap:26px}
-.field select,.bit,.choice,.secondary-button,.share-button{font-size:16px}
+.field select,.bit,.choice,.secondary-button,.share-button{font-size:var(--rl-font-ui)}
 .field select,.bit,.choice,.secondary-button,.share-button{min-height:46px}
 .speed{font-size:16px;min-height:42px}
 .modulation-explanation,.note{font-size:16px;line-height:1.6}
@@ -115,29 +131,40 @@
   .visuals .waveforms{max-height:440px;max-width:760px;margin:0 auto}
 }
 @media(max-width:740px){
-  :root{font-size:16px}
+  :root{
+    --rl-font-body:16px;
+    --rl-font-intro:17px;
+    --rl-font-section:25px;
+    --rl-font-card-title:21px;
+    --rl-font-card-text:16px;
+    --rl-font-caption:14px;
+    --rl-font-readout:18px;
+    --rl-font-readout-label:12px;
+    --rl-font-panel-title:21px;
+    font-size:var(--rl-font-body)
+  }
   .page{padding:0 16px}
   .brand{font-size:21px}
   .brand-mark{font-size:26px}
   .top-nav,.top-nav .github-link{font-size:14px}
   .top-nav{gap:14px}
   .breadcrumbs{font-size:13px}
-  .intro p{font-size:17px}
+  .intro p{font-size:var(--rl-font-intro)}
   .eyebrow{font-size:12px}
-  .section-heading h2{font-size:25px}
+  .section-heading h2{font-size:var(--rl-font-section)}
   .section-count,.footer{font-size:14px}
   .category-grid,.model-grid{grid-template-columns:minmax(0,1fr)}
   .category-card{min-height:0;padding:20px}
-  .category-card h3,.model-card h3{font-size:21px}
-  .category-card p,.model-card p{font-size:16px}
+  .category-card h3,.model-card h3{font-size:var(--rl-font-card-title)}
+  .category-card p,.model-card p{font-size:var(--rl-font-card-text)}
   .lab-topbar{padding:14px 15px 8px;font-size:12px}
   .lab-topbar-controls{width:100%;justify-content:space-between}
   .modulation-control,.modulation-control select,.autoplay-button{font-size:14px}
   .visuals{padding:8px 10px 18px}
   .visuals .constellation{max-height:360px}
   .visuals .waveforms{max-height:360px}
-  .readouts span{font-size:12px}
-  .readouts strong{font-size:18px}
+  .readouts span{font-size:var(--rl-font-readout-label)}
+  .readouts strong{font-size:var(--rl-font-readout)}
   .settings-grid{grid-template-columns:minmax(0,1fr);gap:20px}
   .field-hint,.timeline-row span{font-size:13px}
   .modulation-explanation,.note{font-size:15px}

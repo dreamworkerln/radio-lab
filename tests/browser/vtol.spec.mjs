@@ -183,7 +183,7 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await page.goto(path);
     const plot = page.locator('[data-plot-id="distance"]');
     const neighbor = page.locator('[data-plot-id="velocity"]');
-    const gear = plot.getByRole('button', { name: 'Настройки Высота ховера, м' });
+    const gear = plot.getByRole('button', { name: 'Настройки Высота, м' });
     await gear.scrollIntoViewIfNeeded();
     const before = await plot.boundingBox();
     const nextBefore = await neighbor.boundingBox();
@@ -262,11 +262,11 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await expect(dialog.getByRole('checkbox', { name: 'Текущая', exact: true })).not.toBeChecked();
     await gear.click();
     await expect(dialog).toHaveCount(0);
-    await plot.getByRole('button', { name: 'Свернуть Высота ховера, м' }).click();
+    await plot.getByRole('button', { name: 'Свернуть Высота, м' }).click();
     await expect(plot.locator('.vtol-plot-body')).toBeHidden();
     await page.reload();
     await expect(plot.locator('.vtol-plot-body')).toBeHidden();
-    await plot.getByRole('button', { name: 'Развернуть Высота ховера, м' }).click();
+    await plot.getByRole('button', { name: 'Развернуть Высота, м' }).click();
     await expect(plot.locator('.vtol-plot-body')).toBeVisible();
 });
 

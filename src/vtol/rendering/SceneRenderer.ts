@@ -27,6 +27,7 @@ export class SceneRenderer {
     private width = 1;
     private height = 1;
     private initialized = false;
+    private labelFontSize = 15;
     private display: Readonly<DisplayConfig>;
     private readonly geometry: Readonly<SceneGeometry>;
     private readonly ctx: CanvasRenderingContext2D;
@@ -42,6 +43,11 @@ export class SceneRenderer {
         this.geometry = Object.freeze({ ...geometry });
         this.display = Object.freeze({ ...display });
         this.setDisplay(display);
+    }
+
+    /** Размер подписей передаётся из общего стиля, в CSS-пикселях. */
+    setLabelFontSize(size: number): void {
+        if (Number.isFinite(size) && size > 0) this.labelFontSize = size;
     }
 
     setDisplay(display: DisplayConfig): void {
@@ -114,14 +120,14 @@ export class SceneRenderer {
             ctx.strokeStyle = '#65e5ad';
             ctx.fillStyle = '#65e5ad';
             ctx.lineWidth = 1.5;
-            ctx.font = '12px monospace';
+            ctx.font = `${this.labelFontSize}px monospace`;
             ctx.textAlign = 'right';
             for (const [height, y] of [[band.max, upper], [band.min, lower]]) {
                 if (y < 0 || y > this.height) continue;
                 ctx.setLineDash([8, 5]);
                 this.line({ x: 0, y }, { x: this.width, y });
                 ctx.setLineDash([]);
-                ctx.fillText(Number(height.toFixed(3)) + ' м', this.width - 10, Math.max(13, Math.min(this.height - 4, y - 5)));
+                ctx.fillText(Number(height.toFixed(3)) + ' м', this.width - 10, Math.max(this.labelFontSize + 2, Math.min(this.height - 4, y - 5)));
             }
         } finally { ctx.restore(); }
     }
@@ -143,8 +149,8 @@ export class SceneRenderer {
             this.line({ x: 0, y: py }, { x: this.width, y: py });
         }
         ctx.fillStyle = '#afc2d0';
-        ctx.font = '12px monospace';
-        ctx.fillText(`${Number(step.toPrecision(4))} м / дел.`, 12, 20);
+        ctx.font = `${this.labelFontSize}px monospace`;
+        ctx.fillText(`${Number(step.toPrecision(4))} м / дел.`, 12, this.labelFontSize + 8);
     }
 
     private drawGround(): void {

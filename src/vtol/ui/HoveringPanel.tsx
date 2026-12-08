@@ -105,6 +105,7 @@ export default function HoveringPanel() {
         if (!canvas || !ctx) { setError('Canvas 2D недоступен.'); return; }
         const camera = new Camera({ pixelsPerMeter: 48, deadZonePixels: 36, followRate: 6, mode: 'smooth' });
         const renderer = new SceneRenderer(ctx, camera, DEMO_CONFIG.plant);
+        renderer.setLabelFontSize(Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--rl-font-chart')));
         let uiElapsed = 0;
         let lastPaused = demo.getState().clock.paused;
         const loop = new SimulationLoop(demo, (snapshot, frameSeconds) => {
