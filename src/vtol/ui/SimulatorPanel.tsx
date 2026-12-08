@@ -13,6 +13,7 @@ import TelemetryCharts, { type HoveringRecord } from './TelemetryCharts.tsx';
 import { decodeRecord, encodeRecord, encodeCsv, MAX_RECORD_BYTES } from '../recorder/RecordFormat.ts';
 import AttemptResultOverlay, { ATTEMPT_LABELS } from './AttemptResultOverlay.tsx';
 import type { AttemptEnd } from '../application/AttemptResult.ts';
+import { magnitude } from '../simulation/math/Vec2.ts';
 import './hovering.css';
 
 const DEFAULT_DISPLAY: DisplayConfig = { grid: true, hitbox: true, rays: true, points: true, rayOpacity: 0.15 };
@@ -423,7 +424,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                     {crashing && <AttemptResultOverlay outcome="crashing"/>}
                     {outcome && outcome !== 'stopped' && <AttemptResultOverlay outcome={outcome} medal={medal}/>}
                 </div>
-                {horizontal ? <div className="vtol-axis-readouts"><div className="vtol-axis-time">Время: <strong>{visible.clock.time.toFixed(2)} с</strong></div><table><thead><tr><th>Величина</th><th>Vert (Y)</th><th>Hor (X)</th></tr></thead><tbody>
+                {horizontal ? <div className="vtol-axis-readouts"><div className="vtol-axis-time">Время: <strong>{visible.clock.time.toFixed(2)} с</strong><span> · |a|: <strong data-testid="acceleration-magnitude-readout">{magnitude({ x: visible.horAcceleration ?? 0, y: visible.acceleration }).toFixed(2)} м/с²</strong></span></div><table><thead><tr><th>Величина</th><th>Vert (Y)</th><th>Hor (X)</th></tr></thead><tbody>
                     {[
                         ['Координата, м',actualHeight.toFixed(3),visible.horizontal?.centerX.toFixed(3)],
                         ['Цель, м',visible.target.toFixed(3),visible.targetX?.toFixed(3)],

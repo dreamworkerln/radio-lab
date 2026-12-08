@@ -206,10 +206,11 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                 }
             };
             const drawLimits = (self: uPlot) => {
-                const acceleration = definition.id === 'acceleration' && !horizontal;
+                const magnitudePlot = definition.id === 'acceleration-magnitude';
+                const acceleration = magnitudePlot || (definition.id === 'acceleration' && !horizontal);
                 if (!definition.id.endsWith('command') && !acceleration) return;
                 const threshold = inputs.current.impactLimit;
-                const limits = acceleration ? (threshold === null ? [] : [-threshold, threshold]) : COMMAND_LIMITS;
+                const limits = acceleration ? (threshold === null ? [] : magnitudePlot ? [threshold] : [-threshold, threshold]) : COMMAND_LIMITS;
                 const { min, max } = self.scales.y;
                 const { left, top, width, height } = self.bbox;
                 if (min == null || max == null || height <= 0 || width <= 0) return;
@@ -230,7 +231,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                         ctx.setLineDash([5 * ratio, 4 * ratio]);
                         ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + width, y); ctx.stroke();
                         ctx.setLineDash([]);
-                        const label = (limit > 0 ? '+' : '−') + Math.abs(limit);
+                        const label = magnitudePlot ? String(limit) : (limit > 0 ? '+' : '−') + Math.abs(limit);
                         const labelY = Math.max(top + (chartFontSize + 2) * ratio, Math.min(top + height - 3 * ratio, y - 3 * ratio));
                         ctx.fillText(label, left + width - 5 * ratio, labelY);
                         visible.push(limit);
@@ -410,7 +411,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
         {emptyPlots.map((definition, index) => {
             const pref = preferences[definition.id];
             const open = openPlot === definition.id && !pref.collapsed;
-            return <article className="vtol-plot vtol-configurable-plot" key={definition.id} data-plot-id={definition.id} hidden={horizontal && axisView !== 'both' && (definition.id.startsWith('hor-') !== (axisView === 'hor'))}
+            return <article className={'vtol-plot vtol-configurable-plot' + (definition.id === 'acceleration-magnitude' ? ' vtol-plot-common' : '')} key={definition.id} data-plot-id={definition.id} hidden={horizontal && definition.id !== 'acceleration-magnitude' && axisView !== 'both' && (definition.id.startsWith('hor-') !== (axisView === 'hor'))}
                 data-height={pref.height} data-y-mode={pref.mode}>
                 <header className="vtol-plot-header">
                     <strong>{definition.title}</strong>
@@ -456,6 +457,6 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                 {(record?.events ?? []).map((event, index) => <li key={index}>{event.time.toFixed(3)} с · {eventLabels[event.kind]}</li>)}
             </ol>
         </details>
-        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события, красным — разрушение; горизонтальные линии Command обозначают пределы ±100%, {impactLimit === null ? 'разрушение при ударе отключено.' : horizontal ? 'порог разрушения определяется модулем полного ускорения при контакте.' : 'а линии ускорения — порог удара, если он попадает в диапазон оси Y.'} {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
+        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события, красным — разрушение; горизонтальные линии Command обозначают пределы ±100%, {impactLimit === null ? 'разрушение при ударе отключено.' : horizontal ? 'общий график |a| остаётся при любом выборе осей; порог разрушения при контакте отображается на нём, если входит в диапазон Y.' : 'а линии ускорения — порог удара, если он попадает в диапазон оси Y.'} {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
     </section>;
 }

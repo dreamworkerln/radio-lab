@@ -1,7 +1,8 @@
 import type { ExperimentRecord, EndReason } from './FlightRecorder.ts';
 import { type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
-import { evaluateAttempt, impactExceeded, stepAcceleration, type AttemptEnd } from '../application/AttemptResult.ts';
+import { evaluateAttempt, impactExceeded, stepAccelerationVector, type AttemptEnd } from '../application/AttemptResult.ts';
 import { EMPTY_HOLD, observeHold } from '../application/HoldObjective.ts';
+import { magnitude, ZERO_VEC2 } from '../simulation/math/Vec2.ts';
 import { campaignLevel } from '../levels/Campaign.ts';
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
@@ -124,17 +125,17 @@ export function decodeRecord(text: string): HoveringRecord {
         const state = object(sample.plant);
         numbers(state, ['centerY', 'velocity']);
         requireValid(typeof state.supported === 'boolean', 'Некорректное состояние опоры.');
-        const acceleration = previousPlant ? stepAcceleration(previousPlant.velocity, Number(state.velocity), 0.01) : 0;
-        requireValid(numeric(sample.acceleration) && sample.acceleration === acceleration, 'Несогласованное ускорение.');
         const hor = horizontal ? object(sample.horizontal) : null;
-        let ax = 0;
+        if (hor) numbers(hor, ['centerX', 'velocity', 'force']);
+        const acceleration = previousPlant ? stepAccelerationVector(
+            { x: previousVx, y: previousPlant.velocity },
+            { x: hor ? Number(hor.velocity) : 0, y: Number(state.velocity) }, 0.01) : ZERO_VEC2;
+        requireValid(numeric(sample.acceleration) && sample.acceleration === acceleration.y, 'Несогласованное ускорение.');
         if (hor) {
-            numbers(hor, ['centerX', 'velocity', 'force']);
-            ax = i === 0 ? 0 : stepAcceleration(previousVx, Number(hor.velocity), 0.01);
-            requireValid(sample.targetX === horRules!.target && sample.horAcceleration === ax, 'Несогласованное горизонтальное ускорение или цель.');
+            requireValid(sample.targetX === horRules!.target && sample.horAcceleration === acceleration.x, 'Несогласованное горизонтальное ускорение или цель.');
             if (i === 0) requireValid(hor.centerX === horInitial!.centerX && hor.velocity === horInitial!.velocity, 'Некорректное исходное положение X.');
         } else requireValid(sample.horizontal === undefined && sample.horPid === undefined && sample.horAcceleration === undefined && sample.targetX === undefined, 'Неактивная ось содержит отсчёт.');
-        const impactAcceleration = horizontal ? Math.hypot(acceleration, ax) : acceleration;
+        const impactAcceleration = magnitude(acceleration);
         {
             requireValid(!finalOutcome && !progress.passed, 'Отсчёт после завершения задания.');
             if (crashTick === null && metadata.destructionEnabled === true && previousPlant !== null
@@ -218,7 +219,7 @@ export function decodeRecord(text: string): HoveringRecord {
             if (horizontal) {
                 const hor = object(sample.horizontal);
                 requireValid(detail.centerX === hor.centerX && detail.velocityX === hor.velocity
-                    && detail.horAcceleration === sample.horAcceleration && detail.impactAcceleration === Math.hypot(Number(sample.acceleration), Number(sample.horAcceleration)), 'Несогласованные параметры двумерного удара.');
+                    && detail.horAcceleration === sample.horAcceleration && detail.impactAcceleration === magnitude({ x: Number(sample.horAcceleration), y: Number(sample.acceleration) }), 'Несогласованные параметры двумерного удара.');
             }
         } else requireValid(event.kind === 'pause' || event.kind === 'resume', 'Неизвестный тип события.');
     }

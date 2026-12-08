@@ -1,8 +1,15 @@
+import { divide, sub, type Vec2 } from '../simulation/math/Vec2.ts';
+
 /** Причина завершения учебной попытки; отдельно от физической модели. */
 export type AttemptEnd = 'won' | 'timeout' | 'crashed' | 'stopped';
 
 export function stepAcceleration(previous: number, current: number, dt: number): number {
     return (current - previous) / dt;
+}
+
+/** Фактическое ускорение за шаг, включая контакт и касательный импульс. */
+export function stepAccelerationVector(previous: Vec2, current: Vec2, dt: number): Vec2 {
+    return divide(sub(current, previous), dt);
 }
 
 /** Порог проверяется на протяжении всего контакта, включая шаг отрыва. */

@@ -196,3 +196,6 @@
 @media(max-width:1000px){.vtol-layout.vtol-layout-horizontal{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:740px){.vtol-plots-two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:360px){.vtol-sidebar-horizontal{grid-template-columns:minmax(0,1fr)}}
+
+/* Общая телеметрия не относится к отдельной оси. */
+.vtol-plots-two>.vtol-plot-common{grid-column:1/-1}

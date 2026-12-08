@@ -1,7 +1,8 @@
+import { add, sub, scale, divide, dot, magnitude, normalize, tangent } from '../src/vtol/simulation/math/Vec2.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PlanarPlant, quadraticDrag } from '../src/vtol/simulation/physics/PlanarPlant.ts';
-import { DEFAULT_GROUND_FRICTION, applyGroundFriction } from '../src/vtol/simulation/physics/GroundFriction.ts';
+import { DEFAULT_GROUND_FRICTION, applyGroundFriction, applyContactFriction } from '../src/vtol/simulation/physics/GroundFriction.ts';
 import { VerticalPlant } from '../src/vtol/simulation/physics/VerticalPlant.ts';
 import { ContactModel, DEFAULT_CONTACT_CONFIG } from '../src/vtol/simulation/physics/ContactModel.ts';
 
@@ -78,4 +79,37 @@ test('kinetic friction stops sliding without reversing and vanishes in air', () 
     assert.equal(applyGroundFriction(0,.15,10,1,dt,DEFAULT_GROUND_FRICTION),0);
     assert.equal(applyGroundFriction(0,.3,10,1,dt,DEFAULT_GROUND_FRICTION),.3-.2);
     assert.throws(()=>new PlanarPlant({...config,friction:{staticCoefficient:1,kineticCoefficient:2}},air),RangeError);
+});
+
+test('vector operations and inclined contact preserve the normal projection', () => {
+    const v={x:3,y:4}, w={x:-1,y:2};
+    assert.deepEqual(add(v,w),{x:2,y:6});
+    assert.deepEqual(sub(v,w),{x:4,y:2});
+    assert.deepEqual(scale(v,2),{x:6,y:8});
+    assert.deepEqual(divide(v,2),{x:1.5,y:2});
+    near(dot(v,w),5);near(magnitude(v),5);
+    assert.deepEqual(normalize(zero),zero);
+    const normal=normalize({x:-3,y:4}), t=tangent(normal);
+    near(dot(t,normal),0);near(magnitude(t),1);
+    const before=add(scale(t,5),scale(normal,2));
+    const after=applyContactFriction(before,before,normal,10,1,.1,DEFAULT_GROUND_FRICTION);
+    near(dot(after,normal),2);near(dot(after,t),3);
+});
+test('vector integration reproduces previous component dynamics, including friction', () => {
+    for(const friction of [undefined, DEFAULT_GROUND_FRICTION]){
+        const p=new PlanarPlant({...config,friction},{centerX:-20,centerHeight:10,velocity:{x:3,y:-1}});
+        const contact=new ContactModel(DEFAULT_CONTACT_CONFIG);
+        let x=-20,y=10,vx=3,vy=-1;
+        for(let i=0;i<3000;i++){
+            const fx=15*Math.sin(i*.05),fy=15*Math.cos(i*.04);
+            const resistance=quadraticDrag({x:vx,y:vy},config.drag);
+            const n=contact.reaction(y-config.radius,vy);
+            const ax=(fx+resistance.x)/config.mass,ay=(fy-config.mass*config.gravity+resistance.y+n)/config.mass;
+            const free=vx+ax*dt;
+            vx=friction?applyGroundFriction(vx,free,n,config.mass,dt,friction):free;
+            vy+=ay*dt;x+=vx*dt;y+=vy*dt;
+            p.update(dt,{x:fx,y:fy});
+            assert.deepEqual(p.getState(),{position:{x,y},velocity:{x:vx,y:vy},supported:y-config.radius<=0});
+        }
+    }
 });

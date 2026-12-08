@@ -2,7 +2,8 @@ import { PidController, type PidGains, type PidState } from '../../lib/PidContro
 import { SimulationEngine, type SimulationConfig, type SimulationState } from '../simulation/SimulationEngine.ts';
 import { FlightRecorder } from '../recorder/FlightRecorder.ts';
 import { HOVER_OBJECT_CONFIG } from '../simulation/physics/HoverObjectConfig.ts';
-import { evaluateAttempt, impactExceeded, stepAcceleration, type AttemptEnd } from './AttemptResult.ts';
+import { evaluateAttempt, impactExceeded, stepAccelerationVector, type AttemptEnd } from './AttemptResult.ts';
+import { magnitude, ZERO_VEC2, type Vec2 } from '../simulation/math/Vec2.ts';
 import { HOVERING_LEVEL } from '../levels/HoveringLevel.ts';
 import type { LevelConfig, MedalRules, SceneElement } from '../levels/LevelConfig.ts';
 import { EMPTY_HOLD, observeHold, type HoldRules, type HoldProgress } from './HoldObjective.ts';
@@ -65,7 +66,7 @@ export interface HoveringDemoState extends SimulationState {
     readonly finished: boolean;
     /** Первый разрушительный контакт; null до разрушения. */
     readonly crashTick: number | null;
-    /** Ускорение за завершённый шаг модели, включая контакт. */
+    /** Вертикальная компонента фактического ускорения за шаг, включая контакт. */
     readonly acceleration: number;
     readonly horAcceleration?: number;
     readonly horPid?: PidSample | null;
@@ -74,7 +75,7 @@ export interface HoveringDemoState extends SimulationState {
     readonly objective: HoldProgress;
 }
 
-/** Учебный эксперимент с одной вертикальной координатой над плоской опорой. */
+/** Учебный эксперимент с конфигурируемыми осями над плоской опорой. */
 export class HoverSimulator {
     readonly config: SimulationConfig;
     readonly rules: RecordedObjective;
@@ -86,7 +87,6 @@ export class HoverSimulator {
     private readonly controller: PidController;
     private readonly horController: PidController | null;
     private horSample: PidSample | null = null;
-    private horAcceleration = 0;
     private readonly scaler: OutputScaler;
     private readonly limiter = new SaturationLimiter();
     private readonly actuator: Actuator;
@@ -95,7 +95,7 @@ export class HoverSimulator {
     readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>(30_101, 1, true);
     private outcome: AttemptEnd | null = null;
     private crashTick: number | null = null;
-    private acceleration = 0;
+    private acceleration: Vec2 = ZERO_VEC2;
     private recordingStarted = false;
 
     constructor(level: LevelConfig, gains: PidGains = { kp: 0, ki: 0, kd: 0 }, horGains: PidGains = { kp: 0, ki: 0, kd: 0 }) {
@@ -121,8 +121,8 @@ export class HoverSimulator {
 
     getState(): HoveringDemoState {
         const state = this.engine.getState();
-        return { ...state, target: this.level.target, pid: this.sample, objective: this.objective, acceleration: this.acceleration, outcome: this.outcome, crashTick: this.crashTick, finished: this.outcome !== null,
-            ...(this.horController && this.rules.horizontal ? { horPid: this.horSample, horAcceleration: this.horAcceleration, targetX: this.rules.horizontal.target } : {}) };
+        return { ...state, target: this.level.target, pid: this.sample, objective: this.objective, acceleration: this.acceleration.y, outcome: this.outcome, crashTick: this.crashTick, finished: this.outcome !== null,
+            ...(this.horController && this.rules.horizontal ? { horPid: this.horSample, horAcceleration: this.acceleration.x, targetX: this.rules.horizontal.target } : {}) };
     }
 
     get finished(): boolean {
@@ -186,9 +186,10 @@ export class HoverSimulator {
         this.engine.update(dt);
         const observation = this.engine.getState();
         const actual = observation.plant.centerY - this.config.plant.groundY;
-        this.acceleration = stepAcceleration(state.plant.velocity, observation.plant.velocity, dt);
-        if (state.horizontal && observation.horizontal) this.horAcceleration = stepAcceleration(state.horizontal.velocity, observation.horizontal.velocity, dt);
-        const impactAcceleration = this.horController ? Math.hypot(this.acceleration, this.horAcceleration) : this.acceleration;
+        this.acceleration = stepAccelerationVector(
+            { x: state.horizontal?.velocity ?? 0, y: state.plant.velocity },
+            { x: observation.horizontal?.velocity ?? 0, y: observation.plant.velocity }, dt);
+        const impactAcceleration = magnitude(this.acceleration);
         const tick = observation.clock.tick;
         const justCrashed = this.crashTick === null && this.destructionEnabled
             && impactExceeded(state.plant, observation.plant, impactAcceleration, this.level.failure.impactLimit);
@@ -202,9 +203,9 @@ export class HoverSimulator {
         this.recorder.append(this.getState());
         // Событие относится к только что сохранённому отсчёту удара.
         if (justCrashed) this.recorder.event('crash', {
-            acceleration: this.acceleration, impactLimit: this.level.failure.impactLimit,
+            acceleration: this.acceleration.y, impactLimit: this.level.failure.impactLimit,
             centerHeight: actual, velocity: observation.plant.velocity,
-            ...(observation.horizontal ? { centerX: observation.horizontal.centerX, velocityX: observation.horizontal.velocity, horAcceleration: this.horAcceleration, impactAcceleration } : {}),
+            ...(observation.horizontal ? { centerX: observation.horizontal.centerX, velocityX: observation.horizontal.velocity, horAcceleration: this.acceleration.x, impactAcceleration } : {}),
         });
         if (this.outcome) this.recorder.finish(this.outcome);
     }
@@ -238,13 +239,12 @@ export class HoverSimulator {
         this.recorder.finish('reset');
         this.outcome = null;
         this.crashTick = null;
-        this.acceleration = 0;
+        this.acceleration = ZERO_VEC2;
         this.recordingStarted = false;
         this.engine.reset();
         this.controller.reset();
         this.horController?.reset();
         this.horSample = null;
-        this.horAcceleration = 0;
         this.sample = null;
         this.objective = this.initialObjective();
     }

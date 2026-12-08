@@ -457,11 +457,19 @@ test('Platform exposes two axes and switches telemetry groups',async ({page})=>{
     await page.goto(rootPath+'campaign/platform/');
     const panel=page.getByRole('region',{name:'Учебный стенд Landing on Platform'});
     await expect(panel.getByRole('group',{name:'Hor',exact:true})).toBeVisible();
-    await expect(panel.locator('[data-plot-id]')).toHaveCount(14);
-    await panel.getByRole('button',{name:'Hor',exact:true}).click();
-    await expect(panel.locator('[data-plot-id]:visible')).toHaveCount(7);
+    await expect(panel.locator('[data-plot-id]')).toHaveCount(15);
+    const common=panel.locator('[data-plot-id="acceleration-magnitude"]');
+    await expect(common).toBeVisible();
+    for(const mode of ['Hor','Vert']){
+        await panel.getByRole('button',{name:mode,exact:true}).click();
+        await expect(panel.locator('[data-plot-id]:visible')).toHaveCount(8);
+        await expect(common).toBeVisible();
+    }
     await panel.getByRole('button',{name:'Vert + Hor',exact:true}).click();
-    await expect(panel.locator('[data-plot-id]:visible')).toHaveCount(14);
+    await expect(panel.locator('[data-plot-id]:visible')).toHaveCount(15);
+    await expect(common).toBeVisible();
+    await expect(common).toHaveClass(/vtol-plot-common/);
+    await expect(panel.getByTestId('acceleration-magnitude-readout')).toHaveText('0.00 м/с²');
 });
 
 

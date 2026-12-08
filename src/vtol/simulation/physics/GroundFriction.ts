@@ -1,3 +1,5 @@
+import { add, dot, scale, tangent, type Vec2 } from '../math/Vec2.ts';
+
 /** Безразмерные коэффициенты кулоновского трения плоской игровой опоры. */
 export interface GroundFrictionConfig {
     readonly staticCoefficient: number;
@@ -21,4 +23,15 @@ export function applyGroundFriction(velocity: number, freeVelocity: number, reac
     if (velocity === 0 && Math.abs(freeVelocity) <= config.staticCoefficient * normalImpulsePerMass) return 0;
     const remaining = Math.max(0, Math.abs(freeVelocity) - config.kineticCoefficient * normalImpulsePerMass);
     return remaining === 0 ? 0 : Math.sign(freeVelocity) * remaining;
+}
+
+/** Векторный адаптер закона трения. normal — единичная внешняя нормаль.
+ * Меняется только касательная проекция скорости; нормальная сохраняется.
+ */
+export function applyContactFriction(velocity: Vec2, freeVelocity: Vec2, normal: Vec2, reaction: number,
+    mass: number, dt: number, config: GroundFrictionConfig): Vec2 {
+    if (reaction <= 0 || dt === 0) return freeVelocity;
+    const direction = tangent(normal);
+    const limited = applyGroundFriction(dot(velocity, direction), dot(freeVelocity, direction), reaction, mass, dt, config);
+    return add(scale(direction, limited), scale(normal, dot(freeVelocity, normal)));
 }

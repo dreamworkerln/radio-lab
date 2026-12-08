@@ -1,3 +1,4 @@
+import { magnitude } from '../simulation/math/Vec2.ts';
 import type { ActuationSample } from '../../lib/Actuator.ts';
 
 /** Подготовка числовых рядов для графиков записанного учебного эксперимента. */
@@ -78,6 +79,12 @@ export function buildTelemetryPlots(samples: readonly TelemetrySample[], geometr
         return { clock: s.clock, plant: { centerY: s.horizontal.centerX, velocity: s.horizontal.velocity },
             target: s.targetX, distances: null, acceleration: s.horAcceleration, pid: s.horPid ?? null };
     }), { ...geometry, groundY: 0 });
-    return vertical.flatMap((plot, i) => [{ ...plot, title: 'Vert · ' + plot.title },
-        { ...hor[i], id: 'hor-' + hor[i].id, title: 'Hor · ' + (i === 0 ? 'Координата X, м' : i === 1 ? 'Горизонтальная скорость, м/с' : hor[i].title) }]);
+    return [
+        ...vertical.flatMap((plot, i) => [{ ...plot, title: 'Vert · ' + plot.title },
+            { ...hor[i], id: 'hor-' + hor[i].id, title: 'Hor · ' + (i === 0 ? 'Координата X, м' : i === 1 ? 'Горизонтальная скорость, м/с' : hor[i].title) }]),
+        make('acceleration-magnitude', 'Модуль ускорения |a|, м/с²', [
+            ['|a|', '#ae4860', samples.map(s => s.acceleration === undefined || s.horAcceleration === undefined
+                ? null : magnitude({ x: s.horAcceleration, y: s.acceleration }))],
+        ]),
+    ];
 }

@@ -1,6 +1,8 @@
 import { ContactModel, DEFAULT_CONTACT_CONFIG, type ContactConfig } from './ContactModel.ts';
-import { magnitude, scale, type Vec2 } from '../math/Vec2.ts';
-import { applyGroundFriction, validGroundFriction, type GroundFrictionConfig } from './GroundFriction.ts';
+import { add, sub, divide, dot, magnitude, scale, type Vec2 } from '../math/Vec2.ts';
+import { applyContactFriction, validGroundFriction, type GroundFrictionConfig } from './GroundFriction.ts';
+
+const GROUND_NORMAL: Vec2 = Object.freeze({ x: 0, y: 1 });
 
 export interface PlanarPlantConfig {
     readonly mass: number; // кг
@@ -71,17 +73,24 @@ export class PlanarPlant {
         if (dt === 0) return;
         const { mass, gravity, drag, radius, groundY, friction } = this.config;
         const { position, velocity: v } = this.state;
+        // Сохраняем точный порядок скалярных операций отключённой оси для 01/02.
         const resistance = this.horizontalEnabled ? quadraticDrag(v, drag) : { x: 0, y: -drag * v.y * Math.abs(v.y) };
-        const reaction = this.contact.reaction(position.y - groundY - radius, v.y);
-        const a = { x: this.horizontalEnabled ? (force.x + resistance.x) / mass : 0,
-            y: (force.y - mass * gravity + resistance.y + reaction) / mass };
-        // Полунеявный Euler: сначала скорость, затем координаты.
-        const freeX = this.horizontalEnabled ? v.x + a.x * dt : 0;
-        const velocity = { x: this.horizontalEnabled && friction ? applyGroundFriction(v.x, freeX, reaction, mass, dt, friction) : freeX,
-            y: v.y + a.y * dt };
-        const next = { x: this.horizontalEnabled ? position.x + velocity.x * dt : position.x, y: position.y + velocity.y * dt };
+        const groundOrigin = { x: 0, y: groundY };
+        const gap = dot(sub(position, groundOrigin), GROUND_NORMAL) - radius;
+        const reaction = this.contact.reaction(gap, dot(v, GROUND_NORMAL));
+        const gravityForce = { x: 0, y: -mass * gravity };
+        const normalForce = scale(GROUND_NORMAL, reaction);
+        // F = тяга + тяжесть + сопротивление + нормальная реакция.
+        const totalForce = add(add(add(force, gravityForce), resistance), normalForce);
+        const acceleration = divide(totalForce, mass);
+        // Полунеявный Euler: свободная скорость, касательный импульс, координаты.
+        const freeVelocity = add(v, scale(acceleration, dt));
+        const velocity = this.horizontalEnabled && friction
+            ? applyContactFriction(v, freeVelocity, GROUND_NORMAL, reaction, mass, dt, friction)
+            : freeVelocity;
+        const next = add(position, scale(velocity, dt));
         if (![velocity.x, velocity.y, next.x, next.y].every(Number.isFinite)) throw new RangeError('Non-finite planar plant state');
-        this.state = { position: next, velocity, supported: next.y - groundY - radius <= 0 };
+        this.state = { position: next, velocity, supported: dot(sub(next, groundOrigin), GROUND_NORMAL) - radius <= 0 };
     }
     reset(): void { this.state = this.initialState(); }
 }

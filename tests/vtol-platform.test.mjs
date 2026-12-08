@@ -94,8 +94,12 @@ test('telemetry graphs are created for active axes only and use actual recorded 
     demo.setPaused(false);demo.update(.01);demo.stop();
     const record=demo.recorder.read(1);
     const plots=buildTelemetryPlots(record.samples,demo.config.plant,true);
-    assert.equal(plots.length,14);
-    assert.equal(new Set(plots.map(p=>p.id)).size,14);
+    assert.equal(plots.length,15);
+    assert.equal(new Set(plots.map(p=>p.id)).size,15);
+    assert.equal(plots.at(-1).id,'acceleration-magnitude');
+    assert.deepEqual(plots.at(-1).data,[[0,.01],[0,Math.hypot(record.samples[1].horAcceleration,record.samples[1].acceleration)]]);
+    const example={...record.samples[1],acceleration:550,horAcceleration:300};
+    assert.deepEqual(buildTelemetryPlots([example],demo.config.plant,true).at(-1).data,[[.01],[Math.hypot(300,550)]]);
     assert.deepEqual(plots.find(p=>p.id==='hor-distance').data,[[0,.01],[-20,-20],[0,0]]);
     assert.equal(buildTelemetryPlots([],demo.config.plant).length,7);
 });
