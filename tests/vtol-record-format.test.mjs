@@ -75,7 +75,7 @@ test('latest-only import replaces completed record but never active record; manu
     assert.equal(recorder.list().length, 1);
 });
 
-test('V7 preserves bounded actuator telemetry and separates height from clearance', () => {
+test('V8 preserves bounded actuator telemetry and separates height from clearance', () => {
     const demo = new HoveringDemo({kp:100,ki:0,kd:0});
     demo.setPaused(false);
     demo.update(0.01);
@@ -96,10 +96,10 @@ test('V7 preserves bounded actuator telemetry and separates height from clearanc
     assert.equal(record.metadata.lidarReference,'hitbox-bottom');
     assert.equal(record.samples[1].pid.measured,0.5);
     assert.equal(record.samples[1].pid.state.error,9.5);
-    for(const version of [1,2,3,4,5,6]) {
+    for(const version of [1,2,3,4,5,6,7]) {
         const old = JSON.parse(text);
         old.version=version;
-        assert.throws(()=>decodeRecord(JSON.stringify(old)),/V7/);
+        assert.throws(()=>decodeRecord(JSON.stringify(old)),/V8/);
     }
     for(const corrupt of [
         r=>{r.metadata.heightReference='clearance';},
@@ -115,7 +115,7 @@ test('V7 preserves bounded actuator telemetry and separates height from clearanc
     assert.equal(row[header.indexOf('saturated')],'1');
 });
 
-test('V7 uses recorded hold rules', () => {
+test('V8 uses recorded hold rules', () => {
     const encoded=JSON.parse(encodeRecord(fixture()));
     assert.equal(encoded.record.metadata.objective.durationSeconds,30);
     encoded.record.metadata.objective.tolerance=0.25;
@@ -124,7 +124,7 @@ test('V7 uses recorded hold rules', () => {
     assert.throws(()=>decodeRecord(JSON.stringify(encoded)),RangeError);
 });
 
-test('V7 rejects nonnumeric duration instead of coercing it', () => {
+test('V8 rejects nonnumeric duration instead of coercing it', () => {
     const demo = new HoveringDemo(); demo.setPaused(false); demo.update(0.01); demo.stop();
     const record = demo.recorder.read(demo.recorder.list()[0].id);
     for (const value of ['20', null, 0, 301]) {
@@ -134,7 +134,7 @@ test('V7 rejects nonnumeric duration instead of coercing it', () => {
     }
 });
 
-test('V7 round trips a delayed crash and rejects forged damage state or event',()=>{
+test('V8 round trips a delayed crash and rejects forged damage state or event',()=>{
     const demo=new HoveringDemo({kp:0,ki:10,kd:0}); demo.setPaused(false);
     for(let i=0;i<3100&&!demo.finished;i++)demo.update(0.01);
     const record=demo.recorder.read(demo.recorder.list()[0].id);
@@ -161,7 +161,7 @@ test('V7 round trips a delayed crash and rejects forged damage state or event',(
     }
 });
 
-test('V7 records include contact configuration and the destruction mode', () => {
+test('V8 records include contact configuration and the destruction mode', () => {
     const record=fixture();
     assert.deepEqual(record.metadata.medals,{goldSeconds:9,silverSeconds:14});
     assert.deepEqual(record.metadata.config.initial,{centerHeight:0.5,velocity:0});
