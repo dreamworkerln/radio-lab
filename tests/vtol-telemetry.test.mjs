@@ -15,7 +15,8 @@ test('all charts share exact recorded times; actual position is not the sensor r
         assert.equal(plot.data.length, plot.series.length + 1);
         assert.ok(plot.data.every(row => row.length === 3));
     }
-    assert.deepEqual(plots[0].series.map(s => s.label), ['Actual', 'Target']);
+    assert.equal(plots[0].title, 'Высота ховера, м');
+    assert.deepEqual(plots[0].series.map(s => s.label), ['Текущая', 'Цель']);
     assert.deepEqual(plots[0].data[1], samples.map(s => s.plant.centerY));
     assert.deepEqual(plots[0].data[2], [1, 1, 1]);
     assert.deepEqual(plots[1].data[1], [0, 0.1, 0.2]);

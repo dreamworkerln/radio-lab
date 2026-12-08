@@ -99,6 +99,37 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
         const instances: uPlot[] = [];
         const observers: ResizeObserver[] = [];
         const cleanup: (() => void)[] = [];
+        // Оси рамки и видимые нулевые оси контрастнее вспомогательной сетки.
+        const drawCoordinateAxes = (plot: uPlot) => {
+            const { left, top, width, height } = plot.bbox;
+            const x = plot.scales.x, y = plot.scales.y;
+            if (width <= 0 || height <= 0 || x.min == null || x.max == null || y.min == null || y.max == null) return;
+            const ctx = plot.ctx;
+            const right = left + width, bottom = top + height;
+            const ratio = uPlot.pxRatio;
+            ctx.save();
+            try {
+                ctx.strokeStyle = '#283444';
+                ctx.lineWidth = 1.25 * ratio;
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                ctx.moveTo(left, top); ctx.lineTo(left, bottom); ctx.lineTo(right, bottom);
+                // При прокрутке или Fixed Y ноль может находиться вне окна.
+                if (y.min <= 0 && y.max >= 0) {
+                    const zeroY = plot.valToPos(0, 'y', true);
+                    if (Math.abs(zeroY - bottom) > ratio) {
+                        ctx.moveTo(left, zeroY); ctx.lineTo(right, zeroY);
+                    }
+                }
+                if (x.min <= 0 && x.max >= 0) {
+                    const zeroX = plot.valToPos(0, 'x', true);
+                    if (Math.abs(zeroX - left) > ratio) {
+                        ctx.moveTo(zeroX, top); ctx.lineTo(zeroX, bottom);
+                    }
+                }
+                ctx.stroke();
+            } finally { ctx.restore(); }
+        };
         const drawMarkers = (plot: uPlot) => {
             const { min, max } = plot.scales.x;
             const { left, top, width, height } = plot.bbox;
@@ -178,8 +209,8 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                     y: { auto: false, range: () => [desired.y.min, desired.y.max] },
                 },
                 axes: [
-                    { label: 'Модельное время, с', stroke: '#52657e' },
-                    { size: 74, stroke: '#52657e' },
+                    { label: 'Модельное время, с', stroke: '#283444', grid: { stroke: '#e1e6ed', width: 1 }, ticks: { stroke: '#52657e' } },
+                    { size: 74, stroke: '#283444', grid: { stroke: '#e1e6ed', width: 1 }, ticks: { stroke: '#52657e' } },
                 ],
                 series: [
                     { label: 'Время, с' },
@@ -188,7 +219,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                 ],
                 cursor: { y: false, drag: { x: true, y: false, setScale: false },
                     sync: { key: syncKey, scales: ['x', null], setSeries: false } },
-                hooks: { draw: [drawMarkers, drawLimits, publishScale], setScale: [publishScale], ready: [publishScale], setSeries: [self => {
+                hooks: { draw: [drawCoordinateAxes, drawMarkers, drawLimits, publishScale], setScale: [publishScale], ready: [publishScale], setSeries: [self => {
                     const visible = self.series.slice(1).map(series => series.show !== false);
                     updatePlot(definition.id, { visible });
                 }] },

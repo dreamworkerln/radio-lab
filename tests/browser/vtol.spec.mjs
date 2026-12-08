@@ -183,7 +183,7 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await page.goto(path);
     const plot = page.locator('[data-plot-id="distance"]');
     const neighbor = page.locator('[data-plot-id="velocity"]');
-    const gear = plot.getByRole('button', { name: 'Настройки Target / Actual, м' });
+    const gear = plot.getByRole('button', { name: 'Настройки Высота ховера, м' });
     await gear.scrollIntoViewIfNeeded();
     const before = await plot.boundingBox();
     const nextBefore = await neighbor.boundingBox();
@@ -251,7 +251,7 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await page.mouse.up();
     await expect(plot).toHaveAttribute('data-height', '360');
     await gear.click();
-    await dialog.getByRole('checkbox', { name: 'Actual', exact: true }).uncheck();
+    await dialog.getByRole('checkbox', { name: 'Текущая', exact: true }).uncheck();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await page.reload();
@@ -259,14 +259,14 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await expect(host).toHaveAttribute('data-y-min', '-2');
     await expect(host).toHaveAttribute('data-y-max', '3');
     await gear.click();
-    await expect(dialog.getByRole('checkbox', { name: 'Actual', exact: true })).not.toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: 'Текущая', exact: true })).not.toBeChecked();
     await gear.click();
     await expect(dialog).toHaveCount(0);
-    await plot.getByRole('button', { name: 'Свернуть Target / Actual, м' }).click();
+    await plot.getByRole('button', { name: 'Свернуть Высота ховера, м' }).click();
     await expect(plot.locator('.vtol-plot-body')).toBeHidden();
     await page.reload();
     await expect(plot.locator('.vtol-plot-body')).toBeHidden();
-    await plot.getByRole('button', { name: 'Развернуть Target / Actual, м' }).click();
+    await plot.getByRole('button', { name: 'Развернуть Высота ховера, м' }).click();
     await expect(plot.locator('.vtol-plot-body')).toBeVisible();
 });
 
