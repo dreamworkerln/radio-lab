@@ -40,6 +40,10 @@ jobs:
           test -f dist/others/index.html
           test -f dist/others/pid/index.html
           test -f dist/others/vtol/index.html
+          test -f dist/others/vtol/campaign/index.html
+          test -f dist/others/vtol/campaign/hovering/index.html
+          grep -q '/radio-lab/preview/assets/' dist/others/vtol/campaign/index.html
+          grep -q '/radio-lab/preview/assets/' dist/others/vtol/campaign/hovering/index.html
           grep -q '/radio-lab/preview/assets/' dist/others/vtol/index.html
           grep -q '/radio-lab/preview/assets/' dist/others/pid/index.html
           grep -q '/radio-lab/preview/assets/' dist/ofdm/index.html

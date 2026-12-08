@@ -16,6 +16,8 @@ export default defineConfig({
         'others/index.html',
         'others/pid/index.html',
         'others/vtol/index.html',
+        'others/vtol/campaign/index.html',
+        'others/vtol/campaign/hovering/index.html',
       ],
     },
   },

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-const path = '/radio-lab/preview/others/vtol/';
+const rootPath = '/radio-lab/preview/others/vtol/';
+const path = rootPath + 'campaign/hovering/';
 
 test('single scene, stop, latest recording, replay and file round trip', async ({ page }) => {
     const errors = [];
@@ -279,4 +280,20 @@ test('command limits are drawn in Auto Y and Fixed Y respects manual bounds', as
     await dialog.getByRole('combobox',{name:'Масштаб Y'}).selectOption('auto');
     await dialog.getByRole('button',{name:'OK',exact:true}).click();
     await expect(host).toHaveAttribute('data-command-limits','-100,100');
+});
+
+test('Hover Simulator catalog links through Campaign to level and back', async ({page}) => {
+    await page.goto('/radio-lab/preview/others/');
+    await page.getByRole('link',{name:/Hover Simulator/}).click();
+    await expect(page).toHaveURL(new RegExp(rootPath+'$'));
+    await expect(page.getByRole('heading',{name:'Hover Simulator',exact:true})).toBeVisible();
+    await expect(page.locator('.vtol-stage canvas')).toHaveCount(0);
+    await page.getByRole('link',{name:/Открыть кампанию/}).click();
+    await expect(page).toHaveURL(new RegExp(rootPath+'campaign/$'));
+    await page.getByRole('link',{name:/Открыть уровень/}).click();
+    await expect(page).toHaveURL(new RegExp(path+'$'));
+    await expect(page.getByRole('heading',{name:'Hovering',exact:true})).toBeVisible();
+    await expect(page.locator('.vtol-stage canvas')).toBeVisible();
+    await page.getByRole('navigation',{name:'Навигационная цепочка'}).getByRole('link',{name:'Campaign',exact:true}).click();
+    await expect(page).toHaveURL(new RegExp(rootPath+'campaign/$'));
 });
