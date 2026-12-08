@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { medalForVictory } from '../src/vtol/levels/Medals.ts';
 import { PLATFORM_LEVEL } from '../src/vtol/levels/PlatformLevel.ts';
 import { HOVERING_LEVEL } from '../src/vtol/levels/HoveringLevel.ts';
 import { LANDING_LEVEL } from '../src/vtol/levels/LandingLevel.ts';
@@ -81,7 +82,7 @@ test('constant two-axis coefficients can complete Platform with ground friction'
     for(let i=0;i<3000&&!demo.finished;i++)demo.update(.01);
     const state=demo.getState();
     assert.equal(state.outcome,'won');
-    assert.ok(state.clock.time<=12);
+    assert.ok(state.clock.time<=PLATFORM_LEVEL.medals.goldSeconds);
     assert.equal(state.objective.heldTicks,500);
     assert.ok(state.horizontal.centerX>=-1.5 && state.horizontal.centerX<=1.5);
     assert.ok(state.plant.centerY>=.4 && state.plant.centerY<=.6);
@@ -102,4 +103,13 @@ test('telemetry graphs are created for active axes only and use actual recorded 
     assert.deepEqual(buildTelemetryPlots([example],demo.config.plant,true).at(-1).data,[[.01],[Math.hypot(300,550)]]);
     assert.deepEqual(plots.find(p=>p.id==='hor-distance').data,[[0,.01],[-20,-20],[0,0]]);
     assert.equal(buildTelemetryPlots([],demo.config.plant).length,7);
+});
+
+
+test('Platform medals use inclusive 8/13-second thresholds and 30-second deadline', () => {
+    assert.deepEqual(PLATFORM_LEVEL.medals, {goldSeconds:8,silverSeconds:13});
+    assert.equal(PLATFORM_LEVEL.durationSeconds,30);
+    for (const [seconds, medal] of [[8,'gold'],[8.01,'silver'],[13,'silver'],[13.01,'bronze'],[30,'bronze']]) {
+        assert.equal(medalForVictory(seconds, PLATFORM_LEVEL.medals), medal);
+    }
 });

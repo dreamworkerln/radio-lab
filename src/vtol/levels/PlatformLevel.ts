@@ -17,7 +17,6 @@ export const PLATFORM_LEVEL = Object.freeze({
     scene: Object.freeze([{ kind: 'hold-zone' } as const]),
     objective: Object.freeze({ kind: 'hold-position', tolerance: 0.1, holdSeconds: 5 }),
     failure: Object.freeze({ impactLimit: 600 }),
-    // Временные пороги до пользовательской оценки сложности.
-    medals: Object.freeze({ goldSeconds: 12, silverSeconds: 17 }),
+    medals: Object.freeze({ goldSeconds: 8, silverSeconds: 13 }),
     durationSeconds: 30,
 } as const satisfies LevelConfig);
