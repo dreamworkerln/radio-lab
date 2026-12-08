@@ -301,7 +301,7 @@ test('Hover Simulator catalog links through Campaign to level and back', async (
     await expect(page.locator('.vtol-stage canvas')).toHaveCount(0);
     await page.getByRole('link',{name:/Открыть кампанию/}).click();
     await expect(page).toHaveURL(new RegExp(rootPath+'campaign/$'));
-    await page.getByRole('link',{name:/Открыть уровень/}).click();
+    await page.locator('[data-level-id="hovering-01"]').click();
     await expect(page).toHaveURL(new RegExp(path+'$'));
     await expect(page.getByRole('heading',{name:'Hovering',exact:true})).toBeVisible();
     await expect(page.locator('.vtol-stage canvas')).toBeVisible();
@@ -438,4 +438,16 @@ test('finishing a synchronized plot drag clears selection rectangles on every gr
     await expect.poll(async()=>charts.locator('.u-select').evaluateAll(elements=>elements.every(el=>el.getBoundingClientRect().width<1||el.getBoundingClientRect().height<1))).toBe(true);
     const min=await charts.getAttribute('data-x-min'),max=await charts.getAttribute('data-x-max');
     await expect.poll(async()=>charts.locator('.vtol-plot-host').evaluateAll(hosts=>hosts.map(host=>[host.dataset.xMin,host.dataset.xMax]))).toEqual(Array.from({length:7},()=>[min,max]));
+});
+
+test('Landing opens from Campaign with its own initial height and objective',async ({page})=>{
+    await page.goto(rootPath+'campaign/');
+    await expect(page.locator('[data-level-id="landing-02"]')).toBeVisible();
+    await page.locator('[data-level-id="landing-02"]').click();
+    await expect(page).toHaveURL(new RegExp(rootPath+'campaign/landing/$'));
+    await expect(page.getByRole('heading',{name:'Landing',exact:true})).toBeVisible();
+    const panel=page.getByRole('region',{name:'Учебный стенд Landing'});
+    await expect(panel.getByTestId('height-readout')).toHaveText('10.000 м');
+    await expect(panel.getByText(/Опустите ховер на высоту/)).toBeVisible();
+    await expect(panel.getByText(/0,4–0,6/)).toBeVisible();
 });

@@ -18,6 +18,7 @@ export default defineConfig({
         'others/vtol/index.html',
         'others/vtol/campaign/index.html',
         'others/vtol/campaign/hovering/index.html',
+        'others/vtol/campaign/landing/index.html',
       ],
     },
   },

@@ -395,7 +395,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         <section className="vtol-objective" aria-label="Задание уровня">
             <div className="vtol-objective-description">
                 <h3>Задание</h3>
-                <p>Поднимите ховер на высоту {formatObjectiveNumber(visible.target)} м и добейтесь устойчивого зависания, подобрав коэффициенты PID-регулятора.</p>
+                <p>{level.approach === 'lower' ? 'Опустите' : 'Поднимите'} ховер на высоту {formatObjectiveNumber(visible.target)} м и добейтесь {level.approach === 'lower' ? 'устойчивого удержания этой высоты' : 'устойчивого зависания'}, подобрав коэффициенты PID-регулятора.</p>
                 <p>Для прохождения уровня необходимо удерживать центр ховера внутри зелёного коридора ({formatObjectiveNumber(objectiveBand.min)}–{formatObjectiveNumber(objectiveBand.max)} м) в течение {formatObjectiveNumber(holdSeconds)} секунд подряд. При выходе из коридора таймер сбрасывается.</p>
                 <p>Время на выполнение задания — {formatObjectiveNumber(attemptSeconds)} секунд.</p>
             </div>

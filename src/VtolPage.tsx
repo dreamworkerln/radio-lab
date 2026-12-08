@@ -28,7 +28,7 @@ export default function VtolPage() {
                             <path d="M10 105H200" stroke="#728d78" strokeWidth="2"/>
                         </svg>
                     </div>
-                    <div className="model-card-content"><span className="card-status ready">Доступен</span><h3>Campaign</h3><p>Последовательное изучение PID-регуляторов на учебных уровнях. Первый уровень — Hovering.</p><span className="category-link">Открыть кампанию →</span></div>
+                    <div className="model-card-content"><span className="card-status ready">Доступен</span><h3>Campaign</h3><p>Последовательное изучение PID-регуляторов на учебных уровнях. Уровни: Hovering и Landing.</p><span className="category-link">Открыть кампанию →</span></div>
                 </a>
             </div>
         </section>

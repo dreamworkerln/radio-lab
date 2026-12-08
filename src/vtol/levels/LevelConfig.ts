@@ -9,6 +9,8 @@ export interface LevelConfig {
     readonly route: string;
     readonly description: string;
     readonly subtitle: string;
+    /** Направление учебного перехода, используется только в формулировке задания. */
+    readonly approach: 'raise' | 'lower';
     readonly environment: { readonly groundY: number };
     readonly initial: VerticalInitialState;
     readonly lidar: LidarConfig;

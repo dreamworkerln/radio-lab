@@ -26,11 +26,13 @@ export default function HoverCampaignPage() {
                     const result = progress[level.id];
                     return <a key={level.id} href={base+'others/vtol/campaign/'+level.route} className="model-card model-card-live" data-level-id={level.id}>
                     <div className="model-preview">
-                        <svg className="preview-svg" viewBox="0 0 210 120" role="img" aria-label="Первый уровень: стабилизация высоты">
+                        <svg className="preview-svg" viewBox="0 0 210 120" role="img" aria-label={level.title + ': ' + level.subtitle}>
                             <path d="M20 105H195M20 15V105" stroke="#45617d"/>
-                            <rect x="20" y="33" width="175" height="18" fill="#65e5ad" opacity=".12"/>
-                            <path d="M20 33H195M20 51H195" stroke="#65e5ad" strokeDasharray="5 4"/>
-                            <path d="M20 100C48 100 48 25 86 31S124 45 150 42H195" stroke="#63a0ff" fill="none" strokeWidth="2"/>
+                            <g transform={level.approach === 'lower' ? 'translate(0 120) scale(1 -1)' : undefined}>
+                                <rect x="20" y="33" width="175" height="18" fill="#65e5ad" opacity=".12"/>
+                                <path d="M20 33H195M20 51H195" stroke="#65e5ad" strokeDasharray="5 4"/>
+                                <path d="M20 100C48 100 48 25 86 31S124 45 150 42H195" stroke="#63a0ff" fill="none" strokeWidth="2"/>
+                            </g>
                         </svg>
                     </div>
                     <div className="model-card-content"><div className="campaign-level-status"><span className="card-status ready">LEVEL {String(level.number).padStart(2,'0')}</span><span className="campaign-result" data-medal={result?.medal ?? 'none'}>{result ? 'Пройден · ' + MEDAL_LABELS[result.medal] : 'Не пройден'}</span></div><h3>{level.title}</h3><p>{level.description}</p>{result && <p className="campaign-best-time">Лучшее время: <strong>{result.bestTime.toFixed(2).replace('.', ',')} с</strong></p>}<span className="category-link">Открыть уровень →</span></div>
