@@ -20,6 +20,7 @@ test('zero gains leave the stationary object on its support; model time is bound
     assert.equal(state.plant.supported, true);
     assert.equal(state.force, 0);
     assert.equal(state.finished, true);
+    assert.deepEqual(state.objective,{enteredTick:null,heldTicks:0,passed:false});
     demo.setPaused(false);
     demo.update(dt);
     assert.equal(demo.getState().clock.tick, state.clock.tick);
@@ -66,6 +67,7 @@ test('gain edits preserve controller history; pause and reset behave independent
     assert.equal(after.clock.time, dt * 2);
     demo.reset();
     assert.equal(demo.getState().pid, null);
+    assert.equal(demo.getState().objective.heldTicks,0);
     assert.equal(demo.getState().distances, null);
     assert.equal(demo.getState().clock.time, 0);
     assert.equal(demo.getState().clock.timeScale, 2);

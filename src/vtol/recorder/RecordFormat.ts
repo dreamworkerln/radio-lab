@@ -1,9 +1,11 @@
 import type { ExperimentRecord, EndReason } from './FlightRecorder.ts';
-import type { HoveringDemoState, RecordingMetadata } from '../application/HoveringDemo.ts';
+import { HOVERING_OBJECTIVE, DEMO_DURATION_SECONDS, type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
+import { EMPTY_HOLD, observeHold } from '../application/HoldObjective.ts';
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
 export const RECORD_FORMAT = 'radio-lab.hovering';
-export const RECORD_VERSION = 2;
+export const RECORD_VERSION = 3;
+const ACTUATOR_VERSION = 2;
 const LEGACY_VERSION = 1;
 export const MAX_RECORD_BYTES = 32 * 1024 * 1024;
 const MAX_SAMPLES = 30_001;
@@ -33,12 +35,13 @@ function reason(value: unknown): value is EndReason {
     return value === 'completed' || value === 'reset' || value === 'sample-limit' || value === 'stopped';
 }
 
-/** V1 — исходная запись, V2 — добавлена телеметрия исполнительного механизма. */
+/** V1/V2 — отладочный стенд, V3 — запись первого уровня с игровой оценкой. */
 export function decodeRecord(text: string): HoveringRecord {
     requireValid(new TextEncoder().encode(text).byteLength <= MAX_RECORD_BYTES, 'Файл превышает 32 МиБ.');
     const root = object(JSON.parse(text));
-    requireValid(root.format === RECORD_FORMAT && (root.version === LEGACY_VERSION || root.version === RECORD_VERSION), 'Неподдерживаемый формат или версия записи.');
-    const modern = root.version === RECORD_VERSION;
+    requireValid(root.format === RECORD_FORMAT && (root.version === LEGACY_VERSION || root.version === ACTUATOR_VERSION || root.version === RECORD_VERSION), 'Неподдерживаемый формат или версия записи.');
+    const campaign = root.version === RECORD_VERSION;
+    const modern = root.version !== LEGACY_VERSION;
     const record = object(root.record);
     const summary = object(record.summary);
     const metadata = object(record.metadata);
@@ -48,6 +51,10 @@ export function decodeRecord(text: string): HoveringRecord {
     requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 8 && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && (metadata.target === 1 || (modern && metadata.target === 10)),
         'Неподдерживаемая конфигурация учебного стенда.');
     requireValid(modern ? metadata.actuatorMaxForce === 12 : metadata.actuatorMaxForce === undefined, 'Некорректный номинал исполнительного механизма.');
+    if (campaign) {
+        const objective = object(metadata.objective);
+        requireValid(metadata.target === 10 && objective.id === HOVERING_OBJECTIVE.id && objective.tolerance === HOVERING_OBJECTIVE.tolerance && objective.holdTicks === HOVERING_OBJECTIVE.holdTicks, 'Некорректное игровое задание.');
+    } else requireValid(metadata.objective === undefined, 'Игровая оценка отсутствует в V1/V2.');
     gains(metadata.initialGains);
     requireValid(typeof summary.id === 'number' && Number.isSafeInteger(summary.id) && summary.id > 0 && typeof summary.name === 'string' && summary.name.trim().length > 0 && summary.name.length <= 120 && reason(summary.reason), 'Некорректное имя или статус записи.');
     const samples = record.samples;
@@ -55,6 +62,7 @@ export function decodeRecord(text: string): HoveringRecord {
     requireValid(Array.isArray(samples) && samples.length > 0 && samples.length <= MAX_SAMPLES && summary.samples === samples.length, 'Некорректное число отсчётов.');
     requireValid(Array.isArray(events) && events.length >= 2 && events.length <= MAX_EVENTS, 'Некорректное число событий.');
     const times: number[] = [];
+    let progress = EMPTY_HOLD;
     for (let i = 0; i < samples.length; i++) {
         const sample = object(samples[i]);
         const clock = object(sample.clock);
@@ -64,6 +72,14 @@ export function decodeRecord(text: string): HoveringRecord {
         const state = object(sample.plant);
         numbers(state, ['centerY', 'velocity']);
         requireValid(typeof state.supported === 'boolean', 'Некорректное состояние опоры.');
+        if (campaign) {
+            requireValid(!progress.passed && i * 0.01 <= DEMO_DURATION_SECONDS, 'Отсчёт после завершения задания.');
+            progress = observeHold(progress, i, Number(state.centerY) - Number(plant.groundY) - Number(plant.radius), Number(metadata.target), HOVERING_OBJECTIVE);
+            const observed = object(sample.objective);
+            requireValid(observed.enteredTick === progress.enteredTick && observed.heldTicks === progress.heldTicks && observed.passed === progress.passed, 'Несогласованный прогресс задания.');
+            const finished = progress.passed || i * 0.01 >= DEMO_DURATION_SECONDS;
+            requireValid(sample.finished === finished && (!finished || (clock.paused === true && i === samples.length - 1)), 'Некорректное завершение задания.');
+        } else requireValid(sample.objective === undefined, 'Игровая оценка отсутствует в V1/V2.');
         if (sample.distances !== null) {
             requireValid(Array.isArray(sample.distances) && sample.distances.length === 1 && numeric(sample.distances[0]), 'Некорректное измерение.');
         }
@@ -83,6 +99,7 @@ export function decodeRecord(text: string): HoveringRecord {
         } else if (modern) requireValid(i === 0 && sample.force === 0, 'Нет отсчёта исполнительного механизма.');
     }
     requireValid(summary.duration === times[times.length - 1], 'Некорректная длительность записи.');
+    if (campaign) requireValid((summary.reason === 'completed') === (progress.passed || summary.duration === DEMO_DURATION_SECONDS), 'Некорректный результат задания.');
     let previousTick = -1;
     for (let i = 0; i < events.length; i++) {
         const event = object(events[i]);
@@ -103,7 +120,7 @@ export function decodeRecord(text: string): HoveringRecord {
 
 export function encodeRecord(record: HoveringRecord): string {
     requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
-    const text = JSON.stringify({ format: RECORD_FORMAT, version: record.metadata.actuatorMaxForce === undefined ? LEGACY_VERSION : RECORD_VERSION, record });
+    const text = JSON.stringify({ format: RECORD_FORMAT, version: record.metadata.objective ? RECORD_VERSION : record.metadata.actuatorMaxForce === undefined ? LEGACY_VERSION : ACTUATOR_VERSION, record });
     decodeRecord(text);
     return text;
 }
@@ -111,14 +128,15 @@ export function encodeRecord(record: HoveringRecord): string {
 /** CSV сохраняет время снимка и отдельное время PID. Пропуски — пустые ячейки. */
 export function encodeCsv(record: HoveringRecord): string {
     requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
-    const header = 'tick,time_s,center_y_m,measurement_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd,raw_command_pct,limited_command_pct,actual_force_n,saturated';
+    const header = 'tick,time_s,center_y_m,measurement_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd,raw_command_pct,limited_command_pct,actual_force_n,saturated,hold_seconds,hold_passed';
     const rows = record.samples.map(sample => {
         const pid = sample.pid;
         return [sample.clock.tick, sample.clock.time, sample.plant.centerY, sample.distances?.[0], sample.target,
             sample.plant.velocity, Number(sample.plant.supported), sample.force, sample.clock.timeScale,
             pid?.time, pid?.state.error, pid?.state.integral, pid?.state.derivative, pid?.state.p, pid?.state.i,
             pid?.state.d, pid?.state.output, pid?.gains.kp, pid?.gains.ki, pid?.gains.kd, pid?.actuation?.rawCommand, pid?.actuation?.command,
-            pid?.actuation?.actualForce, pid?.actuation ? Number(pid.actuation.saturated) : undefined].join(',');
+            pid?.actuation?.actualForce, pid?.actuation ? Number(pid.actuation.saturated) : undefined,
+            sample.objective ? sample.objective.heldTicks * sample.clock.dt : undefined, sample.objective ? Number(sample.objective.passed) : undefined].join(',');
     });
     return [header, ...rows].join('\r\n') + '\r\n';
 }

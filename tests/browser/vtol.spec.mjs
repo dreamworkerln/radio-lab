@@ -40,6 +40,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     await expect(time).toHaveText(pausedAt);
     await stop.click();
     await expect(panel.locator('.vtol-status')).toHaveText('Остановлено');
+    await expect(panel.getByTestId('level-result')).toContainText('FAIL');
     await expect(time).toHaveText(pausedAt);
     await expect(replayButton).toBeEnabled();
 
@@ -48,7 +49,8 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const jsonPath = await (await jsonPromise).path();
     const saved = JSON.parse(await readFile(jsonPath, 'utf8'));
     expect(saved.format).toBe('radio-lab.hovering');
-    expect(saved.version).toBe(2);
+    expect(saved.version).toBe(3);
+    expect(saved.record.metadata.objective.id).toBe('hovering-01');
     expect(saved.record.metadata.target).toBe(10);
     expect(saved.record.samples[1].pid.actuation).toEqual({rawCommand:0,command:0,actualForce:0,saturated:false});
     expect(saved.record.summary.reason).toBe('stopped');
@@ -75,6 +77,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     await expect(range).toHaveValue(String(saved.record.samples.length - 1));
     await stop.click();
     await expect(range).toHaveValue('0');
+    await expect(panel.getByTestId('level-result')).toHaveText('Вне допуска');
     await expect(panel.locator('.uplot')).toHaveCount(7);
     await expect(panel.locator('[data-plot-id="command"]')).toContainText('Raw Command');
     await expect(panel.locator('[data-plot-id="command"]')).toContainText('Limited Command');
@@ -149,6 +152,7 @@ test('live plots use a shared rolling window and survive mode changes', async ({
     // Не соревнуемся с автоматическим завершением при скорости 10×.
     // Ручной Stop проверяется в первом тесте; здесь нужна готовая полная запись.
     await expect(panel.locator('.vtol-status')).toHaveText('Демонстрация завершена');
+    await expect(panel.getByTestId('level-result')).toContainText('FAIL');
     await charts.getByRole('button', { name: 'Full', exact: true }).click();
     await expect(charts.getByRole('checkbox', { name: 'Auto Follow' })).not.toBeChecked();
     await expect(charts).toHaveAttribute('data-x-min', '0');

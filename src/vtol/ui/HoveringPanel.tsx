@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimationFrameDriver } from '../application/AnimationFrameDriver.ts';
 import { SimulationLoop } from '../application/SimulationLoop.ts';
-import { DEMO_CONFIG, DEMO_DURATION_SECONDS, HoveringDemo, type HoveringDemoState } from '../application/HoveringDemo.ts';
+import { DEMO_CONFIG, DEMO_DURATION_SECONDS, DEMO_TARGET, HOVERING_OBJECTIVE, HoveringDemo, type HoveringDemoState } from '../application/HoveringDemo.ts';
 import { Camera } from '../rendering/Camera.ts';
 import { SceneRenderer, type DisplayConfig } from '../rendering/SceneRenderer.ts';
 import { Replay, REPLAY_SPEEDS } from '../recorder/Replay.ts';
@@ -200,6 +200,12 @@ export default function HoveringPanel() {
         : state.finished ? (record?.reason === 'stopped' ? 'Остановлено' : 'Демонстрация завершена')
         : state.clock.paused ? (active ? 'Пауза' : 'Готовность') : 'Выполнение';
     const playing = inReplay ? replayView.playing : !state.clock.paused;
+    const rules = inReplay ? selectedRecord.metadata.objective : HOVERING_OBJECTIVE;
+    const progress = visible.objective;
+    const holdSeconds = (rules?.holdTicks ?? HOVERING_OBJECTIVE.holdTicks) * visible.clock.dt;
+    const heldSeconds = (progress?.heldTicks ?? 0) * visible.clock.dt;
+    const ended = inReplay ? replayView.index === selectedRecord.samples.length - 1 : state.finished;
+    const levelResult = !rules || !progress ? 'Запись без оценки уровня' : progress.passed ? 'WIN · Задание выполнено' : ended ? 'FAIL · Задание не выполнено' : progress.enteredTick !== null ? 'Удержание' : 'Вне допуска';
 
     function enterReplay() {
         if (!canReplay || !record || replayRef.current) return;
@@ -291,9 +297,19 @@ export default function HoveringPanel() {
 
     return <section className="lab vtol-panel" aria-label="Учебный стенд Hovering">
         <header className="vtol-panel-header">
-            <div><h2>Hovering · отладочная сцена</h2><p>Учебный эксперимент с обратной связью</p></div>
+            <div><h2>Campaign · 01 · Hovering</h2><p>Стабилизация заданного значения</p></div>
             <span className="vtol-status">{status}</span>
         </header>
+        <section className="vtol-objective" aria-label="Задание уровня">
+            <div className="vtol-objective-description">
+                <h3>Задание</h3>
+                <p>Настройте PID-регулятор так, чтобы удерживать высоту {DEMO_TARGET} м с допуском ±{HOVERING_OBJECTIVE.tolerance} м непрерывно в течение {HOVERING_OBJECTIVE.holdTicks * DEMO_CONFIG.clock.dt} с модельного времени. На попытку отводится {DEMO_DURATION_SECONDS} с. Выход из допуска обнуляет время удержания.</p>
+            </div>
+            <div className="vtol-objective-progress">
+                <div className="vtol-objective-row"><strong data-testid="level-result" data-result={progress?.passed ? 'win' : ended && rules && progress ? 'fail' : 'pending'}>{levelResult}</strong><span>{rules && progress ? heldSeconds.toFixed(2) + ' / ' + holdSeconds.toFixed(2) + ' с' : '—'}</span></div>
+                <progress aria-label="Время удержания" value={heldSeconds} max={holdSeconds}/>
+            </div>
+        </section>
         <div className="vtol-layout">
             <div className="vtol-stage">
                 <canvas ref={canvasRef} aria-label="Учебный объект над ровной поверхностью"/>
@@ -381,6 +397,6 @@ export default function HoveringPanel() {
                 playheadTime={inReplay ? visible.clock.time : undefined} onSeek={inReplay ? seek : undefined}/>
         </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}
-        <p className="note">Продолжительность эксперимента ограничена {DEMO_DURATION_SECONDS} секундами модельного времени. Stop сохраняет последнюю запись. Новый запуск заменяет её. Это отладочный стенд, а не уровень кампании.</p>
+        <p className="note">Продолжительность эксперимента ограничена {DEMO_DURATION_SECONDS} секундами модельного времени. Stop сохраняет последнюю запись. Новый запуск заменяет её. Успешное удержание завершает попытку досрочно. Оценка задания не изменяет математическую модель или коэффициенты.</p>
     </section>;
 }

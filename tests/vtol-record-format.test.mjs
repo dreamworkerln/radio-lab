@@ -76,7 +76,7 @@ test('latest-only import replaces completed record but never active record; manu
     assert.equal(recorder.list().length, 1);
 });
 
-test('V2 preserves bounded actuator telemetry and V1 does not invent it', () => {
+test('V3 preserves bounded actuator telemetry and objective; V1/V2 do not invent it', () => {
     const demo = new HoveringDemo({kp:100,ki:0,kd:0});
     demo.setPaused(false);
     demo.update(0.01);
@@ -85,14 +85,20 @@ test('V2 preserves bounded actuator telemetry and V1 does not invent it', () => 
     const text = encodeRecord(record);
     assert.equal(JSON.parse(text).version, RECORD_VERSION);
     assert.equal(record.metadata.target, 10);
+    assert.equal(record.metadata.objective.id, 'hovering-01');
+    const badProgress = JSON.parse(text);
+    badProgress.record.samples[1].objective.heldTicks = 500;
+    assert.throws(()=>decodeRecord(JSON.stringify(badProgress)),RangeError);
     assert.deepEqual(decodeRecord(text), JSON.parse(JSON.stringify(record)));
     const invalid = JSON.parse(text);
     invalid.record.samples[1].pid.actuation.command = 101;
     assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
     // Старый V2 с целью 1 м сохраняет исходные записанные данные.
     const legacyV2 = JSON.parse(text);
+    legacyV2.version = 2;
+    delete legacyV2.record.metadata.objective;
     legacyV2.record.metadata.target = 1;
-    for (const sample of legacyV2.record.samples) sample.target = 1;
+    for (const sample of legacyV2.record.samples) { sample.target = 1; delete sample.objective; }
     assert.equal(decodeRecord(JSON.stringify(legacyV2)).metadata.target, 1);
     const old = encodeRecord(fixture());
     assert.equal(JSON.parse(old).version,1);

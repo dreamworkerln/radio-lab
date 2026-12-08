@@ -1,9 +1,10 @@
 import { PidController, type PidGains, type PidState } from '../../lib/PidController.ts';
 import { SimulationEngine, type SimulationState } from '../simulation/SimulationEngine.ts';
 import { FlightRecorder } from '../recorder/FlightRecorder.ts';
+import { EMPTY_HOLD, observeHold, type HoldRules, type HoldProgress } from './HoldObjective.ts';
 import { Actuator, OutputScaler, SaturationLimiter, type ActuationSample } from '../../lib/Actuator.ts';
 
-/** Временные параметры стационарного учебного стенда, не параметры уровня. */
+/** Параметры стационарной учебной модели; игровые правила заданы отдельно. */
 export const DEMO_CONFIG = Object.freeze({
     clock: Object.freeze({ dt: 0.01 }),
     plant: Object.freeze({ mass: 1, gravity: 8, drag: 0.1, radius: 0.5, groundY: 0 }),
@@ -12,6 +13,7 @@ export const DEMO_MAX_FORCE = 1.5 * DEMO_CONFIG.plant.mass * DEMO_CONFIG.plant.g
 export const DEMO_TARGET = 10;
 export const DEMO_DURATION_SECONDS = 20;
 const DEMO_TICKS = Math.round(DEMO_DURATION_SECONDS / DEMO_CONFIG.clock.dt);
+export const HOVERING_OBJECTIVE = Object.freeze({ id: 'hovering-01' as const, tolerance: 0.5, holdTicks: 500 });
 
 export interface PidSample {
     readonly time: number;
@@ -28,12 +30,15 @@ export interface RecordingMetadata {
     readonly initialGains: PidGains;
     /** Отсутствует в старых записях V1. */
     readonly actuatorMaxForce?: number;
+    /** Отсутствует в записях отладочного стенда V1/V2. */
+    readonly objective?: HoldRules & { readonly id: 'hovering-01' };
 }
 
 export interface HoveringDemoState extends SimulationState {
     readonly target: number;
     readonly pid: PidSample | null;
     readonly finished: boolean;
+    readonly objective?: HoldProgress;
 }
 
 /** Учебный эксперимент с одной вертикальной координатой над плоской опорой. */
@@ -44,6 +49,7 @@ export class HoveringDemo {
     private readonly limiter = new SaturationLimiter();
     private readonly actuator = new Actuator(DEMO_MAX_FORCE);
     private sample: PidSample | null = null;
+    private objective = EMPTY_HOLD;
     readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>(30_001, 1, true);
     private stopped = false;
     private recordingStarted = false;
@@ -54,7 +60,7 @@ export class HoveringDemo {
 
     getState(): HoveringDemoState {
         const state = this.engine.getState();
-        return { ...state, target: DEMO_TARGET, pid: this.sample, finished: this.stopped || state.clock.tick >= DEMO_TICKS };
+        return { ...state, target: DEMO_TARGET, pid: this.sample, objective: this.objective, finished: this.stopped || this.objective.passed || state.clock.tick >= DEMO_TICKS };
     }
 
     get finished(): boolean {
@@ -88,6 +94,9 @@ export class HoveringDemo {
         this.sample = Object.freeze({ time: state.clock.time, measured, gains: this.getGains(), state: pid, actuation });
         this.engine.setForce(actualForce);
         this.engine.update(dt);
+        const observation = this.engine.getState();
+        const actual = observation.plant.centerY - DEMO_CONFIG.plant.groundY - DEMO_CONFIG.plant.radius;
+        this.objective = observeHold(this.objective, observation.clock.tick, actual, DEMO_TARGET, HOVERING_OBJECTIVE);
         if (this.finished) this.engine.setPaused(true);
         this.recorder.append(this.getState());
         if (this.finished) this.recorder.finish('completed');
@@ -99,7 +108,7 @@ export class HoveringDemo {
         this.engine.setPaused(paused);
         if (!paused && !this.recordingStarted) {
             this.recordingStarted = true;
-            this.recorder.start(this.getState(), { config: DEMO_CONFIG, target: DEMO_TARGET, initialGains: this.getGains(), actuatorMaxForce: DEMO_MAX_FORCE });
+            this.recorder.start(this.getState(), { config: DEMO_CONFIG, target: DEMO_TARGET, initialGains: this.getGains(), actuatorMaxForce: DEMO_MAX_FORCE, objective: HOVERING_OBJECTIVE });
         } else {
             this.recorder.event(paused ? 'pause' : 'resume');
         }
@@ -125,5 +134,6 @@ export class HoveringDemo {
         this.engine.reset();
         this.controller.reset();
         this.sample = null;
+        this.objective = EMPTY_HOLD;
     }
 }

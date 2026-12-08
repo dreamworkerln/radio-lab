@@ -115,3 +115,6 @@
 .vtol-plot-overlay [role=alert]{color:#ffe1b3}
 
 .vtol-pid-readout .vtol-sat-active{color:#9a4c10;font-weight:800}
+
+.vtol-objective{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;padding:14px 22px;background:#f7f9fc;border-bottom:1px solid #dfe5ef;color:#33425b;font-size:13px}
+.vtol-objective h3{margin:0 0 5px;font-size:15px}.vtol-objective p{margin:0;line-height:1.55}.vtol-objective-progress{display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0}.vtol-objective-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}.vtol-objective progress{width:100%;height:12px;accent-color:#27806a}.vtol-objective [data-result=win]{color:#13734d}.vtol-objective [data-result=fail]{color:#a52d3a}@media(max-width:800px){.vtol-objective{grid-template-columns:1fr;padding:14px;gap:10px}}
