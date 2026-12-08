@@ -150,7 +150,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (!canvas || !ctx) { setError('Canvas 2D недоступен.'); return; }
-        const camera = new Camera({ pixelsPerMeter: horizontal ? 24 : 48, deadZonePixels: 36, followRate: 6, mode: 'smooth' });
+        const camera = new Camera({ pixelsPerMeter: 48, deadZonePixels: 36, followRate: 6, mode: 'smooth' });
         const renderer = new SceneRenderer(ctx, camera, demo.config.plant);
         renderer.setLabelFontSize(Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--rl-font-chart')));
         let uiElapsed = 0;

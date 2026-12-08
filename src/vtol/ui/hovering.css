@@ -184,10 +184,10 @@
 .vtol-sidebar-horizontal .vtol-axis-note{grid-column:1/-1;margin:2px 0}
 .vtol-layout-horizontal .vtol-axis-readouts{margin-top:auto}
 .vtol-copy-all{grid-column:1/-1;justify-self:end}
-.vtol-axis-readouts{padding:12px;color:#e3edf3;font-variant-numeric:tabular-nums}
-.vtol-axis-time{margin-bottom:8px;text-align:center}
+.vtol-axis-readouts{padding:6px 12px;color:#e3edf3;font-variant-numeric:tabular-nums}
+.vtol-axis-time{margin-bottom:3px;text-align:center}
 .vtol-axis-readouts table{width:100%;border-collapse:collapse;font-size:var(--rl-font-ui);text-align:right}
-.vtol-axis-readouts th,.vtol-axis-readouts td{padding:5px 10px;border-bottom:1px solid #344451}
+.vtol-axis-readouts th,.vtol-axis-readouts td{padding:1px 10px;line-height:1.15;border-bottom:1px solid #344451}
 .vtol-axis-readouts th:first-child{text-align:left}
 .vtol-axis-switch{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .vtol-axis-switch [aria-pressed=true]{background:#e2ecfa;border-color:#377cff}
