@@ -253,3 +253,26 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await plot.getByRole('button', { name: 'Развернуть Target / Actual, м' }).click();
     await expect(plot.locator('.vtol-plot-body')).toBeVisible();
 });
+
+test('command limits are drawn in Auto Y and Fixed Y respects manual bounds', async ({page}) => {
+    await page.goto(path);
+    const plot = page.locator('[data-plot-id="command"]');
+    const host = plot.locator('.vtol-plot-host');
+    await expect(host).toHaveAttribute('data-command-limits','-100,100');
+    expect(Number(await host.getAttribute('data-y-min'))).toBeLessThanOrEqual(-110);
+    expect(Number(await host.getAttribute('data-y-max'))).toBeGreaterThanOrEqual(110);
+    const gear = plot.getByRole('button',{name:'Настройки Command, %'});
+    await gear.click();
+    const dialog = plot.getByRole('dialog');
+    await dialog.getByRole('combobox',{name:'Масштаб Y'}).selectOption('fixed');
+    await dialog.getByRole('spinbutton',{name:'Y min'}).fill('-10');
+    await dialog.getByRole('spinbutton',{name:'Y max'}).fill('10');
+    await dialog.getByRole('button',{name:'OK',exact:true}).click();
+    await expect(host).toHaveAttribute('data-y-min','-10');
+    await expect(host).toHaveAttribute('data-y-max','10');
+    await expect(host).toHaveAttribute('data-command-limits','');
+    await gear.click();
+    await dialog.getByRole('combobox',{name:'Масштаб Y'}).selectOption('auto');
+    await dialog.getByRole('button',{name:'OK',exact:true}).click();
+    await expect(host).toHaveAttribute('data-command-limits','-100,100');
+});

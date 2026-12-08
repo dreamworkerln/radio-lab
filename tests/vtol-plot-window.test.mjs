@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rollingWindow, fullWindow, panWindow, visibleYRange } from '../src/vtol/recorder/PlotWindow.ts';
+import { includeReferenceRange, rollingWindow, fullWindow, panWindow, visibleYRange } from '../src/vtol/recorder/PlotWindow.ts';
 
 test('rolling window has constant width and does not compress early data', () => {
     assert.deepEqual(rollingWindow(0, 10), { min: 0, max: 10 });
@@ -22,4 +22,10 @@ test('visible Y ignores nulls, out-of-window samples and hidden series', () => {
     assert.ok(range.min < 1 && range.min > 0);
     assert.ok(range.max > 2 && range.max < 3);
     assert.deepEqual(visibleYRange([[], []], { min: 0, max: 10 }), { min: -1, max: 1 });
+});
+
+test('reference range remains visible even without data and expands for larger values', () => {
+    const reference = {min:-110,max:110};
+    assert.deepEqual(includeReferenceRange({min:-1,max:1},reference),reference);
+    assert.deepEqual(includeReferenceRange({min:-20,max:250},reference),{min:-110,max:250});
 });

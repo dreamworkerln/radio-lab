@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { buildTelemetryPlots } from '../recorder/Telemetry.ts';
-import { AutoYRange, fullWindow, panWindow, rollingWindow, visibleYRange, WINDOW_SECONDS, type PlotRange } from '../recorder/PlotWindow.ts';
+import { AutoYRange, fullWindow, includeReferenceRange, panWindow, rollingWindow, visibleYRange, WINDOW_SECONDS, type PlotRange } from '../recorder/PlotWindow.ts';
 import { clampPlotHeight, normalizePlotPreferences, MIN_PLOT_HEIGHT, MAX_PLOT_HEIGHT, type PlotPreference } from '../recorder/PlotPreferences.ts';
 import PlotSettingsPanel from './PlotSettingsPanel.tsx';
 import type { ExperimentRecord, EventKind } from '../recorder/FlightRecorder.ts';
@@ -10,6 +10,8 @@ import { DEMO_CONFIG, type HoveringDemoState, type RecordingMetadata } from '../
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
 const EMPTY_PLOTS = buildTelemetryPlots([], DEMO_CONFIG.plant);
+const COMMAND_LIMITS = [-100, 100] as const;
+const COMMAND_REFERENCE_RANGE = { min: -110, max: 110 };
 const WINDOW_KEY = 'radio-lab.vtol.plot-window.v1';
 const PLOT_KEY = 'radio-lab.vtol.plot-preferences.v1';
 function loadPlotPreferences() {
@@ -128,6 +130,36 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                     host.dataset.yMin = String(y.min); host.dataset.yMax = String(y.max);
                 }
             };
+            const drawCommandLimits = (self: uPlot) => {
+                if (definition.id !== 'command') return;
+                const { min, max } = self.scales.y;
+                const { left, top, width, height } = self.bbox;
+                if (min == null || max == null || height <= 0 || width <= 0) return;
+                const ctx = self.ctx;
+                const ratio = uPlot.pxRatio;
+                const visible: number[] = [];
+                ctx.save();
+                try {
+                    ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
+                    ctx.strokeStyle = '#ad6c19';
+                    ctx.fillStyle = '#ad6c19';
+                    ctx.lineWidth = ratio;
+                    ctx.font = (11 * ratio) + 'px sans-serif';
+                    ctx.textAlign = 'right';
+                    for (const limit of COMMAND_LIMITS) {
+                        if (limit < min || limit > max) continue;
+                        const y = self.valToPos(limit, 'y', true);
+                        ctx.setLineDash([5 * ratio, 4 * ratio]);
+                        ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + width, y); ctx.stroke();
+                        ctx.setLineDash([]);
+                        const label = limit > 0 ? '+100' : '−100';
+                        const labelY = Math.max(top + 12 * ratio, Math.min(top + height - 3 * ratio, y - 3 * ratio));
+                        ctx.fillText(label, left + width - 5 * ratio, labelY);
+                        visible.push(limit);
+                    }
+                } finally { ctx.restore(); }
+                host.dataset.commandLimits = visible.join(',');
+            };
             const plot = new uPlot({
                 width: Math.max(240, host.clientWidth), height: pref.height,
                 scales: {
@@ -145,7 +177,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                 ],
                 cursor: { y: false, drag: { x: true, y: false, setScale: false },
                     sync: { key: syncKey, scales: ['x', null], setSeries: false } },
-                hooks: { draw: [drawMarkers, publishScale], setScale: [publishScale], ready: [publishScale], setSeries: [self => {
+                hooks: { draw: [drawMarkers, drawCommandLimits, publishScale], setScale: [publishScale], ready: [publishScale], setSeries: [self => {
                     const visible = self.series.slice(1).map(series => series.show !== false);
                     updatePlot(definition.id, { visible });
                 }] },
@@ -235,7 +267,9 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                 y = { min: pref.min, max: pref.max };
                 autoRanges.current[index].reset();
             } else {
-                y = autoRanges.current[index].update(visibleYRange(data, range, pref.visible), now);
+                const candidate = visibleYRange(data, range, pref.visible);
+                y = autoRanges.current[index].update(definitions[index].id === 'command'
+                    ? includeReferenceRange(candidate, COMMAND_REFERENCE_RANGE) : candidate, now);
             }
             const desired = desiredRanges.current[index];
             desired.x = { ...range };
@@ -333,6 +367,6 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                 {(record?.events ?? []).map((event, index) => <li key={index}>{event.time.toFixed(3)} с · {eventLabels[event.kind]}</li>)}
             </ol>
         </details>
-        <p>Выделение интервала отключает Auto Follow. Пунктиром отмечены события. {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
+        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события; горизонтальные линии Command обозначают пределы ±100%. {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
     </section>;
 }

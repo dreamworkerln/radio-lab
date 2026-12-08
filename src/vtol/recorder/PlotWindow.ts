@@ -71,3 +71,8 @@ export class AutoYRange {
         return this.current!;
     }
 }
+
+/** Auto Y сохраняет видимость фиксированных ориентиров с запасом. */
+export function includeReferenceRange(range: PlotRange, reference: PlotRange): PlotRange {
+    return { min: Math.min(range.min, reference.min), max: Math.max(range.max, reference.max) };
+}
