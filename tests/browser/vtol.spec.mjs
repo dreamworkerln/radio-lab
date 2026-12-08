@@ -52,7 +52,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const jsonPath = await (await jsonPromise).path();
     const saved = JSON.parse(await readFile(jsonPath, 'utf8'));
     expect(saved.format).toBe('radio-lab.hovering');
-    expect(saved.version).toBe(6);
+    expect(saved.version).toBe(7);
     expect(saved.record.metadata.heightReference).toBe('center');
     expect(saved.record.metadata.lidarReference).toBe('hitbox-bottom');
     expect(saved.record.metadata.config.plant.gravity).toBe(10);

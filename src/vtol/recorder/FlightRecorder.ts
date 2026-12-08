@@ -3,7 +3,7 @@ export interface TimedState {
 }
 
 export type EndReason = 'completed' | 'reset' | 'sample-limit' | 'stopped' | 'won' | 'timeout' | 'crashed';
-export type EventKind = 'start' | 'pause' | 'resume' | 'settings' | 'finish';
+export type EventKind = 'start' | 'pause' | 'resume' | 'settings' | 'crash' | 'finish';
 
 export interface RecordEvent {
     readonly tick: number;

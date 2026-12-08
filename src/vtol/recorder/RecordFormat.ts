@@ -6,9 +6,9 @@ import { campaignLevel } from '../levels/Campaign.ts';
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
 export const RECORD_FORMAT = 'radio-lab.hovering';
-export const RECORD_VERSION = 6;
+export const RECORD_VERSION = 7;
 export const MAX_RECORD_BYTES = 32 * 1024 * 1024;
-const MAX_SAMPLES = 30_001;
+const MAX_SAMPLES = 30_101;
 const MAX_EVENTS = 100_000;
 
 function requireValid(value: unknown, message: string): asserts value {
@@ -35,11 +35,11 @@ function reason(value: unknown): value is EndReason {
     return value === 'completed' || value === 'reset' || value === 'sample-limit' || value === 'stopped' || value === 'won' || value === 'timeout' || value === 'crashed';
 }
 
-/** Alpha V6: упруго-вязкий контакт и записанный флаг разрушения. Старые версии не импортируются. */
+/** Alpha V7: упруго-вязкий контакт и записанный флаг разрушения. Старые версии не импортируются. */
 export function decodeRecord(text: string): HoveringRecord {
     requireValid(new TextEncoder().encode(text).byteLength <= MAX_RECORD_BYTES, 'Файл превышает 32 МиБ.');
     const root = object(JSON.parse(text));
-    requireValid(root.format === RECORD_FORMAT && root.version === RECORD_VERSION, 'Неподдерживаемый формат записи: Alpha принимает только JSON V6.');
+    requireValid(root.format === RECORD_FORMAT && root.version === RECORD_VERSION, 'Неподдерживаемый формат записи: Alpha принимает только JSON V7.');
     const record = object(root.record);
     const summary = object(record.summary);
     const metadata = object(record.metadata);
@@ -52,7 +52,8 @@ export function decodeRecord(text: string): HoveringRecord {
     const nominalForce = Number(metadata.actuatorMaxForce);
     const contact = object(plant.contact);
     requireValid(numeric(contact.stiffness) && contact.stiffness > 0 && numeric(contact.damping) && contact.damping >= 0, 'Некорректная конфигурация контакта.');
-    requireValid(typeof metadata.destructionEnabled === 'boolean', 'Не задан режим разрушения.');
+    requireValid(typeof metadata.destructionEnabled === 'boolean' && metadata.crashDelayTicks === 100, 'Некорректный режим разрушения.');
+    const crashDelayTicks = Number(metadata.crashDelayTicks);
     const initial = object(config.initial);
     const initialHeight = initial.centerHeight, initialVelocity = initial.velocity;
     requireValid(numeric(initialHeight) && initialHeight >= Number(plant.radius) && numeric(initialVelocity)
@@ -91,6 +92,7 @@ export function decodeRecord(text: string): HoveringRecord {
     let previousPlant: { velocity: number; supported: boolean } | null = null;
     let finalOutcome: AttemptEnd | null = null;
     let previousClearance = 0;
+    let crashTick: number | null = null;
     for (let i = 0; i < samples.length; i++) {
         const sample = object(samples[i]);
         const clock = object(sample.clock);
@@ -103,12 +105,14 @@ export function decodeRecord(text: string): HoveringRecord {
         const acceleration = previousPlant ? stepAcceleration(previousPlant.velocity, Number(state.velocity), 0.01) : 0;
         requireValid(numeric(sample.acceleration) && sample.acceleration === acceleration, 'Несогласованное ускорение.');
         {
-            requireValid(!finalOutcome && !progress.passed && i * 0.01 <= duration, 'Отсчёт после завершения задания.');
-            progress = observeHold(progress, i, Number(state.centerY) - Number(plant.groundY), Number(metadata.target), rules);
+            requireValid(!finalOutcome && !progress.passed, 'Отсчёт после завершения задания.');
+            if (crashTick === null && metadata.destructionEnabled === true && previousPlant !== null
+                && impactExceeded(previousPlant, { supported: state.supported as boolean }, Number(sample.acceleration), Number(metadata.impactLimit))) crashTick = i;
+            requireValid(sample.crashTick === crashTick, 'Несогласованный момент разрушения.');
+            progress = crashTick === null ? observeHold(progress, i, Number(state.centerY) - Number(plant.groundY), Number(metadata.target), rules) : EMPTY_HOLD;
             const observed = object(sample.objective);
             requireValid(observed.enteredTick === progress.enteredTick && observed.heldTicks === progress.heldTicks && observed.passed === progress.passed, 'Несогласованный прогресс задания.');
-            const crashed = metadata.destructionEnabled === true && previousPlant !== null && impactExceeded(previousPlant, { supported: state.supported as boolean }, Number(sample.acceleration), Number(metadata.impactLimit));
-            finalOutcome = evaluateAttempt(crashed, progress.passed, i, Math.round(duration / 0.01));
+            finalOutcome = evaluateAttempt(crashTick, crashDelayTicks, progress.passed, i, Math.round(duration / 0.01));
             requireValid(sample.outcome === finalOutcome, 'Несогласованная причина завершения.');
             const finished = finalOutcome !== null;
             requireValid(sample.finished === finished && (!finished || (clock.paused === true && i === samples.length - 1)), 'Некорректное завершение задания.');
@@ -119,6 +123,7 @@ export function decodeRecord(text: string): HoveringRecord {
         requireValid(i === 0 ? sample.distances === null : Array.isArray(sample.distances) && sample.distances.length === 1 && numeric(sample.distances[0]) && sample.distances[0] === clearance, 'Несогласованное измерение зазора.');
         if (i === 0) requireValid(state.centerY === Number(plant.groundY) + initialHeight && state.velocity === initialVelocity
             && state.supported === (initialHeight === Number(plant.radius)), 'Некорректное исходное положение.');
+        if (crashTick !== null && i > crashTick) requireValid(sample.pid === null && sample.force === 0, 'После разрушения тяга и PID должны быть отключены.');
         if (sample.pid !== null) {
             const pid = object(sample.pid);
             requireValid(i > 0 && pid.time === times[i - 1] && numeric(pid.measured), 'Некорректное время регулятора.');
@@ -134,12 +139,13 @@ export function decodeRecord(text: string): HoveringRecord {
                 const limited = Math.max(-100, Math.min(100, raw));
                 requireValid(raw === Number(pidState.output) / nominalForce * 100 && actuation.command === limited && actuation.saturated === (raw !== limited) && actuation.actualForce === limited / 100 * nominalForce && sample.force === actuation.actualForce, 'Несогласованная телеметрия исполнительного механизма.');
             }
-        } else requireValid(i === 0 && sample.force === 0, 'Нет отсчёта исполнительного механизма.');
+        } else requireValid((i === 0 || (crashTick !== null && i > crashTick)) && sample.force === 0, 'Нет отсчёта исполнительного механизма.');
         previousClearance = clearance;
     }
     requireValid(summary.duration === times[times.length - 1], 'Некорректная длительность записи.');
     requireValid(finalOutcome ? summary.reason === finalOutcome : ['stopped','reset','sample-limit'].includes(String(summary.reason)), 'Некорректный результат задания.');
     let previousTick = -1;
+    let crashEvents = 0;
     for (let i = 0; i < events.length; i++) {
         const event = object(events[i]);
         const tick = event.tick;
@@ -151,8 +157,16 @@ export function decodeRecord(text: string): HoveringRecord {
             const detail = object(event.detail);
             if ('gains' in detail) gains(detail.gains);
             else requireValid(speed(detail.timeScale), 'Некорректное изменение настроек.');
+        } else if (event.kind === 'crash') {
+            requireValid(crashEvents++ === 0 && crashTick !== null && tick === crashTick, 'Несогласованное событие разрушения.');
+            const detail = object(event.detail);
+            const sample = object(samples[tick]);
+            const state = object(sample.plant);
+            requireValid(detail.acceleration === sample.acceleration && detail.impactLimit === metadata.impactLimit
+                && detail.centerHeight === Number(state.centerY) - Number(plant.groundY) && detail.velocity === state.velocity, 'Несогласованные параметры удара.');
         } else requireValid(event.kind === 'pause' || event.kind === 'resume', 'Неизвестный тип события.');
     }
+    requireValid(crashEvents === (crashTick === null ? 0 : 1), 'Отсутствует событие разрушения.');
     // Поля, используемые Replay и графиками, проверены; ID назначает хранилище.
     return record as unknown as HoveringRecord;
 }
@@ -167,7 +181,7 @@ export function encodeRecord(record: HoveringRecord): string {
 /** CSV сохраняет время снимка и отдельное время PID. Пропуски — пустые ячейки. */
 export function encodeCsv(record: HoveringRecord): string {
     requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
-    const header = 'tick,time_s,center_y_m,center_height_m,lidar_clearance_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,pid_measured_height_m,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd,raw_command_pct,limited_command_pct,actual_force_n,saturated,hold_seconds,hold_passed,acceleration_m_s2,attempt_outcome';
+    const header = 'tick,time_s,center_y_m,center_height_m,lidar_clearance_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,pid_measured_height_m,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd,raw_command_pct,limited_command_pct,actual_force_n,saturated,hold_seconds,hold_passed,acceleration_m_s2,attempt_outcome,crash_tick';
     const rows = record.samples.map(sample => {
         const pid = sample.pid;
         return [sample.clock.tick, sample.clock.time, sample.plant.centerY, sample.plant.centerY - record.metadata.config.plant.groundY, sample.distances?.[0], sample.target,
@@ -176,7 +190,7 @@ export function encodeCsv(record: HoveringRecord): string {
             pid?.state.d, pid?.state.output, pid?.gains.kp, pid?.gains.ki, pid?.gains.kd, pid?.actuation?.rawCommand, pid?.actuation?.command,
             pid?.actuation?.actualForce, pid?.actuation ? Number(pid.actuation.saturated) : undefined,
             sample.objective ? sample.objective.heldTicks * sample.clock.dt : undefined, sample.objective ? Number(sample.objective.passed) : undefined, sample.acceleration,
-            sample.outcome ?? (sample === record.samples.at(-1) ? record.summary.reason : undefined)].join(',');
+            sample.outcome ?? (sample === record.samples.at(-1) ? record.summary.reason : undefined), sample.crashTick].join(',');
     });
     return [header, ...rows].join('\r\n') + '\r\n';
 }

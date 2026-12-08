@@ -25,7 +25,7 @@ function loadPlotPreferences() {
     catch { return normalizePlotPreferences(null, EMPTY_PLOTS); }
 }
 const eventLabels: Record<EventKind, string> = {
-    start: 'Запуск', pause: 'Пауза', resume: 'Продолжение', settings: 'Изменение настроек', finish: 'Завершение',
+    start: 'Запуск', pause: 'Пауза', resume: 'Продолжение', settings: 'Изменение настроек', crash: 'CRASHED · превышен порог ускорения', finish: 'Завершение',
 };
 function loadWindow(): number {
     try {
@@ -72,8 +72,9 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
     const range = follow ? rollingWindow(playheadTime ?? last, seconds, first) : manualRange;
     const eventTimes = useMemo(() => [...new Set((record?.events ?? []).filter(event => event.kind === 'settings'
         || event.kind === 'pause' || event.kind === 'resume').map(event => event.time))], [record]);
+    const crashTimes = useMemo(() => (record?.events ?? []).filter(event => event.kind === 'crash').map(event => event.time), [record]);
     const impactLimit = record ? (record.metadata.destructionEnabled ? record.metadata.impactLimit : null) : levelImpactLimit;
-    const inputs = useRef({ eventTimes, playheadTime, onSeek, first, last, impactLimit });
+    const inputs = useRef({ eventTimes, crashTimes, playheadTime, onSeek, first, last, impactLimit });
     const lastData = useRef<readonly unknown[]>([]);
 
     useEffect(() => {
@@ -164,6 +165,16 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                     if (time < min || time > max) continue;
                     const x = plot.valToPos(time, 'x', true);
                     ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + height); ctx.stroke();
+                }
+                ctx.strokeStyle = '#d53b45'; ctx.lineWidth = 2 * uPlot.pxRatio;
+                ctx.setLineDash([5 * uPlot.pxRatio, 3 * uPlot.pxRatio]);
+                for (const time of inputs.current.crashTimes) {
+                    if (time < min || time > max) continue;
+                    const x = plot.valToPos(time, 'x', true);
+                    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + height); ctx.stroke();
+                    ctx.fillStyle = '#d53b45';
+                    ctx.font = (12 * uPlot.pxRatio) + 'px sans-serif';
+                    ctx.fillText('CRASHED', Math.max(left + 3, Math.min(x + 4 * uPlot.pxRatio, left + width - ctx.measureText('CRASHED').width - 3)), top + 14 * uPlot.pxRatio);
                 }
                 const time = inputs.current.playheadTime;
                 if (time !== undefined && time >= min && time <= max) {
@@ -320,7 +331,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
     }, [syncKey, updatePlot]);
 
     useEffect(() => {
-        inputs.current = { eventTimes, playheadTime, onSeek, first, last, impactLimit };
+        inputs.current = { eventTimes, crashTimes, playheadTime, onSeek, first, last, impactLimit };
         const before = previousWindow.current;
         if (!follow && before && (before.min !== range.min || before.max !== range.max)) {
             for (const axis of autoRanges.current) axis.reset();
@@ -359,7 +370,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
             plot.redraw(false);
         }
         lastData.current = definitions.map(definition => definition.data);
-    }, [definitions, eventTimes, playheadTime, onSeek, first, last, range.min, range.max, preferences, follow, impactLimit]);
+    }, [definitions, eventTimes, crashTimes, playheadTime, onSeek, first, last, range.min, range.max, preferences, follow, impactLimit]);
 
     function pan(direction: number) {
         setManualRange(panWindow(range, direction, first, last));
@@ -438,6 +449,6 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                 {(record?.events ?? []).map((event, index) => <li key={index}>{event.time.toFixed(3)} с · {eventLabels[event.kind]}</li>)}
             </ol>
         </details>
-        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события; горизонтальные линии Command обозначают пределы ±100%, {impactLimit === null ? 'разрушение при ударе отключено, порог ускорения не отображается.' : 'а линии ускорения — порог удара, если он попадает в диапазон оси Y.'} {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
+        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события, красным — разрушение; горизонтальные линии Command обозначают пределы ±100%, {impactLimit === null ? 'разрушение при ударе отключено, порог ускорения не отображается.' : 'а линии ускорения — порог удара, если он попадает в диапазон оси Y.'} {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
     </section>;
 }

@@ -232,7 +232,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
     }
     const inReplay = selectedRecord !== null && replayView !== null;
     const visible = inReplay ? replayView.sample : state;
-    const visibleGains = inReplay ? (visible.pid?.gains ?? selectedRecord.metadata.initialGains) : gains;
+    const visibleGains = inReplay ? (visible.pid?.gains ?? (visible.crashTick !== null ? selectedRecord.samples[visible.crashTick]?.pid?.gains : undefined) ?? selectedRecord.metadata.initialGains) : gains;
     async function copyGains() {
         try {
             await navigator.clipboard.writeText(JSON.stringify(visibleGains));
@@ -275,7 +275,8 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         ? replayReason === 'won' || replayReason === 'timeout' || replayReason === 'crashed' || replayReason === 'stopped' ? replayReason
             : 'stopped'
         : state.outcome ?? null;
-    const result = outcome ? ATTEMPT_LABELS[outcome] : null;
+    const crashing = visible.crashTick !== null && !outcome;
+    const result = outcome ? ATTEMPT_LABELS[outcome] : crashing ? { status: 'CRASHED', detail: 'Превышен порог ускорения', style: 'fail' } : null;
     const medalRules = inReplay ? selectedRecord.metadata.medals : demo.level.medals;
     const medal = outcome === 'won' && medalRules ? medalForVictory(visible.clock.time, medalRules) : undefined;
     const levelResult = result ? result.status + ' · ' + result.detail + (medal ? ' · ' + MEDAL_LABELS[medal] : '')
@@ -408,6 +409,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
             <div className="vtol-stage">
                 <div className="vtol-scene-view">
                     <canvas ref={canvasRef} aria-label="Учебный объект над ровной поверхностью"/>
+                    {crashing && <AttemptResultOverlay outcome="crashing"/>}
                     {outcome && outcome !== 'stopped' && <AttemptResultOverlay outcome={outcome} medal={medal}/>}
                 </div>
                 <div className="vtol-readouts">
@@ -423,9 +425,9 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                     <button className="secondary-button vtol-copy-pid" type="button" onClick={copyGains}>Copy PID</button>
                     {(['kp', 'ki', 'kd'] as const).map(key => <label key={key} className="vtol-gain">
                         <span>{key === 'kp' ? 'Kp' : key === 'ki' ? 'Ki' : 'Kd'}</span>
-                        <input type="range" min={0} max={GAIN_MAX} step={0.1} value={visibleGains[key]} disabled={inReplay}
+                        <input type="range" min={0} max={GAIN_MAX} step={0.1} value={visibleGains[key]} disabled={inReplay || visible.crashTick !== null}
                             aria-label={key + ' — ползунок'} onChange={event => setGain(key, event.target.valueAsNumber)}/>
-                        <GainNumberInput name={key + ' — значение'} value={visibleGains[key]} disabled={inReplay}
+                        <GainNumberInput name={key + ' — значение'} value={visibleGains[key]} disabled={inReplay || visible.crashTick !== null}
                             onValue={value => setGain(key, value)}/>
                     </label>)}
                     <p className="vtol-muted">Коэффициенты применяются на следующем шаге модели. В Replay показаны коэффициенты последнего записанного шага.</p>
@@ -487,6 +489,6 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                 playheadTime={inReplay ? visible.clock.time : undefined} onSeek={inReplay ? seek : undefined}/>
         </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}
-        <p className="note">{!(inReplay ? selectedRecord.metadata.destructionEnabled : demo.destructionEnabled) && <strong>Экспериментальный режим: разрушение при ударе отключено. </strong>}Продолжительность эксперимента ограничена {demo.level.durationSeconds} секундами модельного времени. Stop сохраняет последнюю запись. Новый запуск заменяет её. Успешное удержание завершает попытку досрочно. Оценка задания не изменяет математическую модель или коэффициенты.</p>
+        <p className="note">{!(inReplay ? selectedRecord.metadata.destructionEnabled : demo.destructionEnabled) && <strong>Экспериментальный режим: разрушение при ударе отключено. </strong>}Продолжительность эксперимента ограничена {demo.level.durationSeconds} секундами модельного времени. Stop сохраняет последнюю запись. Новый запуск заменяет её. Успешное удержание завершает попытку досрочно. При разрушении тяга отключается, физика и запись продолжаются ещё одну секунду модельного времени.</p>
     </section>;
 }

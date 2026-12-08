@@ -11,6 +11,8 @@ export function impactExceeded(previous: { supported: boolean }, current: { supp
 }
 
 /** Приоритет результата одинаков в Simulation и при проверке записи. */
-export function evaluateAttempt(crashed: boolean, passed: boolean, tick: number, deadlineTick: number): AttemptEnd | null {
-    return crashed ? 'crashed' : passed ? 'won' : tick >= deadlineTick ? 'timeout' : null;
+export function evaluateAttempt(crashTick: number | null, crashDelayTicks: number, passed: boolean, tick: number, deadlineTick: number): AttemptEnd | null {
+    // Разрушение исключает WIN и обычный тайм-аут, пока продолжается отскок.
+    if (crashTick !== null) return tick - crashTick >= crashDelayTicks ? 'crashed' : null;
+    return passed ? 'won' : tick >= deadlineTick ? 'timeout' : null;
 }

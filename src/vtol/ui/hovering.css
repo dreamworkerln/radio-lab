@@ -163,3 +163,6 @@
 .vtol-chart-tools .vtol-control:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:740px){.vtol-chart-transport{flex-basis:100%;border-right:0;border-bottom:1px solid #cfd9e6;padding-right:0;padding-bottom:8px}}
 @media(max-width:480px){.vtol-chart-transport{gap:6px}.vtol-configurable-plot{scroll-margin-top:180px}}
+
+.vtol-attempt-overlay[data-result=crashing]{background:transparent;justify-content:flex-start;padding-top:clamp(20px,12%,70px)}
+.vtol-attempt-overlay[data-result=crashing] strong{color:#ff8585}

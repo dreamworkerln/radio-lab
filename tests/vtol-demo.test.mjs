@@ -93,22 +93,48 @@ test('stationary educational stand records the bounded effect separately from th
     assert.deepEqual(record.samples[1].pid.actuation, sample.pid.actuation);
 });
 
-test('contact telemetry keeps hard impacts in experimental indestructible mode', () => {
+test('crash is latched once and stops after exactly one second of passive physics', () => {
     const demo=new HoveringDemo({kp:0,ki:10,kd:0});
     demo.setPaused(false);
-    for(let i=0;i<3000&&!demo.finished;i++)demo.update(dt);
+    for(let i=0;i<3100&&!demo.finished&&demo.getState().crashTick===null;i++)demo.update(dt);
+    const impact=demo.getState();
+    assert.notEqual(impact.crashTick,null);
+    assert.equal(impact.crashTick,impact.clock.tick);
+    assert.ok(Math.abs(impact.acceleration)>=600);
+    assert.equal(impact.finished,false);
+    assert.equal(impact.outcome,null);
+    demo.setPaused(true);
+    demo.update(dt);
+    assert.equal(demo.getState().clock.tick,impact.clock.tick);
+    demo.setTimeScale(10);
+    demo.setPaused(false);
+    for(let i=1;i<=100;i++){
+        demo.update(dt);
+        const state=demo.getState();
+        assert.equal(state.crashTick,impact.crashTick);
+        assert.equal(state.pid,null);
+        assert.equal(state.force,0);
+        assert.equal(state.objective.passed,false);
+        assert.equal(state.finished,i===100);
+    }
     const state=demo.getState();
     const record=demo.recorder.read(demo.recorder.list()[0].id);
     assert.equal(record.metadata.impactLimit,600);
-    assert.equal(record.metadata.destructionEnabled,false);
-    const impact=record.samples.find((sample,index)=>index>0&&(sample.plant.supported||record.samples[index-1].plant.supported)&&Math.abs(sample.acceleration)>=100);
-    assert.ok(impact);
-    assert.equal(record.samples.some(sample=>sample.outcome==='crashed'),false);
+    assert.equal(record.metadata.destructionEnabled,true);
+    assert.equal(record.metadata.crashDelayTicks,100);
+    const crashes=record.events.filter(event=>event.kind==='crash');
+    assert.equal(crashes.length,1);
+    assert.equal(crashes[0].tick,impact.clock.tick);
+    assert.equal(crashes[0].detail.acceleration,impact.acceleration);
+    assert.equal(state.clock.tick,impact.clock.tick+100);
+    assert.equal(state.outcome,'crashed');
     assert.equal(state.clock.paused,true);
+    assert.equal(record.summary.reason,'crashed');
     assert.deepEqual(record.samples.at(-1),state);
     demo.update(dt);
     assert.equal(demo.getState().clock.tick,state.clock.tick);
     demo.reset();
+    assert.equal(demo.getState().crashTick,null);
     assert.equal(demo.getState().outcome,null);
     assert.equal(demo.getState().acceleration,0);
     assert.equal(demo.getGains().ki,10);

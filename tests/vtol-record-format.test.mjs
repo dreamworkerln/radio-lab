@@ -75,7 +75,7 @@ test('latest-only import replaces completed record but never active record; manu
     assert.equal(recorder.list().length, 1);
 });
 
-test('V6 preserves bounded actuator telemetry and separates height from clearance', () => {
+test('V7 preserves bounded actuator telemetry and separates height from clearance', () => {
     const demo = new HoveringDemo({kp:100,ki:0,kd:0});
     demo.setPaused(false);
     demo.update(0.01);
@@ -96,10 +96,10 @@ test('V6 preserves bounded actuator telemetry and separates height from clearanc
     assert.equal(record.metadata.lidarReference,'hitbox-bottom');
     assert.equal(record.samples[1].pid.measured,0.5);
     assert.equal(record.samples[1].pid.state.error,9.5);
-    for(const version of [1,2,3,4,5]) {
+    for(const version of [1,2,3,4,5,6]) {
         const old = JSON.parse(text);
         old.version=version;
-        assert.throws(()=>decodeRecord(JSON.stringify(old)),/V6/);
+        assert.throws(()=>decodeRecord(JSON.stringify(old)),/V7/);
     }
     for(const corrupt of [
         r=>{r.metadata.heightReference='clearance';},
@@ -115,7 +115,7 @@ test('V6 preserves bounded actuator telemetry and separates height from clearanc
     assert.equal(row[header.indexOf('saturated')],'1');
 });
 
-test('V6 uses recorded hold rules', () => {
+test('V7 uses recorded hold rules', () => {
     const encoded=JSON.parse(encodeRecord(fixture()));
     assert.equal(encoded.record.metadata.objective.durationSeconds,30);
     encoded.record.metadata.objective.tolerance=0.25;
@@ -124,7 +124,7 @@ test('V6 uses recorded hold rules', () => {
     assert.throws(()=>decodeRecord(JSON.stringify(encoded)),RangeError);
 });
 
-test('V6 rejects nonnumeric duration instead of coercing it', () => {
+test('V7 rejects nonnumeric duration instead of coercing it', () => {
     const demo = new HoveringDemo(); demo.setPaused(false); demo.update(0.01); demo.stop();
     const record = demo.recorder.read(demo.recorder.list()[0].id);
     for (const value of ['20', null, 0, 301]) {
@@ -134,36 +134,41 @@ test('V6 rejects nonnumeric duration instead of coercing it', () => {
     }
 });
 
-test('V6 preserves recorded crash threshold and rejects forged acceleration',()=>{
+test('V7 round trips a delayed crash and rejects forged damage state or event',()=>{
     const demo=new HoveringDemo({kp:0,ki:10,kd:0}); demo.setPaused(false);
-    for(let i=0;i<3000&&!demo.finished;i++)demo.update(0.01);
+    for(let i=0;i<3100&&!demo.finished;i++)demo.update(0.01);
     const record=demo.recorder.read(demo.recorder.list()[0].id);
-    const json=JSON.parse(encodeRecord(record));
-    // Construct a V6 record with destruction enabled and a different recorded threshold.
-    const r=json.record;
-    const index=r.samples.findIndex((sample,i)=>i>0&&(r.samples[i-1].plant.supported||sample.plant.supported)&&Math.abs(sample.acceleration)>=100);
-    assert.ok(index>0);
-    r.metadata.impactLimit=100;
-    r.metadata.destructionEnabled=true;
-    r.samples=r.samples.slice(0,index+1);
-    const last=r.samples.at(-1);
-    last.outcome='crashed'; last.finished=true; last.clock.paused=true;
-    r.summary={...r.summary,reason:'crashed',samples:r.samples.length,duration:last.clock.time};
-    r.events=r.events.filter(event=>event.kind!=='finish'&&event.tick<=index);
-    r.events.push({kind:'finish',tick:index,time:last.clock.time,detail:'crashed'});
-    assert.equal(decodeRecord(JSON.stringify(json)).summary.reason,'crashed');
-    last.acceleration=0;
-    assert.throws(()=>decodeRecord(JSON.stringify(json)),RangeError);
+    const json=encodeRecord(record);
+    const decoded=decodeRecord(json);
+    assert.equal(decoded.summary.reason,'crashed');
+    const event=decoded.events.find(event=>event.kind==='crash');
+    assert.ok(event);
+    assert.equal(decoded.samples.at(-1).clock.tick,event.tick+100);
+    assert.equal(decoded.samples[event.tick].crashTick,event.tick);
+    assert.equal(decoded.samples[event.tick+1].force,0);
+    assert.equal(decoded.samples[event.tick+1].pid,null);
+    for(const corrupt of [
+        r=>{r.samples[event.tick].acceleration=0;},
+        r=>{r.samples[event.tick+1].crashTick=null;},
+        r=>{r.samples[event.tick+1].force=1;},
+        r=>{r.events=r.events.filter(e=>e.kind!=='crash');},
+        r=>{r.events.find(e=>e.kind==='crash').detail.velocity=999;},
+        r=>{r.metadata.impactLimit=1e9;},
+        r=>{r.metadata.crashDelayTicks=99;}
+    ]){
+        const invalid=JSON.parse(json);corrupt(invalid.record);
+        assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
+    }
 });
 
-
-test('V6 records include contact configuration and the destruction mode', () => {
+test('V7 records include contact configuration and the destruction mode', () => {
     const record=fixture();
     assert.deepEqual(record.metadata.medals,{goldSeconds:9,silverSeconds:14});
     assert.deepEqual(record.metadata.config.initial,{centerHeight:0.5,velocity:0});
     assert.equal(record.metadata.config.lidar.kind,'single-beam');
     assert.deepEqual(record.metadata.config.plant.contact,{stiffness:2000,damping:60});
-    assert.equal(record.metadata.destructionEnabled,false);
+    assert.equal(record.metadata.destructionEnabled,true);
+    assert.equal(record.metadata.crashDelayTicks,100);
     for(const corrupt of [
         r=>{delete r.metadata.config.plant.contact;},
         r=>{delete r.metadata.destructionEnabled;},

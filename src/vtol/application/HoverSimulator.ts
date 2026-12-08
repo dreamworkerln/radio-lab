@@ -48,6 +48,7 @@ export interface RecordingMetadata {
     readonly actuatorMaxForce: number;
     readonly impactLimit: number;
     readonly destructionEnabled: boolean;
+    readonly crashDelayTicks: number;
     readonly objective: RecordedObjective;
     readonly medals?: MedalRules;
     readonly scene?: readonly SceneElement[];
@@ -57,6 +58,8 @@ export interface HoveringDemoState extends SimulationState {
     readonly target: number;
     readonly pid: PidSample | null;
     readonly finished: boolean;
+    /** Первый разрушительный контакт; null до разрушения. */
+    readonly crashTick: number | null;
     /** Ускорение за завершённый шаг модели, включая контакт. */
     readonly acceleration: number;
     readonly outcome: AttemptEnd | null;
@@ -69,6 +72,7 @@ export class HoverSimulator {
     readonly rules: RecordedObjective;
     readonly maxForce: number;
     readonly destructionEnabled = HOVER_OBJECT_CONFIG.destructionEnabled;
+    readonly crashDelayTicks: number;
     readonly level: LevelConfig;
     private readonly engine: SimulationEngine;
     private readonly controller: PidController;
@@ -77,8 +81,9 @@ export class HoverSimulator {
     private readonly actuator: Actuator;
     private sample: PidSample | null = null;
     private objective = EMPTY_HOLD;
-    readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>(30_001, 1, true);
+    readonly recorder = new FlightRecorder<HoveringDemoState, RecordingMetadata>(30_101, 1, true);
     private outcome: AttemptEnd | null = null;
+    private crashTick: number | null = null;
     private acceleration = 0;
     private recordingStarted = false;
 
@@ -86,6 +91,7 @@ export class HoverSimulator {
         this.level = level;
         this.config = simulationConfig(level);
         this.rules = objectiveRules(level, this.config.clock.dt);
+        this.crashDelayTicks = Math.round(HOVER_OBJECT_CONFIG.crashDelaySeconds / this.config.clock.dt);
         this.maxForce = HOVER_OBJECT_CONFIG.effortRatio * this.config.plant.mass * this.config.plant.gravity;
         this.engine = new SimulationEngine(this.config);
         this.scaler = new OutputScaler(this.maxForce);
@@ -101,7 +107,7 @@ export class HoverSimulator {
 
     getState(): HoveringDemoState {
         const state = this.engine.getState();
-        return { ...state, target: this.level.target, pid: this.sample, objective: this.objective, acceleration: this.acceleration, outcome: this.outcome, finished: this.outcome !== null };
+        return { ...state, target: this.level.target, pid: this.sample, objective: this.objective, acceleration: this.acceleration, outcome: this.outcome, crashTick: this.crashTick, finished: this.outcome !== null };
     }
 
     get finished(): boolean {
@@ -109,6 +115,7 @@ export class HoverSimulator {
     }
 
     setGains(gains: PidGains): void {
+        if (this.crashTick !== null) return;
         const before = this.controller.getGains();
         this.controller.setGains(gains);
         const after = this.controller.getGains();
@@ -125,25 +132,42 @@ export class HoverSimulator {
         const state = this.getState();
         if (state.clock.paused || state.finished) return;
         if (dt !== state.clock.dt) throw new RangeError('Expected fixed time step');
-        // Лидар измеряет зазор от нижней точки; регулятор использует высоту центра.
-        // До первого измерения используется заданная начальная высота центра.
-        const measured = state.distances ? state.distances[0] + this.config.plant.radius : state.plant.centerY - this.config.plant.groundY;
-        const pid = this.controller.update(dt, state.target - measured);
-        const rawCommand = this.scaler.toPercent(pid.output);
-        const limited = this.limiter.limit(rawCommand);
-        const actualForce = this.actuator.output(limited.command);
-        const actuation = Object.freeze({ rawCommand, ...limited, actualForce });
-        this.sample = Object.freeze({ time: state.clock.time, measured, gains: this.getGains(), state: pid, actuation });
-        this.engine.setForce(actualForce);
+        if (this.crashTick === null) {
+            // Лидар измеряет зазор от нижней точки; регулятор использует высоту центра.
+            // До первого измерения используется заданная начальная высота центра.
+            const measured = state.distances ? state.distances[0] + this.config.plant.radius : state.plant.centerY - this.config.plant.groundY;
+            const pid = this.controller.update(dt, state.target - measured);
+            const rawCommand = this.scaler.toPercent(pid.output);
+            const limited = this.limiter.limit(rawCommand);
+            const actualForce = this.actuator.output(limited.command);
+            const actuation = Object.freeze({ rawCommand, ...limited, actualForce });
+            this.sample = Object.freeze({ time: state.clock.time, measured, gains: this.getGains(), state: pid, actuation });
+            this.engine.setForce(actualForce);
+        } else {
+            // После разрушения остаётся только пассивная игровая физика.
+            this.sample = null;
+            this.engine.setForce(0);
+        }
         this.engine.update(dt);
         const observation = this.engine.getState();
         const actual = observation.plant.centerY - this.config.plant.groundY;
         this.acceleration = stepAcceleration(state.plant.velocity, observation.plant.velocity, dt);
-        this.objective = observeHold(this.objective, observation.clock.tick, actual, this.level.target, this.rules);
-        this.outcome = evaluateAttempt(this.destructionEnabled && impactExceeded(state.plant, observation.plant, this.acceleration, this.level.failure.impactLimit),
-            this.objective.passed, observation.clock.tick, Math.round(this.level.durationSeconds / dt));
+        const tick = observation.clock.tick;
+        const justCrashed = this.crashTick === null && this.destructionEnabled
+            && impactExceeded(state.plant, observation.plant, this.acceleration, this.level.failure.impactLimit);
+        if (justCrashed) this.crashTick = tick;
+        this.objective = this.crashTick === null
+            ? observeHold(this.objective, tick, actual, this.level.target, this.rules)
+            : EMPTY_HOLD;
+        this.outcome = evaluateAttempt(this.crashTick, this.crashDelayTicks,
+            this.objective.passed, tick, Math.round(this.level.durationSeconds / dt));
         if (this.outcome) this.engine.setPaused(true);
         this.recorder.append(this.getState());
+        // Событие относится к только что сохранённому отсчёту удара.
+        if (justCrashed) this.recorder.event('crash', {
+            acceleration: this.acceleration, impactLimit: this.level.failure.impactLimit,
+            centerHeight: actual, velocity: observation.plant.velocity,
+        });
         if (this.outcome) this.recorder.finish(this.outcome);
     }
 
@@ -153,7 +177,7 @@ export class HoverSimulator {
         this.engine.setPaused(paused);
         if (!paused && !this.recordingStarted) {
             this.recordingStarted = true;
-            this.recorder.start(this.getState(), { config: this.config, target: this.level.target, initialGains: this.getGains(), heightReference: 'center', lidarReference: 'hitbox-bottom', actuatorMaxForce: this.maxForce, impactLimit: this.level.failure.impactLimit, destructionEnabled: this.destructionEnabled, objective: this.rules, medals: this.level.medals, scene: this.level.scene });
+            this.recorder.start(this.getState(), { config: this.config, target: this.level.target, initialGains: this.getGains(), heightReference: 'center', lidarReference: 'hitbox-bottom', actuatorMaxForce: this.maxForce, impactLimit: this.level.failure.impactLimit, destructionEnabled: this.destructionEnabled, crashDelayTicks: this.crashDelayTicks, objective: this.rules, medals: this.level.medals, scene: this.level.scene });
         } else {
             this.recorder.event(paused ? 'pause' : 'resume');
         }
@@ -175,6 +199,7 @@ export class HoverSimulator {
     reset(): void {
         this.recorder.finish('reset');
         this.outcome = null;
+        this.crashTick = null;
         this.acceleration = 0;
         this.recordingStarted = false;
         this.engine.reset();
