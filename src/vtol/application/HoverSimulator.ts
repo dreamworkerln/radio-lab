@@ -20,7 +20,7 @@ export function simulationConfig(level: LevelConfig): SimulationConfig {
         lidar: level.lidar,
     });
 }
-export type RecordedObjective = HoldRules & { readonly id: string; readonly kind?: 'hold-height' | 'hold-position'; readonly durationSeconds: number };
+export type RecordedObjective = HoldRules & { readonly id: string; readonly kind?: 'hold-height' | 'hold-position' | 'hold-circle'; readonly durationSeconds: number };
 export function objectiveRules(level: LevelConfig, dt: number): RecordedObjective {
     return Object.freeze({ id: level.id, kind: level.objective.kind, tolerance: level.objective.tolerance,
         holdTicks: Math.round(level.objective.holdSeconds / dt), durationSeconds: level.durationSeconds,
@@ -100,7 +100,7 @@ export class HoverSimulator {
 
     constructor(level: LevelConfig, gains: PidGains = { kp: 0, ki: 0, kd: 0 }, horGains: PidGains = { kp: 0, ki: 0, kd: 0 }) {
         if ((level.axes.length === 2) !== (level.horizontal !== undefined)
-            || (level.objective.kind === 'hold-position') !== (level.axes.length === 2)) throw new RangeError('Inconsistent level axes');
+            || (level.objective.kind !== 'hold-height') !== (level.axes.length === 2)) throw new RangeError('Inconsistent level axes');
         this.level = level;
         this.config = simulationConfig(level);
         this.rules = objectiveRules(level, this.config.clock.dt);

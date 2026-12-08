@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TAKEOFF_LEVEL } from '../src/vtol/levels/TakeoffLevel.ts';
+import { levelBand, containsTarget, targetDistance } from '../src/vtol/levels/LevelConfig.ts';
+import { HoverSimulator, objectiveRules } from '../src/vtol/application/HoverSimulator.ts';
+import { EMPTY_HOLD, observeHold } from '../src/vtol/application/HoldObjective.ts';
+import { encodeRecord, decodeRecord } from '../src/vtol/recorder/RecordFormat.ts';
+
+test('Takeoff starts on the surface, targets displacement (30,50) and holds a radial zone', () => {
+    const demo=new HoverSimulator(TAKEOFF_LEVEL);
+    const s=demo.getState();
+    assert.equal(s.plant.supported,true);
+    assert.equal(s.plant.centerY,.5);
+    assert.equal(s.horizontal.centerX,0);
+    assert.equal(s.targetX,30);
+    assert.equal(s.target,50.5);
+    assert.equal(targetDistance({x:0,y:.5},{x:30,y:50.5}),Math.hypot(30,50));
+    const band=levelBand(TAKEOFF_LEVEL);
+    assert.equal(containsTarget(band,52.5,30),true);
+    assert.equal(containsTarget(band,50.5,32),true);
+    assert.equal(containsTarget(band,52.5,32),false);
+    const rules=objectiveRules(TAKEOFF_LEVEL,.01);
+    const enter=observeHold(EMPTY_HOLD,1,50.5,50.5,rules,32);
+    assert.equal(enter.enteredTick,1);
+    assert.deepEqual(observeHold(enter,500,52.5,50.5,rules,32),EMPTY_HOLD);
+    assert.equal(observeHold(enter,501,52.5,50.5,rules,30).passed,true);
+});
+test('Takeoff is winnable and V8 validates the circular goal', () => {
+    const demo=new HoverSimulator(TAKEOFF_LEVEL,{kp:10,ki:0,kd:6},{kp:10,ki:0,kd:5});
+    demo.setPaused(false);
+    for(let i=0;i<3000&&!demo.finished;i++)demo.update(.01);
+    assert.equal(demo.getState().outcome,'won');
+    assert.ok(demo.getState().clock.time<=TAKEOFF_LEVEL.medals.goldSeconds);
+    const json=encodeRecord(demo.recorder.read(1));
+    const record=decodeRecord(json);
+    assert.equal(record.metadata.objective.kind,'hold-circle');
+    assert.equal(record.metadata.scene[0].kind,'hold-circle');
+    assert.equal(record.summary.reason,'won');
+    const invalid=JSON.parse(json);invalid.record.metadata.objective.kind='hold-position';
+    assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
+});

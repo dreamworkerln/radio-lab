@@ -84,14 +84,15 @@ export function decodeRecord(text: string): HoveringRecord {
         requireValid(Number(horRules!.tolerance) >= 0, 'Некорректный горизонтальный допуск.');
         gains(metadata.initialHorGains);
     } else requireValid(config.horizontal === undefined && objective.horizontal === undefined && metadata.initialHorGains === undefined, 'Неактивная ось содержит настройки.');
-    const rules = { tolerance: Number(objective?.tolerance), holdTicks: Number(objective?.holdTicks),
+    const rules = { kind: level.objective.kind, tolerance: Number(objective?.tolerance), holdTicks: Number(objective?.holdTicks),
         ...(horRules ? { horizontal: { target: Number(horRules.target), tolerance: Number(horRules.tolerance) } } : {}) };
-    requireValid(campaignLevel(objective.id) !== undefined && objective.kind === (horizontal ? 'hold-position' : 'hold-height') && numeric(objective.tolerance) && objective.tolerance >= 0
+    requireValid(campaignLevel(objective.id) !== undefined && objective.kind === level.objective.kind && numeric(objective.tolerance) && objective.tolerance >= 0
             && objective.tolerance <= Number(metadata.target) && typeof objective.holdTicks === 'number'
             && Number.isSafeInteger(objective.holdTicks) && objective.holdTicks > 0
             && numeric(recordedDuration) && duration > 0 && duration <= 300
             && Math.round(duration / 0.01) * 0.01 === duration && rules.holdTicks <= Math.round(duration / 0.01),
             'Некорректное игровое задание.');
+    if (rules.kind === 'hold-circle') requireValid(rules.tolerance > 0 && rules.horizontal?.tolerance === rules.tolerance, 'Некорректный радиальный допуск.');
     if (metadata.medals !== undefined) {
         const medals = object(metadata.medals);
         requireValid(numeric(medals.goldSeconds) && numeric(medals.silverSeconds) && medals.goldSeconds > 0
@@ -99,7 +100,7 @@ export function decodeRecord(text: string): HoveringRecord {
     }
     if (metadata.scene !== undefined) {
         requireValid(Array.isArray(metadata.scene) && metadata.scene.length <= 1
-            && metadata.scene.every(element => object(element).kind === (horizontal ? 'hold-zone' : 'hold-band')), 'Неподдерживаемые элементы сцены.');
+            && metadata.scene.every(element => object(element).kind === (rules.kind === 'hold-circle' ? 'hold-circle' : horizontal ? 'hold-zone' : 'hold-band')), 'Неподдерживаемые элементы сцены.');
     }
     gains(metadata.initialGains);
     requireValid(typeof summary.id === 'number' && Number.isSafeInteger(summary.id) && summary.id > 0 && typeof summary.name === 'string' && summary.name.trim().length > 0 && summary.name.length <= 120 && reason(summary.reason), 'Некорректное имя или статус записи.');

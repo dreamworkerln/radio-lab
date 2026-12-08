@@ -1,7 +1,8 @@
-import { containsHeight, holdBand } from '../levels/LevelConfig.ts';
+import { containsTarget, holdRegion, type ObjectiveConfig } from '../levels/LevelConfig.ts';
 
-/** Игровая оценка удержания скалярной величины. Не управляет физикой или PID. */
+/** Игровая оценка удержания центра в заданной области. Не управляет физикой или PID. */
 export interface HoldRules {
+    readonly kind?: ObjectiveConfig['kind'];
     readonly tolerance: number;
     readonly holdTicks: number;
     readonly horizontal?: { readonly target: number; readonly tolerance: number };
@@ -21,9 +22,9 @@ export function observeHold(previous: HoldProgress, tick: number, value: number,
     }
     if (rules.horizontal && (!Number.isFinite(actualX) || !Number.isFinite(rules.horizontal.target)
         || !Number.isFinite(rules.horizontal.tolerance) || rules.horizontal.tolerance < 0)) throw new RangeError('Invalid horizontal hold observation');
+    const region = holdRegion(target, rules.tolerance, rules.horizontal, rules.kind);
     if (previous.passed) return previous;
-    if (rules.horizontal && !containsHeight(holdBand(rules.horizontal.target, rules.horizontal.tolerance), actualX!)) return EMPTY_HOLD;
-    if (!containsHeight(holdBand(target, rules.tolerance), value)) return EMPTY_HOLD;
+    if (!containsTarget(region, value, actualX)) return EMPTY_HOLD;
     const enteredTick = previous.enteredTick ?? tick;
     const heldTicks = Math.min(rules.holdTicks, tick - enteredTick);
     return Object.freeze({ enteredTick, heldTicks, passed: heldTicks === rules.holdTicks });

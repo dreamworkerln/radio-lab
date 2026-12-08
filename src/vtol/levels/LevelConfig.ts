@@ -1,3 +1,4 @@
+import { magnitude, sub, type Vec2 } from '../simulation/math/Vec2.ts';
 import type { LidarConfig } from '../simulation/sensors/Lidar.ts';
 import type { VerticalInitialState } from '../simulation/physics/VerticalPlant.ts';
 
@@ -24,8 +25,8 @@ export interface LevelConfig {
     readonly medals: MedalRules;
     readonly durationSeconds: number;
 }
-export type ObjectiveConfig = { readonly kind: 'hold-height' | 'hold-position'; readonly tolerance: number; readonly holdSeconds: number };
-export type SceneElement = { readonly kind: 'hold-band' | 'hold-zone' };
+export type ObjectiveConfig = { readonly kind: 'hold-height' | 'hold-position' | 'hold-circle'; readonly tolerance: number; readonly holdSeconds: number };
+export type SceneElement = { readonly kind: 'hold-band' | 'hold-zone' | 'hold-circle' };
 export interface MedalRules {
     readonly goldSeconds: number;
     readonly silverSeconds: number;
@@ -34,13 +35,30 @@ export interface HoldBand {
     readonly min: number;
     readonly max: number;
     readonly horizontal?: { readonly min: number; readonly max: number };
+    /** Центр в координатах X и высоты над опорой; радиальный допуск. */
+    readonly circle?: { readonly center: Vec2; readonly radius: number };
 }
 export function holdBand(target: number, tolerance: number): HoldBand {
     return { min: target - tolerance, max: target + tolerance };
 }
+/** Расстояние от центра ховера до центра цели, а не до границы допуска. */
+export function targetDistance(position: Vec2, target: Vec2): number {
+    return magnitude(sub(target, position));
+}
+export function holdRegion(target: number, tolerance: number,
+    horizontal?: { readonly target: number; readonly tolerance: number }, kind?: ObjectiveConfig['kind']): HoldBand {
+    const band = { ...holdBand(target, tolerance), ...(horizontal ? { horizontal: holdBand(horizontal.target, horizontal.tolerance) } : {}) };
+    if (kind !== 'hold-circle') return band;
+    if (!horizontal || tolerance <= 0 || horizontal.tolerance !== tolerance) throw new RangeError('Invalid circular objective');
+    return { ...band, circle: { center: { x: horizontal.target, y: target }, radius: tolerance } };
+}
 export function levelBand(level: LevelConfig): HoldBand | undefined {
-    return level.scene.some(element => element.kind === 'hold-band' || element.kind === 'hold-zone')
-        ? { ...holdBand(level.target, level.objective.tolerance), ...(level.horizontal ? { horizontal: holdBand(level.horizontal.target, level.horizontal.tolerance) } : {}) } : undefined;
+    return level.scene.some(element => element.kind === 'hold-band' || element.kind === 'hold-zone' || element.kind === 'hold-circle')
+        ? holdRegion(level.target, level.objective.tolerance, level.horizontal, level.objective.kind) : undefined;
+}
+export function containsTarget(band: HoldBand, height: number, x?: number): boolean {
+    if (band.circle) return x !== undefined && targetDistance({ x, y: height }, band.circle.center) <= band.circle.radius;
+    return containsHeight(band, height) && (!band.horizontal || (x !== undefined && containsHeight(band.horizontal, x)));
 }
 
 /** Включительные границы допустимой высоты центра над опорой. */

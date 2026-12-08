@@ -114,3 +114,13 @@ test('hitbox is green only when its center is inside the band', () => {
         assert.deepEqual(calls.slice(0,arc).filter(c=>c[0]==='strokeStyle').at(-1),['strokeStyle',color]);
     }
 });
+
+
+test('circular hold zone is drawn at world target with radius in meters', () => {
+    const {ctx,calls}=context();
+    const renderer=new SceneRenderer(ctx,new Camera({...config,mode:'locked'}),{groundY:2,radius:.5},display);
+    renderer.resize(400,200);
+    renderer.render({plant:{centerY:52.5,supported:false},horizontal:{centerX:30},distances:null},0,
+        {min:48.5,max:52.5,horizontal:{min:28,max:32},circle:{center:{x:30,y:50.5},radius:2}});
+    assert.ok(calls.some(c=>c[0]==='arc' && c[1]===200 && c[2]===100 && c[3]===40 && c[5]===2*Math.PI));
+});

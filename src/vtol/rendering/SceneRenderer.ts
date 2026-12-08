@@ -1,5 +1,5 @@
 import { Camera, type Point2 } from './Camera.ts';
-import { containsHeight, type HoldBand } from '../levels/LevelConfig.ts';
+import { containsTarget, type HoldBand } from '../levels/LevelConfig.ts';
 
 export interface SceneGeometry {
     readonly groundY: number;
@@ -93,12 +93,11 @@ export class SceneRenderer {
             ctx.fillRect(0, 0, this.width, this.height);
             if (this.display.grid) this.drawGrid();
             this.drawGround();
-            if (band) { if (band.horizontal) this.drawHoldZone(band); else this.drawHoldBand(band); }
+            if (band) { if (band.circle) this.drawHoldCircle(band.circle); else if (band.horizontal) this.drawHoldZone(band); else this.drawHoldBand(band); }
             const center = this.camera.worldToScreen(target);
             const radius = this.geometry.radius * this.camera.config.pixelsPerMeter;
             this.drawSensor(center, state.distances, radius);
-            const inBand = band !== undefined && containsHeight(band, state.plant.centerY - this.geometry.groundY)
-                && (!band.horizontal || (state.horizontal !== undefined && containsHeight(band.horizontal, state.horizontal.centerX)));
+            const inBand = band !== undefined && containsTarget(band, state.plant.centerY - this.geometry.groundY, state.horizontal?.centerX);
             this.drawObject(center, radius, state.plant.supported, inBand);
         } finally {
             ctx.restore();
@@ -137,6 +136,24 @@ export class SceneRenderer {
                 ctx.setLineDash([]);
                 ctx.fillText(Number(height.toFixed(3)) + ' м', this.width - 10, Math.max(this.labelFontSize + 2, Math.min(this.height - 4, y - 5)));
             }
+        } finally { ctx.restore(); }
+    }
+
+    /** Круг допустимого положения центра; не физическая граница. */
+    private drawHoldCircle(circle: NonNullable<HoldBand['circle']>): void {
+        const center = this.camera.worldToScreen({ x: circle.center.x, y: this.geometry.groundY + circle.center.y });
+        const radius = circle.radius * this.camera.config.pixelsPerMeter;
+        const ctx = this.ctx;
+        ctx.save();
+        try {
+            ctx.beginPath();
+            ctx.arc(center.x, center.y, radius, 0, 2 * Math.PI);
+            ctx.fillStyle = 'rgba(101,229,173,0.12)';
+            ctx.fill();
+            ctx.strokeStyle = '#65e5ad';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 4]);
+            ctx.stroke();
         } finally { ctx.restore(); }
     }
 
