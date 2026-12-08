@@ -389,7 +389,7 @@ export default function HoveringPanel() {
             <aside className="vtol-sidebar">
                 <fieldset className="vtol-vert">
                     <legend>Vert</legend>
-                    <button className="secondary-button" type="button" onClick={copyGains}>Copy PID</button>
+                    <button className="secondary-button vtol-copy-pid" type="button" onClick={copyGains}>Copy PID</button>
                     {(['kp', 'ki', 'kd'] as const).map(key => <label key={key} className="vtol-gain">
                         <span>{key === 'kp' ? 'Kp' : key === 'ki' ? 'Ki' : 'Kd'}</span>
                         <input type="range" min={0} max={GAIN_MAX} step={0.1} value={visibleGains[key]} disabled={inReplay}
