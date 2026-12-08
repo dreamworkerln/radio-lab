@@ -465,12 +465,12 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                             <dd>{axisPid ? axisPid.state[key].toFixed(3) + ' Н' : '—'}</dd>
                         </div>)}
                         <dt>Raw Command</dt><dd>{axisPid?.actuation ? axisPid.actuation.rawCommand.toFixed(1) + ' %' : '—'}</dd>
-                        <dt>Limited Command</dt><dd data-testid={prefix + "limited-command"}>{axisPid?.actuation ? axisPid.actuation.command.toFixed(1) + ' %' : '—'}</dd>
-                        <dt>Actual Force</dt><dd data-testid={prefix + "actual-force"}>{axisPid?.actuation ? axisPid.actuation.actualForce.toFixed(3) + ' Н' : '—'}</dd>
-                        <dt>Насыщение</dt><dd className={axisPid?.actuation?.saturated ? 'vtol-sat-active' : ''} data-testid={prefix + "saturation"}>{axisPid?.actuation ? (axisPid.actuation.saturated ? 'SAT' : 'Нет') : '—'}</dd>
+                        <dt>Limited Command</dt><dd data-testid={axis === 'hor' ? 'hor-limited-command' : 'limited-command'}>{axisPid?.actuation ? axisPid.actuation.command.toFixed(1) + ' %' : '—'}</dd>
+                        <dt>Actual Force</dt><dd data-testid={axis === 'hor' ? 'hor-actual-force' : 'actual-force'}>{axisPid?.actuation ? axisPid.actuation.actualForce.toFixed(3) + ' Н' : '—'}</dd>
+                        <dt>Насыщение</dt><dd className={axisPid?.actuation?.saturated ? 'vtol-sat-active' : ''} data-testid={axis === 'hor' ? 'hor-saturation' : 'saturation'}>{axisPid?.actuation ? (axisPid.actuation.saturated ? 'SAT' : 'Нет') : '—'}</dd>
                     </dl>
                     <p className="vtol-muted">PID · начало шага: <span className="vtol-numeric">{axisPid ? axisPid.time.toFixed(2) + ' с' : '—'}</span></p>
-                    <p className="vtol-copy-status" role="status">{copyStatus}</p>
+                    {axis === 'vert' && <p className="vtol-copy-status" role="status">{copyStatus}</p>}
                 </fieldset>})}
                 {horizontal && <button className="secondary-button vtol-copy-all" type="button" onClick={()=>void copyGains('both')}>Copy All PID</button>}
             </aside>

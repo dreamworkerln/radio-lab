@@ -5,6 +5,7 @@ import { HOVERING_LEVEL } from '../src/vtol/levels/HoveringLevel.ts';
 import { LANDING_LEVEL } from '../src/vtol/levels/LandingLevel.ts';
 import { HoverSimulator, objectiveRules } from '../src/vtol/application/HoverSimulator.ts';
 import { EMPTY_HOLD, observeHold } from '../src/vtol/application/HoldObjective.ts';
+import { buildTelemetryPlots } from '../src/vtol/recorder/Telemetry.ts';
 import { encodeRecord, decodeRecord, encodeCsv } from '../src/vtol/recorder/RecordFormat.ts';
 
 test('active axes define state and independent regulator instances', () => {
@@ -67,4 +68,30 @@ test('V8 round trips both axes, including passive crash, and rejects corrupt hor
     assert.equal(saved.samples.at(-1).clock.tick,event.tick+100);
     assert.equal(saved.samples[event.tick+1].horizontal.force,0);
     assert.equal(saved.samples[event.tick+1].horPid,null);
+});
+
+
+test('constant two-axis coefficients can complete Platform without friction', () => {
+    const demo=new HoverSimulator(PLATFORM_LEVEL,{kp:10,ki:0,kd:8},{kp:10,ki:0,kd:2});
+    demo.setPaused(false);
+    for(let i=0;i<3000&&!demo.finished;i++)demo.update(.01);
+    const state=demo.getState();
+    assert.equal(state.outcome,'won');
+    assert.ok(state.clock.time<=12);
+    assert.equal(state.objective.heldTicks,500);
+    assert.ok(state.horizontal.centerX>=-1.5 && state.horizontal.centerX<=1.5);
+    assert.ok(state.plant.centerY>=.4 && state.plant.centerY<=.6);
+    assert.equal(decodeRecord(encodeRecord(demo.recorder.read(1))).summary.reason,'won');
+});
+
+
+test('telemetry graphs are created for active axes only and use actual recorded X', () => {
+    const demo=new HoverSimulator(PLATFORM_LEVEL);
+    demo.setPaused(false);demo.update(.01);demo.stop();
+    const record=demo.recorder.read(1);
+    const plots=buildTelemetryPlots(record.samples,demo.config.plant,true);
+    assert.equal(plots.length,14);
+    assert.equal(new Set(plots.map(p=>p.id)).size,14);
+    assert.deepEqual(plots.find(p=>p.id==='hor-distance').data,[[0,.01],[-20,-20],[0,0]]);
+    assert.equal(buildTelemetryPlots([],demo.config.plant).length,7);
 });

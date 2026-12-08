@@ -463,3 +463,13 @@ test('Platform exposes two axes and switches telemetry groups',async ({page})=>{
     await panel.getByRole('button',{name:'Vert + Hor',exact:true}).click();
     await expect(panel.locator('[data-plot-id]:visible')).toHaveCount(14);
 });
+
+
+test('one-axis levels have no horizontal GUI or extra charts',async ({page})=>{
+    for(const route of ['hovering/','landing/']){
+        await page.goto(rootPath+'campaign/'+route);
+        await expect(page.getByRole('group',{name:'Hor',exact:true})).toHaveCount(0);
+        await expect(page.getByRole('group',{name:'Оси графиков'})).toHaveCount(0);
+        await expect(page.locator('[data-plot-id]')).toHaveCount(7);
+    }
+});
