@@ -380,7 +380,7 @@ export default function HoveringPanel() {
                     {outcome && outcome !== 'stopped' && <AttemptResultOverlay outcome={outcome}/>}
                 </div>
                 <div className="vtol-readouts">
-                    <div><span>Время, с</span><strong>{visible.clock.time.toFixed(2)} с</strong></div>
+                    <div><span>Время</span><strong>{visible.clock.time.toFixed(2)} с</strong></div>
                     <div><span>Высота центра</span><strong data-testid="height-readout">{(visible.plant.centerY - DEMO_CONFIG.plant.groundY).toFixed(3)} м</strong></div>
                     <div><span>Скорость Y</span><strong>{visible.plant.velocity.toFixed(2)} м/с</strong></div>
                     <div><span>Ускорение Y</span><strong data-testid="acceleration-readout">{visible.acceleration === undefined ? '—' : visible.acceleration.toFixed(2) + ' м/с²'}</strong></div>

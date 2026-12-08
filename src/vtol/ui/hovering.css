@@ -137,3 +137,9 @@
 @media(max-width:480px){.vtol-chart-tools{gap:6px;padding:8px}.vtol-chart-tools button{min-width:76px}}
 
 .vtol-vert .vtol-copy-pid{display:block;width:max-content;max-width:100%;margin-left:auto;min-height:32px;padding:5px 10px;font-size:var(--rl-font-small);line-height:1.3}
+
+/* Панель показаний закреплена у нижнего края; сцена заполняет свободную высоту. */
+.vtol-layout>.vtol-stage{display:flex;flex-direction:column}
+.vtol-layout>.vtol-stage>.vtol-scene-view{flex:1 0 auto;min-height:clamp(280px,40vw,480px)}
+.vtol-layout>.vtol-stage>.vtol-scene-view>canvas{position:absolute;inset:0;width:100%;height:100%}
+.vtol-layout>.vtol-stage>.vtol-readouts{flex:0 0 auto;margin-top:auto}
