@@ -152,6 +152,22 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     const host = plot.locator('.vtol-plot-host');
     await expect(host).toHaveAttribute('data-y-min', '-2');
     await expect(host).toHaveAttribute('data-y-max', '3');
+    await expect(plot).toHaveAttribute('data-y-mode', 'fixed');
+    await expect.poll(() => page.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem('radio-lab.vtol.plot-preferences.v1'));
+        return [saved.distance.mode, saved.distance.min, saved.distance.max];
+    })).toEqual(['fixed', -2, 3]);
+    await gear.click();
+    await expect(dialog.getByRole('spinbutton', { name: 'Y min' })).toHaveValue('-2');
+    await expect(dialog.getByRole('spinbutton', { name: 'Y max' })).toHaveValue('3');
+    await dialog.getByRole('spinbutton', { name: 'Y min' }).fill('4');
+    await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(host).toHaveAttribute('data-y-min', '-2');
+    await dialog.getByRole('spinbutton', { name: 'Y min' }).fill('-2');
+    await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     const resize = plot.getByRole('separator');
     await resize.scrollIntoViewIfNeeded();
     const box = await resize.boundingBox();

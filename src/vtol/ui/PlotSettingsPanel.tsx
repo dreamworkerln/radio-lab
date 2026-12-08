@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { clampPlotHeight, MIN_PLOT_HEIGHT, MAX_PLOT_HEIGHT, validFixedRange, type PlotPreference, type YMode } from '../recorder/PlotPreferences.ts';
 import type { TelemetrySeries } from '../recorder/Telemetry.ts';
 
@@ -9,31 +9,46 @@ export default function PlotSettingsPanel({ title, preference, series, onChange,
     readonly onChange: (patch: Partial<PlotPreference>) => void;
     readonly onClose: () => void;
 }) {
-    const [min, setMin] = useState(String(preference.min));
-    const [max, setMax] = useState(String(preference.max));
+    const modeRef = useRef<HTMLSelectElement>(null);
+    const minRef = useRef<HTMLInputElement>(null);
+    const maxRef = useRef<HTMLInputElement>(null);
+    const [mode, setMode] = useState<YMode>(preference.mode);
     const [error, setError] = useState(false);
 
-    function applyRange(): boolean {
-        if (preference.mode === 'auto') { setError(false); return true; }
-        const low = Number(min), high = Number(max);
-        if (!min.trim() || !max.trim() || !validFixedRange(low, high)) {
-            setError(true); return false;
+    // Читаем оба фактических значения полей одновременно, независимо от порядка
+    // input/change/blur/submit. Неполное или неверное число не меняет диапазон.
+    function applyRange(showError: boolean): boolean {
+        const selected = modeRef.current?.value === 'fixed' ? 'fixed' : 'auto';
+        if (selected === 'auto') {
+            onChange({ mode: selected });
+            setError(false);
+            return true;
         }
-        onChange({ min: low, max: high });
+        const low = minRef.current?.valueAsNumber ?? NaN;
+        const high = maxRef.current?.valueAsNumber ?? NaN;
+        if (!validFixedRange(low, high)) {
+            if (showError) setError(true);
+            return false;
+        }
+        onChange({ mode: selected, min: low, max: high });
         setError(false);
         return true;
     }
 
-    return <form className="vtol-plot-overlay" role="dialog" aria-label={'Настройки ' + title} data-plot-settings
-        onSubmit={event => { event.preventDefault(); if (applyRange()) onClose(); }}>
-        <label>Масштаб Y <select aria-label="Масштаб Y" value={preference.mode} onChange={event => {
-            onChange({ mode: event.target.value as YMode }); setError(false);
+    return <form className="vtol-plot-overlay" role="dialog" aria-label={'Настройки ' + title} data-plot-settings noValidate
+        onSubmit={event => {
+            event.preventDefault();
+            if (applyRange(true)) onClose();
+        }}>
+        <label>Масштаб Y <select ref={modeRef} aria-label="Масштаб Y" defaultValue={preference.mode} onChange={event => {
+            setMode(event.currentTarget.value as YMode);
+            applyRange(true);
         }}><option value="auto">Auto Y</option><option value="fixed">Fixed Y</option></select></label>
         <div className="vtol-y-inputs">
-            <label>Y min<input type="number" step="any" value={min} disabled={preference.mode === 'auto'}
-                onChange={event => setMin(event.target.value)} onBlur={applyRange}/></label>
-            <label>Y max<input type="number" step="any" value={max} disabled={preference.mode === 'auto'}
-                onChange={event => setMax(event.target.value)} onBlur={applyRange}/></label>
+            <label>Y min<input ref={minRef} type="number" step="any" defaultValue={preference.min} disabled={mode === 'auto'}
+                onInput={() => applyRange(false)} onBlur={() => applyRange(true)}/></label>
+            <label>Y max<input ref={maxRef} type="number" step="any" defaultValue={preference.max} disabled={mode === 'auto'}
+                onInput={() => applyRange(false)} onBlur={() => applyRange(true)}/></label>
         </div>
         {error && <span role="alert">Требуется Y min &lt; Y max и конечные значения.</span>}
         <label>Высота, px <input type="number" min={MIN_PLOT_HEIGHT} max={MAX_PLOT_HEIGHT} step={10} value={preference.height}
@@ -45,6 +60,9 @@ export default function PlotSettingsPanel({ title, preference, series, onChange,
                 }}/><span>{item.label}</span>
             </label>)}
         </div>
-        <button type="submit" className="secondary-button vtol-overlay-ok">OK</button>
+        <button type="submit" className="secondary-button vtol-overlay-ok" onClick={event => {
+            event.preventDefault();
+            if (applyRange(true)) onClose();
+        }}>OK</button>
     </form>;
 }
