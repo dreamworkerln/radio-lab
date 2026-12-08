@@ -335,7 +335,14 @@ test('impact ends the game and shows the same result during replay',async ({page
     await expect(panel.getByTestId('attempt-overlay')).toContainText('Ховер разбился о поверхность');
     await expect(panel.getByTestId('level-result')).toContainText('FAIL');
     expect(parseFloat(await panel.getByTestId('acceleration-readout').innerText())).toBeGreaterThanOrEqual(100);
-    await expect(panel.locator('[data-plot-id="acceleration"] .vtol-plot-host')).toHaveAttribute('data-acceleration-limits','100');
+    const accelerationPlot = panel.locator('[data-plot-id="acceleration"] .vtol-plot-host');
+    // Auto Y adds padding around visible values; a large impact can make both
+    // limits visible. Check against the actual plotted range, not a fixed count.
+    await expect(accelerationPlot).toHaveAttribute('data-acceleration-limits', /^(?:-100,)?100$/);
+    await expect.poll(async () => accelerationPlot.evaluate(host => {
+        const min = Number(host.dataset.yMin), max = Number(host.dataset.yMax);
+        return host.dataset.accelerationLimits === [-100, 100].filter(value => value >= min && value <= max).join(',');
+    })).toBe(true);
     await panel.getByRole('button',{name:'Flight Recorder',exact:true}).click();
     await expect(panel.getByTestId('attempt-overlay')).toHaveCount(0);
     await panel.getByRole('slider',{name:'Перемотка записи'}).press('End');
