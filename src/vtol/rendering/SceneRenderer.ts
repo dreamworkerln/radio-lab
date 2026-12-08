@@ -1,4 +1,5 @@
 import { Camera, type Point2 } from './Camera.ts';
+import type { HoldBand } from '../levels/LevelConfig.ts';
 
 export interface SceneGeometry {
     readonly groundY: number;
@@ -64,7 +65,7 @@ export class SceneRenderer {
         this.initialized = false;
     }
 
-    render(state: RenderState, frameSeconds: number): void {
+    render(state: RenderState, frameSeconds: number, band?: HoldBand): void {
         const target = { x: 0, y: state.plant.centerY };
         if (!this.initialized) {
             this.camera.reset(target);
@@ -79,6 +80,7 @@ export class SceneRenderer {
             ctx.fillRect(0, 0, this.width, this.height);
             if (this.display.grid) this.drawGrid();
             this.drawGround();
+            if (band) this.drawHoldBand(band);
             const center = this.camera.worldToScreen(target);
             const radius = this.geometry.radius * this.camera.config.pixelsPerMeter;
             this.drawSensor(center, state.distances, radius);
@@ -94,6 +96,33 @@ export class SceneRenderer {
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
+    }
+
+    /** Линии отмечают допустимый зазор до плоской опоры; не физические стены. */
+    private drawHoldBand(band: HoldBand): void {
+        const ctx = this.ctx;
+        const upper = this.camera.worldToScreen({ x: 0, y: this.geometry.groundY + band.max }).y;
+        const lower = this.camera.worldToScreen({ x: 0, y: this.geometry.groundY + band.min }).y;
+        const top = Math.max(0, upper), bottom = Math.min(this.height, lower);
+        ctx.save();
+        try {
+            if (bottom > top) {
+                ctx.fillStyle = 'rgba(101,229,173,0.055)';
+                ctx.fillRect(0, top, this.width, bottom - top);
+            }
+            ctx.strokeStyle = '#65e5ad';
+            ctx.fillStyle = '#65e5ad';
+            ctx.lineWidth = 1.5;
+            ctx.font = '12px monospace';
+            ctx.textAlign = 'right';
+            for (const [height, y] of [[band.max, upper], [band.min, lower]]) {
+                if (y < 0 || y > this.height) continue;
+                ctx.setLineDash([8, 5]);
+                this.line({ x: 0, y }, { x: this.width, y });
+                ctx.setLineDash([]);
+                ctx.fillText(Number(height.toFixed(3)) + ' м', this.width - 10, Math.max(13, Math.min(this.height - 4, y - 5)));
+            }
+        } finally { ctx.restore(); }
     }
 
     private drawGrid(): void {

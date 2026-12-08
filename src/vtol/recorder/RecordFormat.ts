@@ -1,5 +1,5 @@
 import type { ExperimentRecord, EndReason } from './FlightRecorder.ts';
-import { HOVERING_OBJECTIVE, DEMO_DURATION_SECONDS, type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
+import { type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
 import { EMPTY_HOLD, observeHold } from '../application/HoldObjective.ts';
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
@@ -48,12 +48,21 @@ export function decodeRecord(text: string): HoveringRecord {
     const config = object(metadata.config);
     const clockConfig = object(config.clock);
     const plant = object(config.plant);
-    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 8 && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && (metadata.target === 1 || (modern && metadata.target === 10)),
+    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 8 && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && (campaign ? numeric(metadata.target) && metadata.target >= 0 : metadata.target === 1 || (modern && metadata.target === 10)),
         'Неподдерживаемая конфигурация учебного стенда.');
     requireValid(modern ? metadata.actuatorMaxForce === 12 : metadata.actuatorMaxForce === undefined, 'Некорректный номинал исполнительного механизма.');
+    // Старые V3 не содержали лимит времени: их исторический лимит равен 20 с.
+    // Проверяется сохранённое задание, не текущие настройки уровня.
+    const objective = campaign ? object(metadata.objective) : null;
+    const duration = objective?.durationSeconds ?? 20;
+    const rules = { tolerance: Number(objective?.tolerance), holdTicks: Number(objective?.holdTicks) };
     if (campaign) {
-        const objective = object(metadata.objective);
-        requireValid(metadata.target === 10 && objective.id === HOVERING_OBJECTIVE.id && objective.tolerance === HOVERING_OBJECTIVE.tolerance && objective.holdTicks === HOVERING_OBJECTIVE.holdTicks, 'Некорректное игровое задание.');
+        requireValid(objective?.id === 'hovering-01' && numeric(objective.tolerance) && objective.tolerance >= 0
+            && objective.tolerance <= Number(metadata.target) && typeof objective.holdTicks === 'number'
+            && Number.isSafeInteger(objective.holdTicks) && objective.holdTicks > 0
+            && numeric(duration) && duration > 0 && duration <= 300
+            && Math.round(duration / 0.01) * 0.01 === duration && rules.holdTicks <= Math.round(duration / 0.01),
+            'Некорректное игровое задание.');
     } else requireValid(metadata.objective === undefined, 'Игровая оценка отсутствует в V1/V2.');
     gains(metadata.initialGains);
     requireValid(typeof summary.id === 'number' && Number.isSafeInteger(summary.id) && summary.id > 0 && typeof summary.name === 'string' && summary.name.trim().length > 0 && summary.name.length <= 120 && reason(summary.reason), 'Некорректное имя или статус записи.');
@@ -73,11 +82,11 @@ export function decodeRecord(text: string): HoveringRecord {
         numbers(state, ['centerY', 'velocity']);
         requireValid(typeof state.supported === 'boolean', 'Некорректное состояние опоры.');
         if (campaign) {
-            requireValid(!progress.passed && i * 0.01 <= DEMO_DURATION_SECONDS, 'Отсчёт после завершения задания.');
-            progress = observeHold(progress, i, Number(state.centerY) - Number(plant.groundY) - Number(plant.radius), Number(metadata.target), HOVERING_OBJECTIVE);
+            requireValid(!progress.passed && i * 0.01 <= duration, 'Отсчёт после завершения задания.');
+            progress = observeHold(progress, i, Number(state.centerY) - Number(plant.groundY) - Number(plant.radius), Number(metadata.target), rules);
             const observed = object(sample.objective);
             requireValid(observed.enteredTick === progress.enteredTick && observed.heldTicks === progress.heldTicks && observed.passed === progress.passed, 'Несогласованный прогресс задания.');
-            const finished = progress.passed || i * 0.01 >= DEMO_DURATION_SECONDS;
+            const finished = progress.passed || i * 0.01 >= duration;
             requireValid(sample.finished === finished && (!finished || (clock.paused === true && i === samples.length - 1)), 'Некорректное завершение задания.');
         } else requireValid(sample.objective === undefined, 'Игровая оценка отсутствует в V1/V2.');
         if (sample.distances !== null) {
@@ -99,7 +108,7 @@ export function decodeRecord(text: string): HoveringRecord {
         } else if (modern) requireValid(i === 0 && sample.force === 0, 'Нет отсчёта исполнительного механизма.');
     }
     requireValid(summary.duration === times[times.length - 1], 'Некорректная длительность записи.');
-    if (campaign) requireValid((summary.reason === 'completed') === (progress.passed || summary.duration === DEMO_DURATION_SECONDS), 'Некорректный результат задания.');
+    if (campaign) requireValid((summary.reason === 'completed') === (progress.passed || summary.duration === duration), 'Некорректный результат задания.');
     let previousTick = -1;
     for (let i = 0; i < events.length; i++) {
         const event = object(events[i]);

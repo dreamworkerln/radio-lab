@@ -107,3 +107,15 @@ test('V3 preserves bounded actuator telemetry and objective; V1/V2 do not invent
     assert.equal(row[header.indexOf('limited_command_pct')],'100');
     assert.equal(row[header.indexOf('saturated')],'1');
 });
+
+test('V3 uses recorded hold rules and preserves historical V3 without duration', () => {
+    const demo = new HoveringDemo();
+    demo.setPaused(false); demo.update(0.01); demo.stop();
+    const record = demo.recorder.read(demo.recorder.list()[0].id);
+    const encoded = JSON.parse(encodeRecord(record));
+    assert.equal(encoded.record.metadata.objective.durationSeconds,20);
+    delete encoded.record.metadata.objective.durationSeconds;
+    assert.equal(decodeRecord(JSON.stringify(encoded)).metadata.objective.durationSeconds,undefined);
+    encoded.record.metadata.objective.tolerance=0.25;
+    assert.equal(decodeRecord(JSON.stringify(encoded)).metadata.objective.tolerance,0.25);
+});

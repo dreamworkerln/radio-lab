@@ -32,7 +32,7 @@ test('smooth dead zone and locked camera are independent of model time', () => {
 function context() {
     const calls = [];
     const ctx = { canvas: { width: 0, height: 0 } };
-    for (const name of ['save', 'restore', 'setTransform', 'fillRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'arc', 'fill', 'fillText']) {
+    for (const name of ['save', 'restore', 'setTransform', 'fillRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'arc', 'fill', 'fillText', 'setLineDash']) {
         ctx[name] = (...args) => calls.push([name, ...args]);
     }
     return { ctx, calls };
@@ -81,4 +81,20 @@ test('contact is drawn as a stroke arc, not a filled sector', () => {
     const index = calls.findIndex(c => c[0] === 'arc' && c[3] === 20 && c[4] === Math.PI / 3);
     assert.ok(index >= 0);
     assert.deepEqual(calls[index + 1], ['stroke']);
+});
+
+test('hold band is drawn in world coordinates relative to ground, not the object center', () => {
+    const {ctx,calls} = context();
+    const camera = new Camera({...config, mode:'locked'});
+    const renderer = new SceneRenderer(ctx,camera,{groundY:2,radius:1},display);
+    renderer.resize(400,200);
+    const state = {plant:{centerY:13,supported:false},distances:[10]};
+    renderer.render(state,0,{min:9.5,max:10.5});
+    assert.ok(calls.some(c=>c[0]==='setLineDash' && c[1].join(',')==='8,5'));
+    assert.ok(calls.some(c=>c.join(',')==='lineTo,400,110'));
+    assert.ok(calls.some(c=>c.join(',')==='lineTo,400,130'));
+    assert.ok(calls.some(c=>c[0]==='fillText' && c[1]==='10.5 м'));
+    calls.length=0;
+    renderer.render(state,0);
+    assert.ok(!calls.some(c=>c[0]==='setLineDash'));
 });

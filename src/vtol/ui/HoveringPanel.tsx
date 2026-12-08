@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimationFrameDriver } from '../application/AnimationFrameDriver.ts';
 import { SimulationLoop } from '../application/SimulationLoop.ts';
-import { DEMO_CONFIG, DEMO_DURATION_SECONDS, DEMO_TARGET, HOVERING_OBJECTIVE, HoveringDemo, type HoveringDemoState } from '../application/HoveringDemo.ts';
+import { DEMO_CONFIG, DEMO_DURATION_SECONDS, HOVERING_OBJECTIVE, HoveringDemo, type HoveringDemoState } from '../application/HoveringDemo.ts';
+import { HOVERING_LEVEL } from '../levels/HoveringLevel.ts';
+import { holdBand } from '../levels/LevelConfig.ts';
 import { Camera } from '../rendering/Camera.ts';
 import { SceneRenderer, type DisplayConfig } from '../rendering/SceneRenderer.ts';
 import { Replay, REPLAY_SPEEDS } from '../recorder/Replay.ts';
@@ -38,6 +40,11 @@ interface Runtime {
 interface ReplaySession {
     readonly record: HoveringRecord;
     readonly reader: Replay<HoveringDemoState>;
+}
+const LIVE_BAND = holdBand(HOVERING_LEVEL.target, HOVERING_LEVEL.tolerance);
+function recordedBand(record: HoveringRecord) {
+    const rules = record.metadata.objective;
+    return rules ? holdBand(record.metadata.target, rules.tolerance) : undefined;
 }
 interface ReplayView {
     readonly sample: HoveringDemoState;
@@ -86,7 +93,7 @@ export default function HoveringPanel() {
         const view = replaySnapshot(session.reader);
         // Жёсткая привязка визуальной камеры при просмотре сохранённого состояния.
         runtime.current?.renderer.reset();
-        runtime.current?.renderer.render(view.sample, 0);
+        runtime.current?.renderer.render(view.sample, 0, recordedBand(session.record));
         setReplayView(view);
     }, []);
 
@@ -99,7 +106,7 @@ export default function HoveringPanel() {
         let uiElapsed = 0;
         let lastPaused = demo.getState().clock.paused;
         const loop = new SimulationLoop(demo, (snapshot, frameSeconds) => {
-            renderer.render(snapshot, frameSeconds);
+            renderer.render(snapshot, frameSeconds, LIVE_BAND);
             uiElapsed += frameSeconds;
             if (uiElapsed >= 0.1 || lastPaused !== snapshot.clock.paused) {
                 uiElapsed = 0;
@@ -112,8 +119,8 @@ export default function HoveringPanel() {
             const session = replayRef.current;
             if (session) {
                 renderer.reset();
-                renderer.render(session.reader.getSample(), 0);
-            } else renderer.render(demo.getState(), 0);
+                renderer.render(session.reader.getSample(), 0, recordedBand(session.record));
+            } else renderer.render(demo.getState(), 0, LIVE_BAND);
         };
         const resize = () => {
             const rect = canvas.getBoundingClientRect();
@@ -131,7 +138,7 @@ export default function HoveringPanel() {
                 session.reader.advance(Math.min(seconds, 0.25));
                 renderer.reset();
                 const sample = session.reader.getSample();
-                renderer.render(sample, 0);
+                renderer.render(sample, 0, recordedBand(session.record));
                 replayUiElapsed += seconds;
                 if (replayUiElapsed >= 0.1 || !session.reader.isPlaying) {
                     replayUiElapsed = 0;
@@ -203,6 +210,7 @@ export default function HoveringPanel() {
     const rules = inReplay ? selectedRecord.metadata.objective : HOVERING_OBJECTIVE;
     const progress = visible.objective;
     const holdSeconds = (rules?.holdTicks ?? HOVERING_OBJECTIVE.holdTicks) * visible.clock.dt;
+    const attemptSeconds = inReplay ? (rules?.durationSeconds ?? 20) : HOVERING_LEVEL.durationSeconds;
     const heldSeconds = (progress?.heldTicks ?? 0) * visible.clock.dt;
     const ended = inReplay ? replayView.index === selectedRecord.samples.length - 1 : state.finished;
     const levelResult = !rules || !progress ? 'Запись без оценки уровня' : progress.passed ? 'WIN · Задание выполнено' : ended ? 'FAIL · Задание не выполнено' : progress.enteredTick !== null ? 'Удержание' : 'Вне допуска';
@@ -225,7 +233,7 @@ export default function HoveringPanel() {
         setReplayView(null);
         setCopyStatus('');
         runtime.current?.renderer.reset();
-        runtime.current?.renderer.render(demo.getState(), 0);
+        runtime.current?.renderer.render(demo.getState(), 0, LIVE_BAND);
         refresh();
     }
     const seek = useCallback((time: number) => {
@@ -297,13 +305,13 @@ export default function HoveringPanel() {
 
     return <section className="lab vtol-panel" aria-label="Учебный стенд Hovering">
         <header className="vtol-panel-header">
-            <div><h2>Campaign · 01 · Hovering</h2><p>Стабилизация заданного значения</p></div>
+            <div><h2>Campaign · {String(HOVERING_LEVEL.number).padStart(2, '0')} · {HOVERING_LEVEL.title}</h2><p>Стабилизация заданного значения</p></div>
             <span className="vtol-status">{status}</span>
         </header>
         <section className="vtol-objective" aria-label="Задание уровня">
             <div className="vtol-objective-description">
                 <h3>Задание</h3>
-                <p>Настройте PID-регулятор так, чтобы удерживать высоту {DEMO_TARGET} м с допуском ±{HOVERING_OBJECTIVE.tolerance} м непрерывно в течение {HOVERING_OBJECTIVE.holdTicks * DEMO_CONFIG.clock.dt} с модельного времени. На попытку отводится {DEMO_DURATION_SECONDS} с. Выход из допуска обнуляет время удержания.</p>
+                {rules ? <p>Настройте PID-регулятор так, чтобы удерживать высоту {visible.target} м с допуском ±{rules.tolerance} м непрерывно в течение {holdSeconds} с модельного времени. На попытку отводится {attemptSeconds} с. Выход из допуска обнуляет время удержания. Пунктир на сцене обозначает допустимый зазор от нижней точки хитбокса до поверхности.</p> : <p>Запись отладочного стенда без правил уровня. Заданная высота: {visible.target} м.</p>}
             </div>
             <div className="vtol-objective-progress">
                 <div className="vtol-objective-row"><strong data-testid="level-result" data-result={progress?.passed ? 'win' : ended && rules && progress ? 'fail' : 'pending'}>{levelResult}</strong><span>{rules && progress ? heldSeconds.toFixed(2) + ' / ' + holdSeconds.toFixed(2) + ' с' : '—'}</span></div>

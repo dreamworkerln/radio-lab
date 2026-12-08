@@ -1,6 +1,7 @@
 import { PidController, type PidGains, type PidState } from '../../lib/PidController.ts';
 import { SimulationEngine, type SimulationState } from '../simulation/SimulationEngine.ts';
 import { FlightRecorder } from '../recorder/FlightRecorder.ts';
+import { HOVERING_LEVEL } from '../levels/HoveringLevel.ts';
 import { EMPTY_HOLD, observeHold, type HoldRules, type HoldProgress } from './HoldObjective.ts';
 import { Actuator, OutputScaler, SaturationLimiter, type ActuationSample } from '../../lib/Actuator.ts';
 
@@ -10,10 +11,11 @@ export const DEMO_CONFIG = Object.freeze({
     plant: Object.freeze({ mass: 1, gravity: 8, drag: 0.1, radius: 0.5, groundY: 0 }),
 });
 export const DEMO_MAX_FORCE = 1.5 * DEMO_CONFIG.plant.mass * DEMO_CONFIG.plant.gravity;
-export const DEMO_TARGET = 10;
-export const DEMO_DURATION_SECONDS = 20;
+// Совместимые имена для существующих потребителей; источник значений — уровень.
+export const DEMO_TARGET = HOVERING_LEVEL.target;
+export const DEMO_DURATION_SECONDS = HOVERING_LEVEL.durationSeconds;
 const DEMO_TICKS = Math.round(DEMO_DURATION_SECONDS / DEMO_CONFIG.clock.dt);
-export const HOVERING_OBJECTIVE = Object.freeze({ id: 'hovering-01' as const, tolerance: 0.5, holdTicks: 500 });
+export const HOVERING_OBJECTIVE = Object.freeze({ id: HOVERING_LEVEL.id, tolerance: HOVERING_LEVEL.tolerance, holdTicks: Math.round(HOVERING_LEVEL.holdSeconds / DEMO_CONFIG.clock.dt), durationSeconds: HOVERING_LEVEL.durationSeconds });
 
 export interface PidSample {
     readonly time: number;
@@ -31,7 +33,7 @@ export interface RecordingMetadata {
     /** Отсутствует в старых записях V1. */
     readonly actuatorMaxForce?: number;
     /** Отсутствует в записях отладочного стенда V1/V2. */
-    readonly objective?: HoldRules & { readonly id: 'hovering-01' };
+    readonly objective?: HoldRules & { readonly id: 'hovering-01'; readonly durationSeconds?: number };
 }
 
 export interface HoveringDemoState extends SimulationState {
