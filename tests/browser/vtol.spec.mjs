@@ -343,3 +343,36 @@ test('configured impact limit permits contact recording and final result replay'
     await panel.getByRole('slider',{name:'Перемотка записи'}).press('End');
     await expect(panel.getByTestId('attempt-overlay')).toHaveText(result);
 });
+
+
+test('PID numeric fields allow clearing and normalize only on commit', async ({page}) => {
+    await page.goto(path);
+    const panel = page.getByRole('region', {name:'Учебный стенд Hovering'});
+    for (const key of ['kp','ki','kd']) {
+        const field = panel.getByRole('spinbutton',{name:key+' — значение'});
+        const slider = panel.getByRole('slider',{name:key+' — ползунок'});
+        await field.fill('2');
+        await expect(slider).toHaveValue('2');
+        await field.press('End');
+        await field.press('Backspace');
+        await expect(field).toHaveValue('');
+        await expect(slider).toHaveValue('2');
+        await field.pressSequentially('3.2');
+        await expect(field).toHaveValue('3.2');
+        await expect(slider).toHaveValue('3.2');
+        await field.fill('');
+        await field.press('Enter');
+        await expect(field).toHaveValue('0');
+        await expect(slider).toHaveValue('0');
+        await field.fill('-2');
+        await field.press('Tab');
+        await expect(field).toHaveValue('0');
+        await field.fill('15');
+        await field.press('Enter');
+        await expect(field).toHaveValue('10');
+        await expect(slider).toHaveValue('10');
+        await slider.focus();
+        await slider.press('Home');
+        await expect(field).toHaveValue('0');
+    }
+});

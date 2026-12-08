@@ -73,6 +73,49 @@ function ControlButton({ icon, label, disabled, onClick }: { icon: Control; labe
     return <button type="button" className="secondary-button vtol-control" title={label} aria-label={label} disabled={disabled} onClick={onClick}><ControlIcon icon={icon}/></button>;
 }
 
+/** Текст редактируемого поля не обязан быть допустимым коэффициентом PID. */
+function GainNumberInput({ name, value, disabled, onValue }: {
+    readonly name: string;
+    readonly value: number;
+    readonly disabled: boolean;
+    readonly onValue: (value: number) => void;
+}) {
+    const inputRef = useRef<HTMLInputElement>(null);
+    const editing = useRef(false);
+
+    useEffect(() => {
+        const input = inputRef.current;
+        if (input && (!editing.current || disabled)) {
+            input.value = String(value);
+            if (disabled) editing.current = false;
+        }
+    }, [value, disabled]);
+
+    return <input ref={inputRef} type="number" min={0} max={GAIN_MAX} step={0.1}
+        defaultValue={value} disabled={disabled} aria-label={name}
+        onFocus={() => { editing.current = true; }}
+        onChange={event => {
+            const next = event.currentTarget.valueAsNumber;
+            // Пустой и промежуточный ввод остаётся в DOM, модель не получает NaN.
+            if (Number.isFinite(next) && next >= 0 && next <= GAIN_MAX) onValue(next);
+        }}
+        onBlur={event => {
+            editing.current = false;
+            if (disabled) return;
+            const input = event.currentTarget;
+            const parsed = input.valueAsNumber;
+            const next = Number.isFinite(parsed) ? Math.min(GAIN_MAX, Math.max(0, parsed)) : 0;
+            input.value = String(next);
+            onValue(next);
+        }}
+        onKeyDown={event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                event.currentTarget.blur();
+            }
+        }}/>;
+}
+
 export default function HoveringPanel() {
     const [preferences, setPreferences] = useState(loadPreferences);
     const [demo] = useState(() => new HoveringDemo(preferences.gains));
@@ -173,7 +216,9 @@ export default function HoveringPanel() {
     }
     function setGain(key: keyof PidGains, value: number) {
         if (replayRef.current || !Number.isFinite(value) || value < 0 || value > GAIN_MAX) return;
-        const next = { ...demo.getGains(), [key]: value };
+        const before = demo.getGains();
+        if (before[key] === value) return;
+        const next = { ...before, [key]: value };
         demo.setGains(next);
         setPreferences(previous => ({ ...previous, gains: next }));
         setCopyStatus('');
@@ -349,8 +394,8 @@ export default function HoveringPanel() {
                         <span>{key === 'kp' ? 'Kp' : key === 'ki' ? 'Ki' : 'Kd'}</span>
                         <input type="range" min={0} max={GAIN_MAX} step={0.1} value={visibleGains[key]} disabled={inReplay}
                             aria-label={key + ' — ползунок'} onChange={event => setGain(key, event.target.valueAsNumber)}/>
-                        <input type="number" min={0} max={GAIN_MAX} step={0.1} value={visibleGains[key]} disabled={inReplay}
-                            aria-label={key + ' — значение'} onChange={event => setGain(key, event.target.valueAsNumber)}/>
+                        <GainNumberInput name={key + ' — значение'} value={visibleGains[key]} disabled={inReplay}
+                            onValue={value => setGain(key, value)}/>
                     </label>)}
                     <p className="vtol-muted">Коэффициенты применяются на следующем шаге модели. В Replay показаны коэффициенты последнего записанного шага.</p>
                     <dl className="vtol-pid-readout">
