@@ -6,6 +6,7 @@ export interface TelemetrySample {
     readonly plant: { readonly centerY: number; readonly velocity: number };
     readonly distances: readonly [number] | null;
     readonly target: number;
+    readonly acceleration?: number;
     readonly pid: {
         readonly time: number;
         readonly actuation?: ActuationSample;
@@ -45,6 +46,9 @@ export function buildTelemetryPlots(samples: readonly TelemetrySample[], geometr
         make('velocity', 'Вертикальная скорость, м/с', [
             ['Скорость', '#27806a', samples.map(s => s.plant.velocity)],
         ]),
+        make('acceleration', 'Ускорение, м/с²', [
+            ['Ускорение', '#ae4860', samples.map(s => s.acceleration ?? null)],
+        ]),
         make('error', 'Ошибка, м', [
             ['Ошибка', '#ae4860', pid.map(s => s?.state.error ?? null)],
         ]),
@@ -62,9 +66,6 @@ export function buildTelemetryPlots(samples: readonly TelemetrySample[], geometr
         make('command', 'Command, %', [
             ['Raw Command', '#8995a3', pid.map(s => s?.actuation?.rawCommand ?? null)],
             ['Limited Command', '#287ab9', pid.map(s => s?.actuation?.command ?? null)],
-        ]),
-        make('force', 'Force, Н', [
-            ['Actual Force', '#27806a', pid.map(s => s?.actuation?.actualForce ?? null)],
         ]),
     ];
 }

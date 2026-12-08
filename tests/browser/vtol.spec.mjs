@@ -41,7 +41,8 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     await expect(time).toHaveText(pausedAt);
     await stop.click();
     await expect(panel.locator('.vtol-status')).toHaveText('Остановлено');
-    await expect(panel.getByTestId('level-result')).toContainText('FAIL');
+    await expect(panel.getByTestId('level-result')).toContainText('STOP');
+    await expect(panel.getByTestId('attempt-overlay')).toContainText('Попытка прервана');
     await expect(time).toHaveText(pausedAt);
     await expect(replayButton).toBeEnabled();
 
@@ -50,7 +51,10 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const jsonPath = await (await jsonPromise).path();
     const saved = JSON.parse(await readFile(jsonPath, 'utf8'));
     expect(saved.format).toBe('radio-lab.hovering');
-    expect(saved.version).toBe(3);
+    expect(saved.version).toBe(4);
+    expect(saved.record.metadata.config.plant.gravity).toBe(10);
+    expect(saved.record.metadata.actuatorMaxForce).toBe(15);
+    expect(saved.record.metadata.impactLimit).toBe(100);
     expect(saved.record.metadata.objective.id).toBe('hovering-01');
     expect(saved.record.metadata.target).toBe(10);
     expect(saved.record.samples[1].pid.actuation).toEqual({rawCommand:0,command:0,actualForce:0,saturated:false});
@@ -82,7 +86,8 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     await expect(panel.locator('.uplot')).toHaveCount(7);
     await expect(panel.locator('[data-plot-id="command"]')).toContainText('Raw Command');
     await expect(panel.locator('[data-plot-id="command"]')).toContainText('Limited Command');
-    await expect(panel.locator('[data-plot-id="force"]')).toContainText('Actual Force');
+    await expect(panel.locator('[data-plot-id="force"]')).toHaveCount(0);
+    await expect(panel.locator('[data-plot-id="acceleration"]')).toContainText('Ускорение, м/с²');
     await mode.getByRole('button', { name: 'Simulation', exact: true }).click();
     await expect(time).toHaveText(pausedAt);
     await expect(panel.getByRole('spinbutton', { name: 'kp — значение' })).toBeEnabled();
@@ -154,6 +159,8 @@ test('live plots use a shared rolling window and survive mode changes', async ({
     // Ручной Stop проверяется в первом тесте; здесь нужна готовая полная запись.
     await expect(panel.locator('.vtol-status')).toHaveText('Демонстрация завершена');
     await expect(panel.getByTestId('level-result')).toContainText('FAIL');
+    await expect(panel.getByTestId('attempt-overlay')).toContainText('Время истекло');
+    await expect(panel.locator('.vtol-readouts strong').first()).toHaveText('30.00 с');
     await charts.getByRole('button', { name: 'Full', exact: true }).click();
     await expect(charts.getByRole('checkbox', { name: 'Auto Follow' })).not.toBeChecked();
     await expect(charts).toHaveAttribute('data-x-min', '0');
@@ -186,7 +193,7 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
         min: element.querySelector('.vtol-plot-host')?.dataset.yMin,
         max: element.querySelector('.vtol-plot-host')?.dataset.yMax,
         fields: [...element.querySelectorAll('[data-plot-settings] select,[data-plot-settings] input')].map(input => ({ value: input.value, disabled: input.disabled })),
-        stored: JSON.parse(localStorage.getItem('radio-lab.vtol.plot-preferences.v1') ?? '{}').distance,
+        stored: JSON.parse(localStorage.getItem('radio-lab.vtol.plot-preferences.v2') ?? '{}').distance,
     })));
     await dialog.getByRole('combobox', { name: 'Масштаб Y' }).selectOption('fixed');
     await inspect('selected fixed');
@@ -217,7 +224,7 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await expect(host).toHaveAttribute('data-y-min', '-2');
     await expect(host).toHaveAttribute('data-y-max', '3');
     await expect.poll(() => page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem('radio-lab.vtol.plot-preferences.v1'));
+        const saved = JSON.parse(localStorage.getItem('radio-lab.vtol.plot-preferences.v2'));
         return [saved.distance.mode, saved.distance.min, saved.distance.max];
     })).toEqual(['fixed', -2, 3]);
     await gear.click();
@@ -238,13 +245,13 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 60, { steps: 6 });
     await page.mouse.up();
-    await expect(plot).toHaveAttribute('data-height', '250');
+    await expect(plot).toHaveAttribute('data-height', '360');
     await gear.click();
     await dialog.getByRole('checkbox', { name: 'Actual', exact: true }).uncheck();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await page.reload();
-    await expect(plot).toHaveAttribute('data-height', '250');
+    await expect(plot).toHaveAttribute('data-height', '360');
     await expect(host).toHaveAttribute('data-y-min', '-2');
     await expect(host).toHaveAttribute('data-y-max', '3');
     await gear.click();
@@ -296,4 +303,41 @@ test('Hover Simulator catalog links through Campaign to level and back', async (
     await expect(page.locator('.vtol-stage canvas')).toBeVisible();
     await page.getByRole('navigation',{name:'Навигационная цепочка'}).getByRole('link',{name:'Campaign',exact:true}).click();
     await expect(page).toHaveURL(new RegExp(rootPath+'campaign/$'));
+});
+
+test('chart navigation sticks above later plots on desktop and mobile', async ({page})=>{
+    for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
+        await page.setViewportSize(viewport);
+        await page.goto(path);
+        const tools=page.locator('.vtol-chart-tools');
+        const plot=page.locator('[data-plot-id="acceleration"]');
+        await expect(plot).toHaveAttribute('data-height','300');
+        await expect(plot.locator('.vtol-plot-host')).toHaveAttribute('data-acceleration-limits','');
+        await plot.evaluate(el=>window.scrollTo({top:window.scrollY+el.getBoundingClientRect().top-140,behavior:'instant'}));
+        await expect.poll(async()=>Math.abs((await tools.boundingBox()).y)).toBeLessThanOrEqual(2);
+        const above=await tools.evaluate(el=>{
+            const r=el.getBoundingClientRect();
+            const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            return top===el||el.contains(top);
+        });
+        expect(above).toBe(true);
+        await tools.getByRole('button',{name:'Full',exact:true}).click();
+        await expect(tools.getByRole('checkbox',{name:'Auto Follow'})).not.toBeChecked();
+        await tools.getByRole('checkbox',{name:'Auto Follow'}).check();
+    }
+});
+test('impact ends the game and shows the same result during replay',async ({page})=>{
+    await page.goto(path);
+    const panel=page.getByRole('region',{name:'Учебный стенд Hovering'});
+    await panel.getByRole('spinbutton',{name:'ki — значение'}).fill('10');
+    await panel.locator('.vtol-toolbar').getByRole('combobox').selectOption('10');
+    await panel.getByRole('button',{name:'Запустить',exact:true}).click();
+    await expect(panel.getByTestId('attempt-overlay')).toContainText('Ховер разбился о поверхность');
+    await expect(panel.getByTestId('level-result')).toContainText('FAIL');
+    expect(parseFloat(await panel.getByTestId('acceleration-readout').innerText())).toBeGreaterThanOrEqual(100);
+    await expect(panel.locator('[data-plot-id="acceleration"] .vtol-plot-host')).toHaveAttribute('data-acceleration-limits','100');
+    await panel.getByRole('button',{name:'Flight Recorder',exact:true}).click();
+    await expect(panel.getByTestId('attempt-overlay')).toHaveCount(0);
+    await panel.getByRole('slider',{name:'Перемотка записи'}).press('End');
+    await expect(panel.getByTestId('attempt-overlay')).toContainText('Ховер разбился о поверхность');
 });

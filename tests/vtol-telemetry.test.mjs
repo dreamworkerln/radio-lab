@@ -19,21 +19,28 @@ test('all charts share exact recorded times; actual position is not the sensor r
     assert.deepEqual(plots[0].data[1], samples.map(s => s.plant.centerY - 0.5));
     assert.deepEqual(plots[0].data[2], [1, 1, 1]);
     assert.deepEqual(plots[1].data[1], [0, 0.1, 0.2]);
-    assert.deepEqual(plots[2].data[1], [1, 2, null]);
-    assert.deepEqual(plots[3].data[4], [1, 2, null]);
-    assert.deepEqual(plots[4].data[1], [1, 2, null]);
+    assert.deepEqual(plots[3].data[1], [1, 2, null]);
+    assert.deepEqual(plots[4].data[4], [1, 2, null]);
+    assert.deepEqual(plots[5].data[1], [1, 2, null]);
 });
 
 test('missing or mismatched controller timestamps are not invented', () => {
     const plots = buildTelemetryPlots([sample(0, null, null), sample(0.1, [0], pid(0.05, 2))], geometry);
-    assert.deepEqual(plots[2].data[1], [null, null]);
+    assert.deepEqual(plots[3].data[1], [null, null]);
     assert.deepEqual(buildTelemetryPlots([], geometry)[0].data, [[], [], []]);
-    assert.deepEqual(buildTelemetryPlots([sample(0, null, null)], geometry)[2].data, [[0], [null]]);
+    assert.deepEqual(buildTelemetryPlots([sample(0, null, null)], geometry)[3].data, [[0], [null]]);
 });
 
-test('command and force align with controller timestamps; missing legacy values remain blank', () => {
+test('command aligns with controller timestamps; redundant force plot is removed', () => {
     const modern = {...pid(0, 1), actuation: {rawCommand: 150, command: 100, actualForce: 20, saturated: true}};
     const plots = buildTelemetryPlots([sample(0,null,null),sample(0.1,[0],modern),sample(0.2,[0],pid(0.1,2))], geometry);
     assert.deepEqual(plots.find(p=>p.id==='command').data, [[0,0.1,0.2],[150,null,null],[100,null,null]]);
-    assert.deepEqual(plots.find(p=>p.id==='force').data, [[0,0.1,0.2],[20,null,null]]);
+    assert.equal(plots.some(p=>p.id==='force'),false);
+    assert.deepEqual(plots.find(p=>p.id==='acceleration').data, [[0,0.1,0.2],[null,null,null]]);
+});
+
+test('acceleration uses end-of-step samples including the last contact sample',()=>{
+    const plots=buildTelemetryPlots([{...sample(0,null,null),acceleration:0},{...sample(.1,[0],pid(0,1)),acceleration:-5},{...sample(.2,[0],pid(.1,2)),acceleration:200}],geometry);
+    assert.equal(plots[2].id,'acceleration');
+    assert.deepEqual(plots[2].data,[[0,.1,.2],[0,-5,200]]);
 });

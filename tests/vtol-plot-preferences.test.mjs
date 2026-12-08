@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePlotPreferences, validFixedRange, clampPlotHeight } from '../src/vtol/recorder/PlotPreferences.ts';
+import { normalizePlotPreferences, migrateLegacyPlotPreferences, validFixedRange, clampPlotHeight } from '../src/vtol/recorder/PlotPreferences.ts';
 import { AutoYRange } from '../src/vtol/recorder/PlotWindow.ts';
 
 test('individual plot preferences validate saved values and remain independent', () => {
@@ -23,4 +23,10 @@ test('auto Y expands immediately, waits before shrinking, and resets independent
     assert.deepEqual(axis.update({ min: -0.6, max: 0.6 }, 2.5), { min: -0.6, max: 0.6 });
     axis.reset();
     assert.deepEqual(axis.update({ min: 10, max: 11 }, 3), { min: 10, max: 11 });
+});
+
+test('legacy default height migrates while custom height is preserved',()=>{
+    const plots=[{id:'a',series:[1]},{id:'b',series:[1]},{id:'acceleration',series:[1]}];
+    const prefs=normalizePlotPreferences(migrateLegacyPlotPreferences({a:{height:190},b:{height:420}}),plots);
+    assert.equal(prefs.a.height,300);assert.equal(prefs.b.height,420);assert.equal(prefs.acceleration.height,300);
 });

@@ -3,7 +3,8 @@ import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { buildTelemetryPlots } from '../recorder/Telemetry.ts';
 import { AutoYRange, fullWindow, includeReferenceRange, panWindow, rollingWindow, visibleYRange, WINDOW_SECONDS, type PlotRange } from '../recorder/PlotWindow.ts';
-import { clampPlotHeight, normalizePlotPreferences, MIN_PLOT_HEIGHT, MAX_PLOT_HEIGHT, type PlotPreference } from '../recorder/PlotPreferences.ts';
+import { clampPlotHeight, migrateLegacyPlotPreferences, normalizePlotPreferences, MIN_PLOT_HEIGHT, MAX_PLOT_HEIGHT, type PlotPreference } from '../recorder/PlotPreferences.ts';
+import { HOVER_OBJECT_CONFIG } from '../simulation/physics/HoverObjectConfig.ts';
 import PlotSettingsPanel from './PlotSettingsPanel.tsx';
 import type { ExperimentRecord, EventKind } from '../recorder/FlightRecorder.ts';
 import { DEMO_CONFIG, type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
@@ -13,9 +14,14 @@ const EMPTY_PLOTS = buildTelemetryPlots([], DEMO_CONFIG.plant);
 const COMMAND_LIMITS = [-100, 100] as const;
 const COMMAND_REFERENCE_RANGE = { min: -110, max: 110 };
 const WINDOW_KEY = 'radio-lab.vtol.plot-window.v1';
-const PLOT_KEY = 'radio-lab.vtol.plot-preferences.v1';
+const PLOT_KEY = 'radio-lab.vtol.plot-preferences.v2';
+const LEGACY_PLOT_KEY = 'radio-lab.vtol.plot-preferences.v1';
 function loadPlotPreferences() {
-    try { return normalizePlotPreferences(JSON.parse(localStorage.getItem(PLOT_KEY) ?? 'null'), EMPTY_PLOTS); }
+    try {
+        const stored = localStorage.getItem(PLOT_KEY);
+        const value = stored === null ? migrateLegacyPlotPreferences(JSON.parse(localStorage.getItem(LEGACY_PLOT_KEY) ?? 'null')) : JSON.parse(stored);
+        return normalizePlotPreferences(value, EMPTY_PLOTS);
+    }
     catch { return normalizePlotPreferences(null, EMPTY_PLOTS); }
 }
 const eventLabels: Record<EventKind, string> = {
@@ -63,7 +69,8 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
     const range = follow ? rollingWindow(playheadTime ?? last, seconds, first) : manualRange;
     const eventTimes = useMemo(() => [...new Set((record?.events ?? []).filter(event => event.kind === 'settings'
         || event.kind === 'pause' || event.kind === 'resume').map(event => event.time))], [record]);
-    const inputs = useRef({ eventTimes, playheadTime, onSeek, first, last });
+    const impactLimit = record ? record.metadata.impactLimit : HOVER_OBJECT_CONFIG.impactLimit;
+    const inputs = useRef({ eventTimes, playheadTime, onSeek, first, last, impactLimit });
     const lastData = useRef<readonly unknown[]>([]);
 
     useEffect(() => {
@@ -130,8 +137,11 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                     host.dataset.yMin = String(y.min); host.dataset.yMax = String(y.max);
                 }
             };
-            const drawCommandLimits = (self: uPlot) => {
-                if (definition.id !== 'command') return;
+            const drawLimits = (self: uPlot) => {
+                const acceleration = definition.id === 'acceleration';
+                if (definition.id !== 'command' && !acceleration) return;
+                const threshold = inputs.current.impactLimit;
+                const limits = acceleration ? (threshold === undefined ? [] : [-threshold, threshold]) : COMMAND_LIMITS;
                 const { min, max } = self.scales.y;
                 const { left, top, width, height } = self.bbox;
                 if (min == null || max == null || height <= 0 || width <= 0) return;
@@ -141,24 +151,25 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                 ctx.save();
                 try {
                     ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
-                    ctx.strokeStyle = '#ad6c19';
-                    ctx.fillStyle = '#ad6c19';
+                    ctx.strokeStyle = acceleration ? '#ae4860' : '#ad6c19';
+                    ctx.fillStyle = acceleration ? '#ae4860' : '#ad6c19';
                     ctx.lineWidth = ratio;
                     ctx.font = (11 * ratio) + 'px sans-serif';
                     ctx.textAlign = 'right';
-                    for (const limit of COMMAND_LIMITS) {
+                    for (const limit of limits) {
                         if (limit < min || limit > max) continue;
                         const y = self.valToPos(limit, 'y', true);
                         ctx.setLineDash([5 * ratio, 4 * ratio]);
                         ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + width, y); ctx.stroke();
                         ctx.setLineDash([]);
-                        const label = limit > 0 ? '+100' : '−100';
+                        const label = (limit > 0 ? '+' : '−') + Math.abs(limit);
                         const labelY = Math.max(top + 12 * ratio, Math.min(top + height - 3 * ratio, y - 3 * ratio));
                         ctx.fillText(label, left + width - 5 * ratio, labelY);
                         visible.push(limit);
                     }
                 } finally { ctx.restore(); }
-                host.dataset.commandLimits = visible.join(',');
+                if (acceleration) host.dataset.accelerationLimits = visible.join(',');
+                else host.dataset.commandLimits = visible.join(',');
             };
             const plot = new uPlot({
                 width: Math.max(240, host.clientWidth), height: pref.height,
@@ -177,7 +188,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                 ],
                 cursor: { y: false, drag: { x: true, y: false, setScale: false },
                     sync: { key: syncKey, scales: ['x', null], setSeries: false } },
-                hooks: { draw: [drawMarkers, drawCommandLimits, publishScale], setScale: [publishScale], ready: [publishScale], setSeries: [self => {
+                hooks: { draw: [drawMarkers, drawLimits, publishScale], setScale: [publishScale], ready: [publishScale], setSeries: [self => {
                     const visible = self.series.slice(1).map(series => series.show !== false);
                     updatePlot(definition.id, { visible });
                 }] },
@@ -250,7 +261,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
     }, [syncKey, updatePlot]);
 
     useEffect(() => {
-        inputs.current = { eventTimes, playheadTime, onSeek, first, last };
+        inputs.current = { eventTimes, playheadTime, onSeek, first, last, impactLimit };
         const before = previousWindow.current;
         if (!follow && before && (before.min !== range.min || before.max !== range.max)) {
             for (const axis of autoRanges.current) axis.reset();
@@ -289,7 +300,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
             plot.redraw(false);
         }
         lastData.current = definitions.map(definition => definition.data);
-    }, [definitions, eventTimes, playheadTime, onSeek, first, last, range.min, range.max, preferences, follow]);
+    }, [definitions, eventTimes, playheadTime, onSeek, first, last, range.min, range.max, preferences, follow, impactLimit]);
 
     function pan(direction: number) {
         setManualRange(panWindow(range, direction, first, last));
@@ -367,6 +378,6 @@ export default function TelemetryCharts({ record, playheadTime, onSeek }: {
                 {(record?.events ?? []).map((event, index) => <li key={index}>{event.time.toFixed(3)} с · {eventLabels[event.kind]}</li>)}
             </ol>
         </details>
-        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события; горизонтальные линии Command обозначают пределы ±100%. {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
+        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события; горизонтальные линии Command обозначают пределы ±100%, а линии ускорения — порог удара, если он попадает в диапазон оси Y. {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
     </section>;
 }

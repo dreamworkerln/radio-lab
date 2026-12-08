@@ -10,7 +10,7 @@ export interface PlotPreference {
 export type PlotPreferences = Readonly<Record<string, PlotPreference>>;
 export const MIN_PLOT_HEIGHT = 140;
 export const MAX_PLOT_HEIGHT = 600;
-export const DEFAULT_PLOT_HEIGHT = 190;
+export const DEFAULT_PLOT_HEIGHT = 300;
 
 export function clampPlotHeight(value: number): number {
     return Math.max(MIN_PLOT_HEIGHT, Math.min(MAX_PLOT_HEIGHT, Math.round(value)));
@@ -40,4 +40,13 @@ export function normalizePlotPreferences(value: unknown, descriptors: readonly {
         };
     }
     return result;
+}
+
+/** Старый стандарт 190 px заменяется новым; остальные индивидуальные размеры сохраняются. */
+export function migrateLegacyPlotPreferences(value: unknown): unknown {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).map(([id, pref]) => [
+        id, pref && typeof pref === 'object' && !Array.isArray(pref) && pref.height === 190
+            ? { ...pref, height: DEFAULT_PLOT_HEIGHT } : pref,
+    ]));
 }
