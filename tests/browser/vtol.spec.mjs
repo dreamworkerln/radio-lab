@@ -473,3 +473,18 @@ test('one-axis levels have no horizontal GUI or extra charts',async ({page})=>{
         await expect(page.locator('[data-plot-id]')).toHaveCount(7);
     }
 });
+
+
+test('Platform desktop keeps compact PID panels to the right of the scene',async ({page})=>{
+    await page.setViewportSize({width:1440,height:1000});
+    await page.goto(rootPath+'campaign/platform/');
+    const stage=page.locator('.vtol-stage'), sidebar=page.locator('.vtol-sidebar-horizontal');
+    const vert=sidebar.getByRole('group',{name:'Vert',exact:true});
+    const hor=sidebar.getByRole('group',{name:'Hor',exact:true});
+    await expect(vert).toBeVisible();await expect(hor).toBeVisible();
+    const [s,p,v,h]=await Promise.all([stage.boundingBox(),sidebar.boundingBox(),vert.boundingBox(),hor.boundingBox()]);
+    expect(p.x).toBeGreaterThanOrEqual(s.x+s.width-1);
+    expect(p.width).toBeLessThanOrEqual(381);
+    expect(h.x).toBeGreaterThan(v.x);
+    expect(Math.abs(h.y-v.y)).toBeLessThan(3);
+});

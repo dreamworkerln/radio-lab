@@ -168,8 +168,21 @@
 .vtol-attempt-overlay[data-result=crashing] strong{color:#ff8585}
 
 /* Двухосевая компоновка; одномерные уровни сохраняют прежние стили. */
-.vtol-layout.vtol-layout-horizontal{grid-template-columns:minmax(0,1fr)}
-.vtol-sidebar-horizontal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .vtol-layout.vtol-layout-horizontal{grid-template-columns:minmax(0,1fr) minmax(340px,380px)}
+.vtol-sidebar-horizontal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;align-items:start;padding:8px}
+.vtol-sidebar-horizontal .vtol-vert{padding:7px;min-width:0}
+.vtol-sidebar-horizontal .vtol-gain{grid-template-columns:minmax(0,1fr) 56px;gap:3px 4px;margin-top:8px;font-size:var(--rl-font-ui)}
+.vtol-sidebar-horizontal .vtol-gain>span{grid-column:1;grid-row:1}
+.vtol-sidebar-horizontal .vtol-gain input[type=number]{grid-column:2;grid-row:1;box-sizing:border-box;padding:4px 2px}
+.vtol-sidebar-horizontal .vtol-gain input[type=range]{grid-column:1/-1;grid-row:2;margin:3px 0}
+.vtol-sidebar-horizontal .vtol-pid-readout{grid-template-columns:minmax(0,1fr) auto;gap:5px 4px;margin:10px 0;font-size:var(--rl-font-small)}
+.vtol-sidebar-horizontal .vtol-pid-readout dt{overflow-wrap:anywhere;min-width:0}
+.vtol-sidebar-horizontal .vtol-pid-readout dd{min-width:0;max-width:84px;overflow-wrap:anywhere}
+.vtol-sidebar-horizontal .vtol-muted{font-size:var(--rl-font-small);margin:7px 0}
+.vtol-sidebar-horizontal .vtol-copy-pid{padding:3px 6px;min-height:28px}
+.vtol-sidebar-horizontal .vtol-copy-status{min-height:0;margin:3px 0}
+.vtol-sidebar-horizontal .vtol-axis-note{grid-column:1/-1;margin:2px 0}
+.vtol-layout-horizontal .vtol-axis-readouts{margin-top:auto}
 .vtol-copy-all{grid-column:1/-1;justify-self:end}
 .vtol-axis-readouts{padding:12px;color:#e3edf3;font-variant-numeric:tabular-nums}
 .vtol-axis-time{margin-bottom:8px;text-align:center}
@@ -180,4 +193,6 @@
 .vtol-axis-switch [aria-pressed=true]{background:#e2ecfa;border-color:#377cff}
 .vtol-plots-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}
 .vtol-configurable-plot[hidden]{display:none}
-@media(max-width:740px){.vtol-sidebar-horizontal,.vtol-plots-two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.vtol-layout.vtol-layout-horizontal{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:740px){.vtol-plots-two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:360px){.vtol-sidebar-horizontal{grid-template-columns:minmax(0,1fr)}}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PlanarPlant, quadraticDrag } from '../src/vtol/simulation/physics/PlanarPlant.ts';
+import { DEFAULT_GROUND_FRICTION, applyGroundFriction } from '../src/vtol/simulation/physics/GroundFriction.ts';
 import { VerticalPlant } from '../src/vtol/simulation/physics/VerticalPlant.ts';
 import { ContactModel, DEFAULT_CONTACT_CONFIG } from '../src/vtol/simulation/physics/ContactModel.ts';
 
@@ -54,4 +55,27 @@ test('vertical adapter preserves historical scalar dynamics at every step', () =
         p.update(dt,force);
         assert.deepEqual(p.getState(),{centerY:y,velocity:v,supported:y-config.radius<=0});
     }
+});
+
+
+test('static friction holds against full horizontal thrust on settled support', () => {
+    const p = new PlanarPlant({...config,friction:DEFAULT_GROUND_FRICTION},{centerX:0,centerHeight:.5,velocity:zero});
+    for(let i=0;i<200;i++)p.update(dt,zero);
+    for(const force of [15,-15]) {
+        for(let i=0;i<300;i++)p.update(dt,{x:force,y:0});
+        near(p.getState().position.x,0); near(p.getState().velocity.x,0);
+        near(p.getState().position.y,.495);
+    }
+});
+test('kinetic friction stops sliding without reversing and vanishes in air', () => {
+    const p = new PlanarPlant({...config,friction:DEFAULT_GROUND_FRICTION},{centerX:0,centerHeight:.5,velocity:{x:5,y:0}});
+    for(let i=0;i<100;i++){p.update(dt,zero);assert.ok(p.getState().velocity.x>=0);}
+    near(p.getState().velocity.x,0);
+    assert.ok(p.getState().position.x>0 && p.getState().position.x<1);
+    const air={centerX:0,centerHeight:10,velocity:{x:5,y:-1}};
+    const a=new PlanarPlant({...config,friction:DEFAULT_GROUND_FRICTION},air),b=new PlanarPlant(config,air);
+    for(let i=0;i<30;i++){a.update(dt,zero);b.update(dt,zero);assert.deepEqual(a.getState(),b.getState());}
+    assert.equal(applyGroundFriction(0,.15,10,1,dt,DEFAULT_GROUND_FRICTION),0);
+    assert.equal(applyGroundFriction(0,.3,10,1,dt,DEFAULT_GROUND_FRICTION),.3-.2);
+    assert.throws(()=>new PlanarPlant({...config,friction:{staticCoefficient:1,kineticCoefficient:2}},air),RangeError);
 });

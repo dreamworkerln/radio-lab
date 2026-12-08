@@ -12,7 +12,8 @@ import { Actuator, OutputScaler, SaturationLimiter, type ActuationSample } from 
 export function simulationConfig(level: LevelConfig): SimulationConfig {
     return Object.freeze({
         clock: Object.freeze({ dt: 0.01 }),
-        plant: Object.freeze({ mass: HOVER_OBJECT_CONFIG.mass, gravity: HOVER_OBJECT_CONFIG.gravity, drag: HOVER_OBJECT_CONFIG.drag, radius: HOVER_OBJECT_CONFIG.radius, groundY: level.environment.groundY, contact: HOVER_OBJECT_CONFIG.contact }),
+        plant: Object.freeze({ mass: HOVER_OBJECT_CONFIG.mass, gravity: HOVER_OBJECT_CONFIG.gravity, drag: HOVER_OBJECT_CONFIG.drag, radius: HOVER_OBJECT_CONFIG.radius, groundY: level.environment.groundY, contact: HOVER_OBJECT_CONFIG.contact,
+            ...(level.axes.length === 2 ? { friction: HOVER_OBJECT_CONFIG.friction } : {}) }),
         initial: level.initial,
         ...((level.axes.length === 2) && level.horizontal ? { horizontal: Object.freeze({ centerX: level.horizontal.initialX, velocity: level.horizontal.initialVelocity }) } : {}),
         lidar: level.lidar,

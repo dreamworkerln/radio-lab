@@ -68,6 +68,13 @@ export function decodeRecord(text: string): HoveringRecord {
     requireValid(level && Array.isArray(metadata.axes) && metadata.axes.length === level.axes.length
         && metadata.axes.every((axis, i) => axis === level.axes[i]), 'Некорректный набор активных осей.');
     const horizontal = (level.axes.length === 2);
+    // V8: старые записи без поля friction остаются корректными (поверхность без трения).
+    if (plant.friction !== undefined) {
+        requireValid(horizontal, 'Трение Hor не предусмотрено на одномерном уровне.');
+        const friction = object(plant.friction);
+        requireValid(numeric(friction.staticCoefficient) && numeric(friction.kineticCoefficient)
+            && friction.kineticCoefficient >= 0 && friction.staticCoefficient >= friction.kineticCoefficient, 'Некорректные коэффициенты трения.');
+    }
     const horInitial = horizontal ? object(config.horizontal) : null;
     const horRules = horizontal ? object(objective.horizontal) : null;
     if (horizontal) {

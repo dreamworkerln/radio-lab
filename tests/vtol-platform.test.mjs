@@ -46,6 +46,9 @@ test('V8 round trips both axes, including passive crash, and rejects corrupt hor
     const json=encodeRecord(record);
     assert.deepEqual(decodeRecord(json),JSON.parse(JSON.stringify(record)));
     assert.deepEqual(record.metadata.axes,['vert','hor']);
+    assert.deepEqual(record.metadata.config.plant.friction,{staticCoefficient:2.5,kineticCoefficient:2});
+    const historical=JSON.parse(json);delete historical.record.metadata.config.plant.friction;
+    assert.equal(decodeRecord(JSON.stringify(historical)).metadata.config.plant.friction,undefined);
     const csv=encodeCsv(record).trimEnd().split('\r\n').map(s=>s.split(','));
     assert.equal(csv[0].length,csv[2].length);
     assert.equal(csv[2][csv[0].indexOf('pid_measured_x_m')],'-20');
@@ -53,7 +56,8 @@ test('V8 round trips both axes, including passive crash, and rejects corrupt hor
         r=>{r.samples[1].horAcceleration=2;},
         r=>{r.samples[1].horPid.measured=99;},
         r=>{r.samples[1].horizontal.force=99;},
-        r=>{r.metadata.axes=['vert'];}
+        r=>{r.metadata.axes=['vert'];},
+        r=>{r.metadata.config.plant.friction.kineticCoefficient=3;}
     ]) {
         const bad=JSON.parse(json);corrupt(bad.record);
         assert.throws(()=>decodeRecord(JSON.stringify(bad)),RangeError);
@@ -71,7 +75,7 @@ test('V8 round trips both axes, including passive crash, and rejects corrupt hor
 });
 
 
-test('constant two-axis coefficients can complete Platform without friction', () => {
+test('constant two-axis coefficients can complete Platform with ground friction', () => {
     const demo=new HoverSimulator(PLATFORM_LEVEL,{kp:10,ki:0,kd:8},{kp:10,ki:0,kd:2});
     demo.setPaused(false);
     for(let i=0;i<3000&&!demo.finished;i++)demo.update(.01);

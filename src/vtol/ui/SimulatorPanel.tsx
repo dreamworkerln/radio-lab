@@ -456,7 +456,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                         <GainNumberInput name={prefix + key + ' — значение'} value={axisGains[key]} disabled={inReplay || visible.crashTick !== null}
                             onValue={value => edit(key, value)}/>
                     </label>)}
-                    <p className="vtol-muted">Коэффициенты применяются на следующем шаге модели. В Replay показаны коэффициенты последнего записанного шага.</p>
+                    {!horizontal && <p className="vtol-muted">Коэффициенты применяются на следующем шаге модели. В Replay показаны коэффициенты последнего записанного шага.</p>}
                     <dl className="vtol-pid-readout">
                         <dt>Задание</dt><dd>{(axis === 'vert' ? visible.target : visible.targetX ?? 0).toFixed(3)} м</dd>
                         <dt>Ошибка</dt><dd>{axisPid ? axisPid.state.error.toFixed(3) + ' м' : '—'}</dd>
@@ -472,7 +472,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                     <p className="vtol-muted">PID · начало шага: <span className="vtol-numeric">{axisPid ? axisPid.time.toFixed(2) + ' с' : '—'}</span></p>
                     {axis === 'vert' && <p className="vtol-copy-status" role="status">{copyStatus}</p>}
                 </fieldset>})}
-                {horizontal && <button className="secondary-button vtol-copy-all" type="button" onClick={()=>void copyGains('both')}>Copy All PID</button>}
+                {horizontal && <><p className="vtol-muted vtol-axis-note">Коэффициенты действуют со следующего шага. В Replay — данные записи.</p><button className="secondary-button vtol-copy-all" type="button" onClick={()=>void copyGains('both')}>Copy All PID</button></>}
             </aside>
         </div>
         <div className="vtol-toolbar" aria-label="Управление">

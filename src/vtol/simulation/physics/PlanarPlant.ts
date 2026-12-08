@@ -1,5 +1,6 @@
 import { ContactModel, DEFAULT_CONTACT_CONFIG, type ContactConfig } from './ContactModel.ts';
 import { magnitude, scale, type Vec2 } from '../math/Vec2.ts';
+import { applyGroundFriction, validGroundFriction, type GroundFrictionConfig } from './GroundFriction.ts';
 
 export interface PlanarPlantConfig {
     readonly mass: number; // кг
@@ -8,6 +9,8 @@ export interface PlanarPlantConfig {
     readonly radius: number; // м
     readonly groundY: number; // м
     readonly contact?: ContactConfig;
+    /** Отсутствие конфигурации означает поверхность без трения. */
+    readonly friction?: GroundFrictionConfig;
 }
 export interface PlanarInitialState {
     readonly centerX: number; // м, мировая координата
@@ -25,7 +28,7 @@ export function quadraticDrag(velocity: Vec2, coefficient: number): Vec2 {
     return scale(velocity, -coefficient * magnitude(velocity));
 }
 
-/** Поступательное движение игрового объекта над плоской опорой, без вращения и трения. */
+/** Поступательное движение игрового объекта над плоской опорой, без вращения, с необязательным касательным трением. */
 export class PlanarPlant {
     readonly config: Readonly<PlanarPlantConfig>;
     private readonly initial: Readonly<PlanarInitialState>;
@@ -46,7 +49,9 @@ export class PlanarPlant {
         if (!horizontalEnabled && initial.velocity.x !== 0) throw new RangeError('Horizontal axis is disabled');
         this.horizontalEnabled = horizontalEnabled;
         this.contact = new ContactModel(config.contact ?? DEFAULT_CONTACT_CONFIG);
-        this.config = Object.freeze({ ...config, contact: this.contact.config });
+        if (config.friction && !validGroundFriction(config.friction)) throw new RangeError('Invalid ground friction');
+        this.config = Object.freeze({ ...config, contact: this.contact.config,
+            ...(config.friction ? { friction: Object.freeze({ ...config.friction }) } : {}) });
         this.initial = Object.freeze({ ...initial, velocity: Object.freeze({ ...initial.velocity }) });
         this.state = this.initialState();
     }
@@ -64,14 +69,16 @@ export class PlanarPlant {
         if (![dt, force.x, force.y].every(Number.isFinite) || dt < 0) throw new RangeError('Invalid planar plant input');
         if (!this.horizontalEnabled && force.x !== 0) throw new RangeError('Horizontal axis is disabled');
         if (dt === 0) return;
-        const { mass, gravity, drag, radius, groundY } = this.config;
+        const { mass, gravity, drag, radius, groundY, friction } = this.config;
         const { position, velocity: v } = this.state;
         const resistance = this.horizontalEnabled ? quadraticDrag(v, drag) : { x: 0, y: -drag * v.y * Math.abs(v.y) };
         const reaction = this.contact.reaction(position.y - groundY - radius, v.y);
         const a = { x: this.horizontalEnabled ? (force.x + resistance.x) / mass : 0,
             y: (force.y - mass * gravity + resistance.y + reaction) / mass };
         // Полунеявный Euler: сначала скорость, затем координаты.
-        const velocity = { x: this.horizontalEnabled ? v.x + a.x * dt : 0, y: v.y + a.y * dt };
+        const freeX = this.horizontalEnabled ? v.x + a.x * dt : 0;
+        const velocity = { x: this.horizontalEnabled && friction ? applyGroundFriction(v.x, freeX, reaction, mass, dt, friction) : freeX,
+            y: v.y + a.y * dt };
         const next = { x: this.horizontalEnabled ? position.x + velocity.x * dt : position.x, y: position.y + velocity.y * dt };
         if (![velocity.x, velocity.y, next.x, next.y].every(Number.isFinite)) throw new RangeError('Non-finite planar plant state');
         this.state = { position: next, velocity, supported: next.y - groundY - radius <= 0 };
