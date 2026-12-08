@@ -54,7 +54,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     expect(saved.version).toBe(4);
     expect(saved.record.metadata.config.plant.gravity).toBe(10);
     expect(saved.record.metadata.actuatorMaxForce).toBe(15);
-    expect(saved.record.metadata.impactLimit).toBe(1e6);
+    expect(saved.record.metadata.impactLimit).toBe(600);
     expect(saved.record.metadata.objective.id).toBe('hovering-01');
     expect(saved.record.metadata.target).toBe(10);
     expect(saved.record.samples[1].pid.actuation).toEqual({rawCommand:0,command:0,actualForce:0,saturated:false});
@@ -326,17 +326,16 @@ test('chart navigation sticks above later plots on desktop and mobile', async ({
         await tools.getByRole('checkbox',{name:'Auto Follow'}).check();
     }
 });
-test('temporary impact limit permits contact recording and final result replay',async ({page})=>{
+test('configured impact limit permits contact recording and final result replay',async ({page})=>{
     await page.goto(path);
     const panel=page.getByRole('region',{name:'Учебный стенд Hovering'});
     await panel.getByRole('spinbutton',{name:'ki — значение'}).fill('10');
     await panel.locator('.vtol-toolbar').getByRole('combobox').selectOption('10');
     await panel.getByRole('button',{name:'Запустить',exact:true}).click();
     await expect(panel.getByTestId('attempt-overlay')).toBeVisible();
-    await expect(panel.getByTestId('attempt-overlay')).not.toContainText('Ховер разбился о поверхность');
-    const result=await panel.getByTestId('attempt-overlay').innerText();
+    const result=await panel.getByTestId('attempt-overlay').textContent();
     await panel.getByRole('button',{name:'Flight Recorder',exact:true}).click();
     await expect(panel.getByTestId('attempt-overlay')).toHaveCount(0);
     await panel.getByRole('slider',{name:'Перемотка записи'}).press('End');
-    await expect(panel.getByTestId('attempt-overlay')).toHaveText(result.replace(/\s+/g,' '));
+    await expect(panel.getByTestId('attempt-overlay')).toHaveText(result);
 });

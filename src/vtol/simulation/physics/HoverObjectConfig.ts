@@ -6,5 +6,5 @@ export const HOVER_OBJECT_CONFIG = Object.freeze({
     radius: 0.5,
     groundY: 0,
     effortRatio: 1.5,
-    impactLimit: 1e6, // Временный высокий порог для наблюдения за касаниями.
+    impactLimit: 600, // Игровой порог, согласованный по телеметрии.
 });
