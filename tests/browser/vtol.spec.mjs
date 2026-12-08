@@ -132,6 +132,8 @@ test('live plots use a shared rolling window and survive mode changes', async ({
 });
 
 test('plot settings overlay does not move plots, fixed Y and height persist', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', error => { errors.push(error.message); console.log('plot settings pageerror:', error.stack ?? error.message); });
     await page.goto(path);
     const plot = page.locator('[data-plot-id="distance"]');
     const neighbor = page.locator('[data-plot-id="velocity"]');
@@ -144,10 +146,26 @@ test('plot settings overlay does not move plots, fixed Y and height persist', as
     await expect(dialog).toBeVisible();
     expect((await plot.boundingBox()).height).toBe(before.height);
     expect((await neighbor.boundingBox()).y).toBe(nextBefore.y);
+    const inspect = async label => console.log('plot settings', label, await plot.evaluate(element => ({
+        mode: element.dataset.yMode,
+        min: element.querySelector('.vtol-plot-host')?.dataset.yMin,
+        max: element.querySelector('.vtol-plot-host')?.dataset.yMax,
+        fields: [...element.querySelectorAll('[data-plot-settings] select,[data-plot-settings] input')].map(input => ({ value: input.value, disabled: input.disabled })),
+        stored: JSON.parse(localStorage.getItem('radio-lab.vtol.plot-preferences.v1') ?? '{}').distance,
+    })));
     await dialog.getByRole('combobox', { name: 'Масштаб Y' }).selectOption('fixed');
+    await inspect('selected fixed');
+    await expect(dialog.getByRole('combobox', { name: 'Масштаб Y' })).toHaveValue('fixed');
+    await expect(dialog.getByRole('spinbutton', { name: 'Y min' })).toBeEnabled();
     await dialog.getByRole('spinbutton', { name: 'Y min' }).fill('-2');
+    await inspect('filled min');
+    await expect(dialog.getByRole('spinbutton', { name: 'Y min' })).toHaveValue('-2');
     await dialog.getByRole('spinbutton', { name: 'Y max' }).fill('3');
+    await inspect('filled max');
+    await expect(dialog.getByRole('spinbutton', { name: 'Y max' })).toHaveValue('3');
     await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+    await inspect('after OK');
+    expect(errors).toEqual([]);
     await expect(dialog).toHaveCount(0);
     const host = plot.locator('.vtol-plot-host');
     await expect(host).toHaveAttribute('data-y-min', '-2');
