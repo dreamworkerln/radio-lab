@@ -257,6 +257,8 @@ export default function HoveringPanel() {
     const playing = inReplay ? replayView.playing : !state.clock.paused;
     const rules = inReplay ? selectedRecord.metadata.objective : HOVERING_OBJECTIVE;
     const progress = visible.objective;
+    const objectiveBand = holdBand(visible.target, rules.tolerance);
+    const formatObjectiveNumber = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 3 });
     const holdSeconds = rules.holdTicks * visible.clock.dt;
     const attemptSeconds = rules.durationSeconds;
     const heldSeconds = progress.heldTicks * visible.clock.dt;
@@ -366,7 +368,9 @@ export default function HoveringPanel() {
         <section className="vtol-objective" aria-label="Задание уровня">
             <div className="vtol-objective-description">
                 <h3>Задание</h3>
-                <p>Настройте PID-регулятор так, чтобы удерживать высоту центра ховера {visible.target} м с допуском ±{rules.tolerance} м непрерывно в течение {holdSeconds} с модельного времени. На попытку отводится {attemptSeconds} с. Выход центра из допуска обнуляет время удержания. Пунктир обозначает границы допуска; зелёный хитбокс — центр в допуске.</p>
+                <p>Поднимите ховер на высоту {formatObjectiveNumber(visible.target)} м и добейтесь устойчивого зависания, подобрав коэффициенты PID-регулятора.</p>
+                <p>Для прохождения уровня необходимо удерживать центр ховера внутри зелёного коридора ({formatObjectiveNumber(objectiveBand.min)}–{formatObjectiveNumber(objectiveBand.max)} м) в течение {formatObjectiveNumber(holdSeconds)} секунд подряд. При выходе из коридора таймер сбрасывается.</p>
+                <p>Время на выполнение задания — {formatObjectiveNumber(attemptSeconds)} секунд.</p>
             </div>
             <div className="vtol-objective-progress">
                 <div className="vtol-objective-row"><strong data-testid="level-result" data-result={result?.style ?? 'pending'}>{levelResult}</strong><span>{heldSeconds.toFixed(2) + ' / ' + holdSeconds.toFixed(2) + ' с'}</span></div>

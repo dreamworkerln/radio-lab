@@ -143,3 +143,5 @@
 .vtol-layout>.vtol-stage>.vtol-scene-view{flex:1 0 auto;min-height:clamp(280px,40vw,480px)}
 .vtol-layout>.vtol-stage>.vtol-scene-view>canvas{position:absolute;inset:0;width:100%;height:100%}
 .vtol-layout>.vtol-stage>.vtol-readouts{flex:0 0 auto;margin-top:auto}
+
+.vtol-objective-description p+p{margin-top:8px}
