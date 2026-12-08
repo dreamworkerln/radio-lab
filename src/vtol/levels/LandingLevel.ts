@@ -16,6 +16,6 @@ export const LANDING_LEVEL = Object.freeze({
     scene: Object.freeze([{ kind: 'hold-band' } as const]),
     objective: Object.freeze({ kind: 'hold-height', tolerance: 0.1, holdSeconds: 5 }),
     failure: Object.freeze({ impactLimit: 600 }),
-    medals: Object.freeze({ goldSeconds: 9, silverSeconds: 14 }),
-    durationSeconds: 30,
+    medals: Object.freeze({ goldSeconds: 7, silverSeconds: 12 }),
+    durationSeconds: 17,
 } as const satisfies LevelConfig);

@@ -15,7 +15,8 @@ export function normalizeCampaignProgress(value: unknown): CampaignProgress {
         const entry = item as Record<string, unknown>;
         if (typeof entry.bestTime !== 'number' || !Number.isFinite(entry.bestTime) || entry.bestTime < 0 || entry.bestTime > level.durationSeconds
             || (entry.medal !== 'gold' && entry.medal !== 'silver' && entry.medal !== 'bronze')) continue;
-        result[level.id] = { medal: entry.medal, bestTime: entry.bestTime };
+        // Медаль соответствует действующим порогам уровня после изменения сложности.
+        result[level.id] = { medal: medalForVictory(entry.bestTime, level.medals), bestTime: entry.bestTime };
     }
     return result;
 }
