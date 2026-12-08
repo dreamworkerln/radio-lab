@@ -70,9 +70,9 @@
 .vtol-readouts strong{overflow-wrap:anywhere}
 .vtol-pid-readout{grid-template-columns:minmax(0,1fr) minmax(112px,140px)}
 .vtol-pid-readout dd{overflow-wrap:anywhere}
-.vtol-toolbar .vtol-control{flex:0 0 44px;width:44px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
-.vtol-toolbar .vtol-speed-label{width:auto;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-.vtol-toolbar .speed{width:76px;font-variant-numeric:tabular-nums}
+.vtol-toolbar .vtol-control,.vtol-chart-tools .vtol-control{flex:0 0 44px;width:44px;min-width:0;height:40px;min-height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.vtol-toolbar .vtol-speed-label,.vtol-chart-transport .vtol-speed-label{width:auto;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.vtol-toolbar .speed,.vtol-chart-transport .speed{width:76px;font-variant-numeric:tabular-nums}
 .vtol-timeline{padding:0 22px 10px;font-size:var(--rl-font-ui);font-variant-numeric:tabular-nums}
 .vtol-timeline label{display:block}
 .vtol-timeline input{display:block;width:100%;margin:8px 0 0;accent-color:#377cff}
@@ -83,7 +83,7 @@
 .vtol-panel>.vtol-display{margin:0 22px 12px}
 .vtol-record-status{min-height:20px;overflow-wrap:anywhere}
 .vtol-numeric{font-variant-numeric:tabular-nums}
-@media(max-width:480px){.vtol-panel-header{grid-template-columns:minmax(0,1fr);gap:4px}.vtol-status{min-height:20px;justify-content:flex-start;text-align:left}.vtol-timeline,.vtol-mode{padding-left:14px;padding-right:14px}.vtol-panel>.vtol-display{margin-left:14px;margin-right:14px}.vtol-toolbar{gap:6px}.vtol-toolbar .vtol-control{width:40px;flex-basis:40px}}
+@media(max-width:480px){.vtol-panel-header{grid-template-columns:minmax(0,1fr);gap:4px}.vtol-status{min-height:20px;justify-content:flex-start;text-align:left}.vtol-timeline,.vtol-mode{padding-left:14px;padding-right:14px}.vtol-panel>.vtol-display{margin-left:14px;margin-right:14px}.vtol-toolbar{gap:6px}.vtol-toolbar .vtol-control,.vtol-chart-tools .vtol-control{width:40px;flex-basis:40px}}
 
 .vtol-chart-tools{align-items:center;font-size:var(--rl-font-ui)}
 .vtol-chart-tools label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
@@ -155,3 +155,11 @@
 .vtol-win-medal[data-medal=gold]{color:#f3cf64}
 .vtol-win-medal[data-medal=silver]{color:#dce2e9}
 .vtol-win-medal[data-medal=bronze]{color:#dca57b}
+
+/* Дублированное управление использует тот же транспорт, что и основная панель. */
+.vtol-chart-transport{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%;padding-right:12px;border-right:1px solid #cfd9e6}
+.vtol-chart-tools .vtol-chart-transport .vtol-control{min-width:0;padding:0;height:40px;min-height:40px}
+.vtol-chart-tools .vtol-chart-transport .speed{width:76px}
+.vtol-chart-tools .vtol-control:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:740px){.vtol-chart-transport{flex-basis:100%;border-right:0;border-bottom:1px solid #cfd9e6;padding-right:0;padding-bottom:8px}}
+@media(max-width:480px){.vtol-chart-transport{gap:6px}.vtol-configurable-plot{scroll-margin-top:180px}}

@@ -335,7 +335,7 @@ test('configured impact limit permits contact recording and final result replay'
     const panel=page.getByRole('region',{name:'Учебный стенд Hovering'});
     await panel.getByRole('spinbutton',{name:'ki — значение'}).fill('10');
     await panel.locator('.vtol-toolbar').getByRole('combobox').selectOption('10');
-    await panel.getByRole('button',{name:'Запустить',exact:true}).click();
+    await panel.locator('.vtol-toolbar').getByRole('button',{name:'Запустить',exact:true}).click();
     await expect(panel.getByTestId('attempt-overlay')).toBeVisible();
     const result=await panel.getByTestId('attempt-overlay').textContent();
     await panel.getByRole('button',{name:'Flight Recorder',exact:true}).click();
@@ -394,4 +394,48 @@ test('campaign displays saved medal and clears only progress after confirmation'
     await page.getByRole('button',{name:'Сбросить прогресс'}).click();
     await expect(page.locator('[data-level-id="hovering-01"]')).toContainText('Не пройден');
     expect(await page.evaluate(()=>localStorage.getItem('radio-lab.vtol.hovering.v1'))).not.toBeNull();
+});
+
+
+test('sticky transport uses the same controls and state in Simulation and Replay', async ({page}) => {
+    await page.goto(path);
+    const panel=page.getByRole('region',{name:'Учебный стенд Hovering'});
+    const main=panel.locator('.vtol-toolbar');
+    const sticky=panel.getByRole('group',{name:'Управление у графиков'});
+    const time=panel.locator('.vtol-readouts strong').first();
+    await sticky.getByRole('combobox',{name:'Скорость'}).selectOption('2');
+    await expect(main.getByRole('combobox')).toHaveValue('2');
+    await sticky.getByRole('button',{name:'Запустить',exact:true}).click();
+    await expect(main.getByRole('button',{name:'Пауза',exact:true})).toBeEnabled();
+    await sticky.getByRole('button',{name:'Пауза',exact:true}).click();
+    await expect(main.getByRole('button',{name:'Продолжить',exact:true})).toBeEnabled();
+    await sticky.getByRole('button',{name:'Stop',exact:true}).click();
+    await expect(main.getByRole('button',{name:'Stop',exact:true})).toBeDisabled();
+    await expect(panel.getByTestId('level-result')).toContainText('STOP');
+    await sticky.getByRole('button',{name:'Сбросить',exact:true}).click();
+    await expect(time).toHaveText('0.00 с');
+    await panel.getByRole('button',{name:'Flight Recorder',exact:true}).click();
+    await expect(sticky.getByRole('button',{name:'В начало',exact:true})).toBeEnabled();
+    await sticky.getByRole('combobox',{name:'Скорость'}).selectOption('5');
+    await expect(main.getByRole('combobox')).toHaveValue('5');
+    await sticky.getByRole('button',{name:'В начало',exact:true}).click();
+    await expect(time).toHaveText('0.00 с');
+});
+
+test('finishing a synchronized plot drag clears selection rectangles on every graph', async ({page})=>{
+    await page.goto(path);
+    const charts=page.getByRole('region',{name:'Графики',exact:true});
+    const over=charts.locator('[data-plot-id="velocity"] .u-over');
+    await over.scrollIntoViewIfNeeded();
+    const box=await over.boundingBox();
+    await page.mouse.move(box.x+box.width*.25,box.y+box.height*.65);
+    await page.mouse.down();
+    await page.mouse.move(box.x+box.width*.7,box.y+box.height*.65,{steps:10});
+    await page.mouse.up();
+    await expect(charts.getByRole('checkbox',{name:'Auto Follow'})).not.toBeChecked();
+    await expect.poll(async()=>Number(await charts.getAttribute('data-x-min'))).toBeGreaterThan(0);
+    await expect.poll(async()=>Number(await charts.getAttribute('data-x-max'))).toBeLessThan(10);
+    await expect.poll(async()=>charts.locator('.u-select').evaluateAll(elements=>elements.every(el=>el.getBoundingClientRect().width<1||el.getBoundingClientRect().height<1))).toBe(true);
+    const min=await charts.getAttribute('data-x-min'),max=await charts.getAttribute('data-x-max');
+    await expect.poll(async()=>charts.locator('.vtol-plot-host').evaluateAll(hosts=>hosts.map(host=>[host.dataset.xMin,host.dataset.xMax]))).toEqual(Array.from({length:7},()=>[min,max]));
 });

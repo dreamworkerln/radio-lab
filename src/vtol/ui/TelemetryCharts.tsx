@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { buildTelemetryPlots } from '../recorder/Telemetry.ts';
@@ -34,7 +34,8 @@ function loadWindow(): number {
     } catch { return 10; }
 }
 
-export default function TelemetryCharts({ record, playheadTime, onSeek, geometry, impactLimit: levelImpactLimit }: {
+export default function TelemetryCharts({ record, playheadTime, onSeek, geometry, impactLimit: levelImpactLimit, transport }: {
+    readonly transport: ReactNode;
     readonly geometry: VerticalPlantConfig;
     readonly impactLimit: number;
     readonly record: HoveringRecord | null;
@@ -101,6 +102,23 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
         const instances: uPlot[] = [];
         const observers: ResizeObserver[] = [];
         const cleanup: (() => void)[] = [];
+        let clearFrame: number | null = null;
+        const clearSelections = () => {
+            for (const chart of instances) chart.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
+        };
+        const cancelPendingClear = () => {
+            if (clearFrame !== null) cancelAnimationFrame(clearFrame);
+            clearFrame = null;
+        };
+        // uPlot синхронизирует drag через мышиные события после pointerup.
+        // Повторная очистка на следующем кадре выполняется после всех обработчиков mouseup.
+        const clearAfterRelease = () => {
+            cancelPendingClear();
+            clearSelections();
+            clearFrame = requestAnimationFrame(() => { clearFrame = null; clearSelections(); });
+        };
+        window.addEventListener('mouseup', clearAfterRelease);
+        window.addEventListener('blur', clearAfterRelease);
         // Оси рамки и видимые нулевые оси контрастнее вспомогательной сетки.
         const drawCoordinateAxes = (plot: uPlot) => {
             const { left, top, width, height } = plot.bbox;
@@ -233,6 +251,8 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
             const down = (event: PointerEvent) => {
                 const { min, max } = plot.scales.x;
                 if (event.button !== 0 || min == null || max == null || max <= min) { origin = null; return; }
+                cancelPendingClear();
+                clearSelections();
                 const box = plot.over.getBoundingClientRect();
                 origin = { x: event.clientX, value: plot.posToVal(event.clientX - box.left, 'x'), range: { min, max }, width: box.width, dragged: false };
             };
@@ -243,12 +263,12 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                 setFollow(false);
             };
             const up = (event: PointerEvent) => {
-                if (origin === null) return;
+                if (origin === null) { clearAfterRelease(); return; }
                 const start = origin;
                 origin = null;
                 const a = start.value;
                 const b = Math.max(start.range.min, Math.min(start.range.max, a + (event.clientX - start.x) / Math.max(1, start.width) * (start.range.max - start.range.min)));
-                if (!Number.isFinite(a) || !Number.isFinite(b)) return;
+                if (!Number.isFinite(a) || !Number.isFinite(b)) { clearAfterRelease(); return; }
                 if (Math.abs(event.clientX - start.x) < 4 && !start.dragged) {
                     inputs.current.onSeek?.(b);
                 } else {
@@ -257,11 +277,12 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                     setManualRange({ min, max });
                     setFollow(false);
                 }
-                plot.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
+                clearAfterRelease();
             };
-            const cancel = () => { origin = null; };
+            const cancel = () => { origin = null; clearAfterRelease(); };
             const preventDoubleReset = (event: MouseEvent) => {
                 event.stopImmediatePropagation();
+                clearAfterRelease();
                 setFollow(true);
             };
             plot.over.addEventListener('pointerdown', down);
@@ -287,6 +308,9 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
         charts.current = instances;
         lastData.current = [];
         return () => {
+            window.removeEventListener('mouseup', clearAfterRelease);
+            window.removeEventListener('blur', clearAfterRelease);
+            cancelPendingClear();
             for (const remove of cleanup) remove();
             for (const observer of observers) observer.disconnect();
             for (const chart of instances) chart.destroy();
@@ -353,6 +377,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
     return <section className="vtol-telemetry" aria-label="Графики" data-x-min={range.min} data-x-max={range.max}>
         <h3>Графики</h3>
         <div className="vtol-telemetry-actions vtol-chart-tools">
+            <div className="vtol-chart-transport" role="group" aria-label="Управление у графиков">{transport}</div>
             <label className="vtol-follow"><input type="checkbox" checked={follow} onChange={event => {
                 if (!event.target.checked) setManualRange(range);
                 setFollow(event.target.checked);

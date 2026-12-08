@@ -371,6 +371,21 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         } catch (cause) { setRecordStatus('Экспорт не выполнен: ' + (cause instanceof Error ? cause.message : 'ошибка записи')); }
     }
 
+    // Одинаковые кнопки и обработчики для основной панели и панели графиков.
+    const transportControls = (includeSteps: boolean) => <>
+            <ControlButton icon={playing ? 'pause' : 'play'} label={playing ? 'Пауза' : inReplay ? 'Воспроизвести' : active ? 'Продолжить' : 'Запустить'}
+                disabled={!!error || (inReplay && selectedRecord.samples.length < 2)} onClick={playPause}/>
+            <ControlButton icon="stop" label="Stop" disabled={inReplay ? replayView.index === 0 && !playing : !active} onClick={stop}/>
+            <ControlButton icon={inReplay ? 'first' : 'reset'} label={inReplay ? 'В начало' : 'Сбросить'} onClick={reset}/>
+            {includeSteps && <>
+            <ControlButton icon="previous" label="Предыдущий отсчёт" disabled={!inReplay || replayView.index === 0} onClick={() => step(-1)}/>
+            <ControlButton icon="next" label="Следующий отсчёт" disabled={!inReplay || replayView.index >= selectedRecord.samples.length - 1} onClick={() => step(1)}/>
+            </>}
+            <label className="vtol-speed-label">Скорость <select className="speed" value={inReplay ? replayView.speed : state.clock.timeScale} onChange={event => changeSpeed(Number(event.target.value))}>
+                {REPLAY_SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}
+            </select></label>
+    </>;
+
     return <section className="lab vtol-panel" aria-label={"Учебный стенд " + demo.level.title}>
         <header className="vtol-panel-header">
             <div><h2>Campaign · {String(demo.level.number).padStart(2, '0')} · {demo.level.title}</h2><p>{demo.level.subtitle}</p></div>
@@ -432,15 +447,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
             </aside>
         </div>
         <div className="vtol-toolbar" aria-label="Управление">
-            <ControlButton icon={playing ? 'pause' : 'play'} label={playing ? 'Пауза' : inReplay ? 'Воспроизвести' : active ? 'Продолжить' : 'Запустить'}
-                disabled={!!error || (inReplay && selectedRecord.samples.length < 2)} onClick={playPause}/>
-            <ControlButton icon="stop" label="Stop" disabled={inReplay ? replayView.index === 0 && !playing : !active} onClick={stop}/>
-            <ControlButton icon={inReplay ? 'first' : 'reset'} label={inReplay ? 'В начало' : 'Сбросить'} onClick={reset}/>
-            <ControlButton icon="previous" label="Предыдущий отсчёт" disabled={!inReplay || replayView.index === 0} onClick={() => step(-1)}/>
-            <ControlButton icon="next" label="Следующий отсчёт" disabled={!inReplay || replayView.index >= selectedRecord.samples.length - 1} onClick={() => step(1)}/>
-            <label className="vtol-speed-label">Скорость <select className="speed" value={inReplay ? replayView.speed : state.clock.timeScale} onChange={event => changeSpeed(Number(event.target.value))}>
-                {REPLAY_SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}
-            </select></label>
+            {transportControls(true)}
         </div>
         <div className="vtol-timeline">
             <label><span>Время: {visible.clock.time.toFixed(2)} / {(inReplay ? selectedRecord.samples.at(-1)!.clock.time : demo.level.durationSeconds).toFixed(2)} с</span>
@@ -476,7 +483,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                 </label>
             </div>
             <p className="vtol-record-status" role="status">{recordStatus}</p>
-            <TelemetryCharts geometry={demo.config.plant} impactLimit={demo.level.failure.impactLimit} record={inReplay ? selectedRecord : liveRecord?.summary.id === recordId ? liveRecord : null}
+            <TelemetryCharts transport={transportControls(false)} geometry={demo.config.plant} impactLimit={demo.level.failure.impactLimit} record={inReplay ? selectedRecord : liveRecord?.summary.id === recordId ? liveRecord : null}
                 playheadTime={inReplay ? visible.clock.time : undefined} onSeek={inReplay ? seek : undefined}/>
         </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}
