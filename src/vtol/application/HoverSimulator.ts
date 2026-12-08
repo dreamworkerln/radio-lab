@@ -14,7 +14,7 @@ export function simulationConfig(level: LevelConfig): SimulationConfig {
         clock: Object.freeze({ dt: 0.01 }),
         plant: Object.freeze({ mass: HOVER_OBJECT_CONFIG.mass, gravity: HOVER_OBJECT_CONFIG.gravity, drag: HOVER_OBJECT_CONFIG.drag, radius: HOVER_OBJECT_CONFIG.radius, groundY: level.environment.groundY, contact: HOVER_OBJECT_CONFIG.contact }),
         initial: level.initial,
-        ...(level.axes.includes('hor') && level.horizontal ? { horizontal: Object.freeze({ centerX: level.horizontal.initialX, velocity: level.horizontal.initialVelocity }) } : {}),
+        ...((level.axes.length === 2) && level.horizontal ? { horizontal: Object.freeze({ centerX: level.horizontal.initialX, velocity: level.horizontal.initialVelocity }) } : {}),
         lidar: level.lidar,
     });
 }
@@ -22,7 +22,7 @@ export type RecordedObjective = HoldRules & { readonly id: string; readonly kind
 export function objectiveRules(level: LevelConfig, dt: number): RecordedObjective {
     return Object.freeze({ id: level.id, kind: level.objective.kind, tolerance: level.objective.tolerance,
         holdTicks: Math.round(level.objective.holdSeconds / dt), durationSeconds: level.durationSeconds,
-        ...(level.axes.includes('hor') && level.horizontal ? { horizontal: { target: level.horizontal.target, tolerance: level.horizontal.tolerance } } : {}) });
+        ...((level.axes.length === 2) && level.horizontal ? { horizontal: { target: level.horizontal.target, tolerance: level.horizontal.tolerance } } : {}) });
 }
 // Совместимые имена для первого уровня и существующих проверок.
 export const DEMO_CONFIG = simulationConfig(HOVERING_LEVEL);
@@ -98,8 +98,8 @@ export class HoverSimulator {
     private recordingStarted = false;
 
     constructor(level: LevelConfig, gains: PidGains = { kp: 0, ki: 0, kd: 0 }, horGains: PidGains = { kp: 0, ki: 0, kd: 0 }) {
-        if (level.axes.includes('hor') !== (level.horizontal !== undefined)
-            || (level.objective.kind === 'hold-position') !== level.axes.includes('hor')) throw new RangeError('Inconsistent level axes');
+        if ((level.axes.length === 2) !== (level.horizontal !== undefined)
+            || (level.objective.kind === 'hold-position') !== (level.axes.length === 2)) throw new RangeError('Inconsistent level axes');
         this.level = level;
         this.config = simulationConfig(level);
         this.rules = objectiveRules(level, this.config.clock.dt);

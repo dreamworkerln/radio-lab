@@ -33,13 +33,14 @@ export interface MedalRules {
 export interface HoldBand {
     readonly min: number;
     readonly max: number;
+    readonly horizontal?: { readonly min: number; readonly max: number };
 }
 export function holdBand(target: number, tolerance: number): HoldBand {
     return { min: target - tolerance, max: target + tolerance };
 }
 export function levelBand(level: LevelConfig): HoldBand | undefined {
     return level.scene.some(element => element.kind === 'hold-band' || element.kind === 'hold-zone')
-        ? holdBand(level.target, level.objective.tolerance) : undefined;
+        ? { ...holdBand(level.target, level.objective.tolerance), ...(level.horizontal ? { horizontal: holdBand(level.horizontal.target, level.horizontal.tolerance) } : {}) } : undefined;
 }
 
 /** Включительные границы допустимой высоты центра над опорой. */

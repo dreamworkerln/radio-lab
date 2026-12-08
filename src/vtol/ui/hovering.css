@@ -166,3 +166,18 @@
 
 .vtol-attempt-overlay[data-result=crashing]{background:transparent;justify-content:flex-start;padding-top:clamp(20px,12%,70px)}
 .vtol-attempt-overlay[data-result=crashing] strong{color:#ff8585}
+
+/* Двухосевая компоновка; одномерные уровни сохраняют прежние стили. */
+.vtol-layout.vtol-layout-horizontal{grid-template-columns:minmax(0,1fr)}
+.vtol-sidebar-horizontal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.vtol-copy-all{grid-column:1/-1;justify-self:end}
+.vtol-axis-readouts{padding:12px;color:#e3edf3;font-variant-numeric:tabular-nums}
+.vtol-axis-time{margin-bottom:8px;text-align:center}
+.vtol-axis-readouts table{width:100%;border-collapse:collapse;font-size:var(--rl-font-ui);text-align:right}
+.vtol-axis-readouts th,.vtol-axis-readouts td{padding:5px 10px;border-bottom:1px solid #344451}
+.vtol-axis-readouts th:first-child{text-align:left}
+.vtol-axis-switch{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.vtol-axis-switch [aria-pressed=true]{background:#e2ecfa;border-color:#377cff}
+.vtol-plots-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}
+.vtol-configurable-plot[hidden]{display:none}
+@media(max-width:740px){.vtol-sidebar-horizontal,.vtol-plots-two{grid-template-columns:minmax(0,1fr)}}

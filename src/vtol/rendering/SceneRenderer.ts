@@ -9,6 +9,7 @@ export interface SceneGeometry {
 export interface RenderState {
     readonly plant: { readonly centerY: number; readonly supported: boolean };
     readonly distances: readonly [number] | null;
+    readonly horizontal?: { readonly centerX: number };
 }
 
 export interface DisplayConfig {
@@ -78,7 +79,7 @@ export class SceneRenderer {
     }
 
     render(state: RenderState, frameSeconds: number, band?: HoldBand): void {
-        const target = { x: 0, y: state.plant.centerY };
+        const target = { x: state.horizontal?.centerX ?? 0, y: state.plant.centerY };
         if (!this.initialized) {
             this.camera.reset(target);
             this.initialized = true;
@@ -92,11 +93,12 @@ export class SceneRenderer {
             ctx.fillRect(0, 0, this.width, this.height);
             if (this.display.grid) this.drawGrid();
             this.drawGround();
-            if (band) this.drawHoldBand(band);
+            if (band) { if (band.horizontal) this.drawHoldZone(band); else this.drawHoldBand(band); }
             const center = this.camera.worldToScreen(target);
             const radius = this.geometry.radius * this.camera.config.pixelsPerMeter;
             this.drawSensor(center, state.distances, radius);
-            const inBand = band !== undefined && containsHeight(band, state.plant.centerY - this.geometry.groundY);
+            const inBand = band !== undefined && containsHeight(band, state.plant.centerY - this.geometry.groundY)
+                && (!band.horizontal || (state.horizontal !== undefined && containsHeight(band.horizontal, state.horizontal.centerX)));
             this.drawObject(center, radius, state.plant.supported, inBand);
         } finally {
             ctx.restore();
@@ -135,6 +137,30 @@ export class SceneRenderer {
                 ctx.setLineDash([]);
                 ctx.fillText(Number(height.toFixed(3)) + ' м', this.width - 10, Math.max(this.labelFontSize + 2, Math.min(this.height - 4, y - 5)));
             }
+        } finally { ctx.restore(); }
+    }
+
+    /** Прямоугольник допустимого положения центра, не геометрия контакта. */
+    private drawHoldZone(band: HoldBand): void {
+        if (!band.horizontal) return;
+        const upper = this.camera.worldToScreen({ x: band.horizontal.min, y: this.geometry.groundY + band.max });
+        const lower = this.camera.worldToScreen({ x: band.horizontal.max, y: this.geometry.groundY + band.min });
+        const ground = this.camera.worldToScreen({ x: 0, y: this.geometry.groundY }).y;
+        const ctx = this.ctx;
+        ctx.save();
+        try {
+            ctx.fillStyle = 'rgba(101,229,173,0.18)';
+            ctx.fillRect(upper.x, upper.y, lower.x - upper.x, lower.y - upper.y);
+            ctx.strokeStyle = '#65e5ad';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 4]);
+            this.line(upper, { x: lower.x, y: upper.y });
+            this.line({ x: lower.x, y: upper.y }, lower);
+            this.line(lower, { x: upper.x, y: lower.y });
+            this.line({ x: upper.x, y: lower.y }, upper);
+            ctx.setLineDash([]);
+            ctx.lineWidth = 3;
+            this.line({ x: upper.x, y: ground }, { x: lower.x, y: ground });
         } finally { ctx.restore(); }
     }
 

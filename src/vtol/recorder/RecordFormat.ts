@@ -67,7 +67,7 @@ export function decodeRecord(text: string): HoveringRecord {
     const level = campaignLevel(objective.id);
     requireValid(level && Array.isArray(metadata.axes) && metadata.axes.length === level.axes.length
         && metadata.axes.every((axis, i) => axis === level.axes[i]), 'Некорректный набор активных осей.');
-    const horizontal = level.axes.includes('hor');
+    const horizontal = (level.axes.length === 2);
     const horInitial = horizontal ? object(config.horizontal) : null;
     const horRules = horizontal ? object(objective.horizontal) : null;
     if (horizontal) {
@@ -230,7 +230,7 @@ export function encodeRecord(record: HoveringRecord): string {
 /** CSV сохраняет время снимка и отдельное время PID. Пропуски — пустые ячейки. */
 export function encodeCsv(record: HoveringRecord): string {
     requireValid(reason(record.summary.reason), 'Сначала завершите запись.');
-    const horizontal = record.metadata.axes.includes('hor');
+    const horizontal = (record.metadata.axes.length === 2);
     const header = 'tick,time_s,center_y_m,center_height_m,lidar_clearance_m,target_m,velocity_m_s,supported,force_n,time_scale,pid_time_s,pid_measured_height_m,error_m,integral_m_s,derivative_m_s,p_n,i_n,d_n,output_n,kp,ki,kd,raw_command_pct,limited_command_pct,actual_force_n,saturated,hold_seconds,hold_passed,acceleration_m_s2,attempt_outcome,crash_tick' + (horizontal ? ',center_x_m,target_x_m,velocity_x_m_s,acceleration_x_m_s2,force_x_n,pid_x_time_s,pid_measured_x_m,error_x_m,integral_x_m_s,derivative_x_m_s,p_x_n,i_x_n,d_x_n,output_x_n,kp_x,ki_x,kd_x,raw_command_x_pct,limited_command_x_pct,actual_force_x_n,saturated_x' : '');
     const rows = record.samples.map(sample => {
         const pid = sample.pid;

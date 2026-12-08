@@ -52,7 +52,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const jsonPath = await (await jsonPromise).path();
     const saved = JSON.parse(await readFile(jsonPath, 'utf8'));
     expect(saved.format).toBe('radio-lab.hovering');
-    expect(saved.version).toBe(7);
+    expect(saved.version).toBe(8);
     expect(saved.record.metadata.heightReference).toBe('center');
     expect(saved.record.metadata.lidarReference).toBe('hitbox-bottom');
     expect(saved.record.metadata.config.plant.gravity).toBe(10);
@@ -450,4 +450,16 @@ test('Landing opens from Campaign with its own initial height and objective',asy
     await expect(panel.getByTestId('height-readout')).toHaveText('10.000 м');
     await expect(panel.getByText(/Опустите ховер на высоту/)).toBeVisible();
     await expect(panel.getByText(/0,4–0,6/)).toBeVisible();
+});
+
+
+test('Platform exposes two axes and switches telemetry groups',async ({page})=>{
+    await page.goto(rootPath+'campaign/platform/');
+    const panel=page.getByRole('region',{name:'Учебный стенд Landing on Platform'});
+    await expect(panel.getByRole('group',{name:'Hor',exact:true})).toBeVisible();
+    await expect(panel.locator('[data-plot-id]')).toHaveCount(14);
+    await panel.getByRole('button',{name:'Hor',exact:true}).click();
+    await expect(panel.locator('[data-plot-id]:visible')).toHaveCount(7);
+    await panel.getByRole('button',{name:'Vert + Hor',exact:true}).click();
+    await expect(panel.locator('[data-plot-id]:visible')).toHaveCount(14);
 });

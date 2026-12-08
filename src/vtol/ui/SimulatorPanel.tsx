@@ -46,8 +46,8 @@ interface ReplaySession {
 }
 function recordedBand(record: HoveringRecord) {
     const rules = record.metadata.objective;
-    return record.metadata.scene === undefined || record.metadata.scene.some(element => element.kind === 'hold-band')
-        ? holdBand(record.metadata.target, rules.tolerance) : undefined;
+    return record.metadata.scene === undefined || record.metadata.scene.some(element => element.kind === 'hold-band' || element.kind === 'hold-zone')
+        ? { ...holdBand(record.metadata.target, rules.tolerance), ...(rules.horizontal ? { horizontal: holdBand(rules.horizontal.target, rules.horizontal.tolerance) } : {}) } : undefined;
 }
 interface ReplayView {
     readonly sample: HoveringDemoState;
@@ -121,6 +121,8 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
     const [preferences, setPreferences] = useState(loadPreferences);
     const [demo] = useState(() => new HoverSimulator(level, preferences.gains));
     const liveBand = levelBand(demo.level);
+    const horizontal = level.axes.length === 2;
+    const [horGains, setHorGains] = useState(() => demo.getHorGains());
     const [state, setState] = useState(() => demo.getState());
     const [error, setError] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
@@ -148,7 +150,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (!canvas || !ctx) { setError('Canvas 2D недоступен.'); return; }
-        const camera = new Camera({ pixelsPerMeter: 48, deadZonePixels: 36, followRate: 6, mode: 'smooth' });
+        const camera = new Camera({ pixelsPerMeter: horizontal ? 24 : 48, deadZonePixels: 36, followRate: 6, mode: 'smooth' });
         const renderer = new SceneRenderer(ctx, camera, demo.config.plant);
         renderer.setLabelFontSize(Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--rl-font-chart')));
         let uiElapsed = 0;
@@ -230,12 +232,19 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         setPreferences(previous => ({ ...previous, gains: next }));
         setCopyStatus('');
     }
+    function setHorGain(key: keyof PidGains, value: number) {
+        const before = demo.getHorGains();
+        if (!before || replayRef.current || !Number.isFinite(value) || value < 0 || value > GAIN_MAX || before[key] === value) return;
+        const next = { ...before, [key]: value };
+        demo.setHorGains(next); setHorGains(next); setCopyStatus('');
+    }
     const inReplay = selectedRecord !== null && replayView !== null;
     const visible = inReplay ? replayView.sample : state;
     const visibleGains = inReplay ? (visible.pid?.gains ?? (visible.crashTick !== null ? selectedRecord.samples[visible.crashTick]?.pid?.gains : undefined) ?? selectedRecord.metadata.initialGains) : gains;
-    async function copyGains() {
+    const visibleHorGains = inReplay ? (visible.horPid?.gains ?? (visible.crashTick !== null ? selectedRecord.samples[visible.crashTick]?.horPid?.gains : undefined) ?? selectedRecord.metadata.initialHorGains) : horGains;
+    async function copyGains(axis: 'vert' | 'hor' | 'both' = 'vert') {
         try {
-            await navigator.clipboard.writeText(JSON.stringify(visibleGains));
+            await navigator.clipboard.writeText(JSON.stringify(axis === 'both' ? { vert: visibleGains, hor: visibleHorGains } : axis === 'hor' ? visibleHorGains : visibleGains));
             setCopyStatus('Скопировано');
         } catch { setCopyStatus('Копирование недоступно'); }
     }
@@ -255,7 +264,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                 samples: same ? [...same.samples, ...delta.samples] : delta.samples,
                 events: same ? [...same.events, ...delta.events] : delta.events };
         });
-    }, [demo, recordId, sampleCount, endReason, state.clock.paused, state.clock.timeScale, gains]);
+    }, [demo, recordId, sampleCount, endReason, state.clock.paused, state.clock.timeScale, gains, horGains]);
     const active = demo.recorder.activeId !== null;
     const canReplay = !!record && record.reason !== null && !active;
     const status = inReplay ? (replayView.playing ? 'Replay · воспроизведение' : 'Replay · пауза')
@@ -265,6 +274,8 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
     const rules = inReplay ? selectedRecord.metadata.objective : demo.rules;
     const progress = visible.objective;
     const objectiveBand = holdBand(visible.target, rules.tolerance);
+    const xBand = rules.horizontal ? holdBand(rules.horizontal.target, rules.horizontal.tolerance) : null;
+    const actualHeight = visible.plant.centerY - (inReplay ? selectedRecord.metadata.config.plant.groundY : demo.config.plant.groundY);
     const formatObjectiveNumber = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 3 });
     const holdSeconds = rules.holdTicks * visible.clock.dt;
     const attemptSeconds = rules.durationSeconds;
@@ -395,8 +406,8 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
         <section className="vtol-objective" aria-label="Задание уровня">
             <div className="vtol-objective-description">
                 <h3>Задание</h3>
-                <p>{level.approach === 'lower' ? 'Опустите' : 'Поднимите'} ховер на высоту {formatObjectiveNumber(visible.target)} м и добейтесь {level.approach === 'lower' ? 'устойчивого удержания этой высоты' : 'устойчивого зависания'}, подобрав коэффициенты PID-регулятора.</p>
-                <p>Для прохождения уровня необходимо удерживать центр ховера внутри зелёного коридора ({formatObjectiveNumber(objectiveBand.min)}–{formatObjectiveNumber(objectiveBand.max)} м) в течение {formatObjectiveNumber(holdSeconds)} секунд подряд. При выходе из коридора таймер сбрасывается.</p>
+                {horizontal ? <p>Подберите коэффициенты Vert и Hor, переместите ховер к X = {formatObjectiveNumber(visible.targetX ?? 0)} м и опустите его на высоту {formatObjectiveNumber(visible.target)} м.</p> : <p>{level.approach === 'lower' ? 'Опустите' : 'Поднимите'} ховер на высоту {formatObjectiveNumber(visible.target)} м и добейтесь {level.approach === 'lower' ? 'устойчивого удержания этой высоты' : 'устойчивого зависания'}, подобрав коэффициенты PID-регулятора.</p>}
+                <p>Для прохождения уровня необходимо удерживать центр ховера внутри {xBand ? 'зелёного прямоугольника' : 'зелёного коридора'} ({xBand && <>X: {formatObjectiveNumber(xBand.min)}…{formatObjectiveNumber(xBand.max)} м; Y: </>}{formatObjectiveNumber(objectiveBand.min)}–{formatObjectiveNumber(objectiveBand.max)} м) в течение {formatObjectiveNumber(holdSeconds)} секунд подряд. При выходе из {xBand ? 'зоны' : 'коридора'} таймер сбрасывается.</p>
                 <p>Время на выполнение задания — {formatObjectiveNumber(attemptSeconds)} секунд.</p>
             </div>
             <div className="vtol-objective-progress">
@@ -405,47 +416,63 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                 {medalRules && <div className="vtol-medal-targets" aria-label="Условия получения медалей"><span data-medal="gold">Золото ≤ {formatObjectiveNumber(medalRules.goldSeconds)} с</span><span data-medal="silver">Серебро ≤ {formatObjectiveNumber(medalRules.silverSeconds)} с</span><span data-medal="bronze">Бронза ≤ {formatObjectiveNumber(attemptSeconds)} с</span></div>}
             </div>
         </section>
-        <div className="vtol-layout">
+        <div className={'vtol-layout' + (horizontal ? ' vtol-layout-horizontal' : '')}>
             <div className="vtol-stage">
                 <div className="vtol-scene-view">
                     <canvas ref={canvasRef} aria-label="Учебный объект над ровной поверхностью"/>
                     {crashing && <AttemptResultOverlay outcome="crashing"/>}
                     {outcome && outcome !== 'stopped' && <AttemptResultOverlay outcome={outcome} medal={medal}/>}
                 </div>
-                <div className="vtol-readouts">
+                {horizontal ? <div className="vtol-axis-readouts"><div className="vtol-axis-time">Время: <strong>{visible.clock.time.toFixed(2)} с</strong></div><table><thead><tr><th>Величина</th><th>Vert (Y)</th><th>Hor (X)</th></tr></thead><tbody>
+                    {[
+                        ['Координата, м',actualHeight.toFixed(3),visible.horizontal?.centerX.toFixed(3)],
+                        ['Цель, м',visible.target.toFixed(3),visible.targetX?.toFixed(3)],
+                        ['Ошибка, м',visible.pid?.state.error.toFixed(3),visible.horPid?.state.error.toFixed(3)],
+                        ['Скорость, м/с',visible.plant.velocity.toFixed(2),visible.horizontal?.velocity.toFixed(2)],
+                        ['Ускорение, м/с²',visible.acceleration.toFixed(2),visible.horAcceleration?.toFixed(2)],
+                        ['Усилие, Н',visible.force.toFixed(3),visible.horizontal?.force.toFixed(3)],
+                        ['Command, %',visible.pid?.actuation.command.toFixed(1),visible.horPid?.actuation.command.toFixed(1)]
+                    ].map(([label,y,x])=><tr key={label}><th>{label}</th><td>{y ?? '—'}</td><td>{x ?? '—'}</td></tr>)}
+                </tbody></table></div> : <div className="vtol-readouts">
                     <div><span>Время</span><strong>{visible.clock.time.toFixed(2)} с</strong></div>
                     <div><span>Высота центра</span><strong data-testid="height-readout">{(visible.plant.centerY - (inReplay ? selectedRecord.metadata.config.plant.groundY : demo.config.plant.groundY)).toFixed(3)} м</strong></div>
                     <div><span>Скорость Y</span><strong>{visible.plant.velocity.toFixed(2)} м/с</strong></div>
                     <div><span>Ускорение Y</span><strong data-testid="acceleration-readout">{visible.acceleration === undefined ? '—' : visible.acceleration.toFixed(2) + ' м/с²'}</strong></div>
-                </div>
+                </div>}
             </div>
-            <aside className="vtol-sidebar">
-                <fieldset className="vtol-vert">
-                    <legend>Vert</legend>
-                    <button className="secondary-button vtol-copy-pid" type="button" onClick={copyGains}>Copy PID</button>
+            <aside className={'vtol-sidebar' + (horizontal ? ' vtol-sidebar-horizontal' : '')}>
+                {(horizontal ? ['vert','hor'] as const : ['vert'] as const).map(axis => {
+                    const axisGains = axis === 'vert' ? visibleGains : visibleHorGains ?? DEFAULT_GAINS;
+                    const axisPid = axis === 'vert' ? visible.pid : visible.horPid;
+                    const edit = axis === 'vert' ? setGain : setHorGain;
+                    const prefix = axis === 'hor' ? 'Hor ' : '';
+                    return <fieldset className="vtol-vert" key={axis}>
+                    <legend>{axis === 'vert' ? 'Vert' : 'Hor'}</legend>
+                    <button className="secondary-button vtol-copy-pid" type="button" onClick={()=>void copyGains(axis)}>Copy PID</button>
                     {(['kp', 'ki', 'kd'] as const).map(key => <label key={key} className="vtol-gain">
                         <span>{key === 'kp' ? 'Kp' : key === 'ki' ? 'Ki' : 'Kd'}</span>
-                        <input type="range" min={0} max={GAIN_MAX} step={0.1} value={visibleGains[key]} disabled={inReplay || visible.crashTick !== null}
-                            aria-label={key + ' — ползунок'} onChange={event => setGain(key, event.target.valueAsNumber)}/>
-                        <GainNumberInput name={key + ' — значение'} value={visibleGains[key]} disabled={inReplay || visible.crashTick !== null}
-                            onValue={value => setGain(key, value)}/>
+                        <input type="range" min={0} max={GAIN_MAX} step={0.1} value={axisGains[key]} disabled={inReplay || visible.crashTick !== null}
+                            aria-label={prefix + key + ' — ползунок'} onChange={event => edit(key, event.target.valueAsNumber)}/>
+                        <GainNumberInput name={prefix + key + ' — значение'} value={axisGains[key]} disabled={inReplay || visible.crashTick !== null}
+                            onValue={value => edit(key, value)}/>
                     </label>)}
                     <p className="vtol-muted">Коэффициенты применяются на следующем шаге модели. В Replay показаны коэффициенты последнего записанного шага.</p>
                     <dl className="vtol-pid-readout">
-                        <dt>Задание</dt><dd>{visible.target.toFixed(3)} м</dd>
-                        <dt>Ошибка</dt><dd>{visible.pid ? visible.pid.state.error.toFixed(3) + ' м' : '—'}</dd>
+                        <dt>Задание</dt><dd>{(axis === 'vert' ? visible.target : visible.targetX ?? 0).toFixed(3)} м</dd>
+                        <dt>Ошибка</dt><dd>{axisPid ? axisPid.state.error.toFixed(3) + ' м' : '—'}</dd>
                         {(['p', 'i', 'd', 'output'] as const).map(key => <div key={key}>
                             <dt>{key === 'output' ? 'Выход PID' : key.toUpperCase()}</dt>
-                            <dd>{visible.pid ? visible.pid.state[key].toFixed(3) + ' Н' : '—'}</dd>
+                            <dd>{axisPid ? axisPid.state[key].toFixed(3) + ' Н' : '—'}</dd>
                         </div>)}
-                        <dt>Raw Command</dt><dd>{visible.pid?.actuation ? visible.pid.actuation.rawCommand.toFixed(1) + ' %' : '—'}</dd>
-                        <dt>Limited Command</dt><dd data-testid="limited-command">{visible.pid?.actuation ? visible.pid.actuation.command.toFixed(1) + ' %' : '—'}</dd>
-                        <dt>Actual Force</dt><dd data-testid="actual-force">{visible.pid?.actuation ? visible.pid.actuation.actualForce.toFixed(3) + ' Н' : '—'}</dd>
-                        <dt>Насыщение</dt><dd className={visible.pid?.actuation?.saturated ? 'vtol-sat-active' : ''} data-testid="saturation">{visible.pid?.actuation ? (visible.pid.actuation.saturated ? 'SAT' : 'Нет') : '—'}</dd>
+                        <dt>Raw Command</dt><dd>{axisPid?.actuation ? axisPid.actuation.rawCommand.toFixed(1) + ' %' : '—'}</dd>
+                        <dt>Limited Command</dt><dd data-testid={prefix + "limited-command"}>{axisPid?.actuation ? axisPid.actuation.command.toFixed(1) + ' %' : '—'}</dd>
+                        <dt>Actual Force</dt><dd data-testid={prefix + "actual-force"}>{axisPid?.actuation ? axisPid.actuation.actualForce.toFixed(3) + ' Н' : '—'}</dd>
+                        <dt>Насыщение</dt><dd className={axisPid?.actuation?.saturated ? 'vtol-sat-active' : ''} data-testid={prefix + "saturation"}>{axisPid?.actuation ? (axisPid.actuation.saturated ? 'SAT' : 'Нет') : '—'}</dd>
                     </dl>
-                    <p className="vtol-muted">PID · начало шага: <span className="vtol-numeric">{visible.pid ? visible.pid.time.toFixed(2) + ' с' : '—'}</span></p>
+                    <p className="vtol-muted">PID · начало шага: <span className="vtol-numeric">{axisPid ? axisPid.time.toFixed(2) + ' с' : '—'}</span></p>
                     <p className="vtol-copy-status" role="status">{copyStatus}</p>
-                </fieldset>
+                </fieldset>})}
+                {horizontal && <button className="secondary-button vtol-copy-all" type="button" onClick={()=>void copyGains('both')}>Copy All PID</button>}
             </aside>
         </div>
         <div className="vtol-toolbar" aria-label="Управление">
@@ -485,7 +512,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                 </label>
             </div>
             <p className="vtol-record-status" role="status">{recordStatus}</p>
-            <TelemetryCharts transport={transportControls(false)} geometry={demo.config.plant} impactLimit={demo.destructionEnabled ? demo.level.failure.impactLimit : null} record={inReplay ? selectedRecord : liveRecord?.summary.id === recordId ? liveRecord : null}
+            <TelemetryCharts horizontal={horizontal} transport={transportControls(false)} geometry={demo.config.plant} impactLimit={demo.destructionEnabled ? demo.level.failure.impactLimit : null} record={inReplay ? selectedRecord : liveRecord?.summary.id === recordId ? liveRecord : null}
                 playheadTime={inReplay ? visible.clock.time : undefined} onSeek={inReplay ? seek : undefined}/>
         </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}

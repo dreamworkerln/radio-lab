@@ -11,6 +11,7 @@ import { DEMO_CONFIG, type HoveringDemoState, type RecordingMetadata } from '../
 
 export type HoveringRecord = ExperimentRecord<HoveringDemoState, RecordingMetadata>;
 const EMPTY_PLOTS = buildTelemetryPlots([], DEMO_CONFIG.plant);
+const PLANAR_PLOTS = buildTelemetryPlots([], DEMO_CONFIG.plant, true);
 const COMMAND_LIMITS = [-100, 100] as const;
 const COMMAND_REFERENCE_RANGE = { min: -110, max: 110 };
 const WINDOW_KEY = 'radio-lab.vtol.plot-window.v1';
@@ -20,9 +21,9 @@ function loadPlotPreferences() {
     try {
         const stored = localStorage.getItem(PLOT_KEY);
         const value = stored === null ? migrateLegacyPlotPreferences(JSON.parse(localStorage.getItem(LEGACY_PLOT_KEY) ?? 'null')) : JSON.parse(stored);
-        return normalizePlotPreferences(value, EMPTY_PLOTS);
+        return normalizePlotPreferences(value, PLANAR_PLOTS);
     }
-    catch { return normalizePlotPreferences(null, EMPTY_PLOTS); }
+    catch { return normalizePlotPreferences(null, PLANAR_PLOTS); }
 }
 const eventLabels: Record<EventKind, string> = {
     start: 'Запуск', pause: 'Пауза', resume: 'Продолжение', settings: 'Изменение настроек', crash: 'CRASHED · превышен порог ускорения', finish: 'Завершение',
@@ -34,8 +35,9 @@ function loadWindow(): number {
     } catch { return 10; }
 }
 
-export default function TelemetryCharts({ record, playheadTime, onSeek, geometry, impactLimit: levelImpactLimit, transport }: {
+export default function TelemetryCharts({ record, playheadTime, onSeek, geometry, impactLimit: levelImpactLimit, transport, horizontal = false }: {
     readonly transport: ReactNode;
+    readonly horizontal?: boolean;
     readonly geometry: VerticalPlantConfig;
     readonly impactLimit: number | null;
     readonly record: HoveringRecord | null;
@@ -43,15 +45,17 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
     readonly onSeek?: (time: number) => void;
 }) {
     const syncKey = useId();
+    const emptyPlots = horizontal ? PLANAR_PLOTS : EMPTY_PLOTS;
+    const [axisView, setAxisView] = useState<'vert' | 'hor' | 'both'>('both');
     const charts = useRef<uPlot[]>([]);
     // uPlot 1.6.32 вызывает scale.range даже при явном setScale на пустых данных.
     // Диапазон принадлежит GUI, библиотека получает отдельные объекты/массивы.
-    const desiredRanges = useRef(EMPTY_PLOTS.map(() => ({ x: { min: 0, max: 10 }, y: { min: -1, max: 1 } })));
+    const desiredRanges = useRef(emptyPlots.map(() => ({ x: { min: 0, max: 10 }, y: { min: -1, max: 1 } })));
     const hosts = useRef<(HTMLDivElement | null)[]>([]);
     const [seconds, setSeconds] = useState(loadWindow);
     const [preferences, setPreferences] = useState(loadPlotPreferences);
     const preferencesRef = useRef(preferences);
-    const autoRanges = useRef(EMPTY_PLOTS.map(() => new AutoYRange()));
+    const autoRanges = useRef(emptyPlots.map(() => new AutoYRange()));
     const previousWindow = useRef<PlotRange | null>(null);
     const [openPlot, setOpenPlot] = useState<string | null>(null);
     const heightDrag = useRef<{ id: string; pointer: number; start: number; height: number } | null>(null);
@@ -65,7 +69,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
     }, []);
     const [follow, setFollow] = useState(true);
     const [manualRange, setManualRange] = useState<PlotRange>({ min: 0, max: 10 });
-    const definitions = useMemo(() => buildTelemetryPlots(record?.samples ?? [], record?.metadata.config.plant ?? geometry), [record, geometry]);
+    const definitions = useMemo(() => buildTelemetryPlots(record?.samples ?? [], record?.metadata.config.plant ?? geometry, horizontal), [record, geometry, horizontal]);
     const first = record?.samples[0]?.clock.time ?? 0;
     const last = record?.samples.at(-1)?.clock.time ?? first;
     const inReplay = onSeek !== undefined;
@@ -185,7 +189,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
             } finally { ctx.restore(); }
         };
 
-        EMPTY_PLOTS.forEach((definition, index) => {
+        emptyPlots.forEach((definition, index) => {
             const host = hosts.current[index];
             if (!host) return;
             const chartFontSize = Number.parseFloat(getComputedStyle(host).getPropertyValue('--rl-font-chart')) || 15;
@@ -202,8 +206,8 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                 }
             };
             const drawLimits = (self: uPlot) => {
-                const acceleration = definition.id === 'acceleration';
-                if (definition.id !== 'command' && !acceleration) return;
+                const acceleration = definition.id === 'acceleration' && !horizontal;
+                if (!definition.id.endsWith('command') && !acceleration) return;
                 const threshold = inputs.current.impactLimit;
                 const limits = acceleration ? (threshold === null ? [] : [-threshold, threshold]) : COMMAND_LIMITS;
                 const { min, max } = self.scales.y;
@@ -328,7 +332,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
             charts.current = [];
             lastData.current = [];
         };
-    }, [syncKey, updatePlot]);
+    }, [syncKey, updatePlot, emptyPlots, horizontal]);
 
     useEffect(() => {
         inputs.current = { eventTimes, crashTimes, playheadTime, onSeek, first, last, impactLimit };
@@ -349,7 +353,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                 autoRanges.current[index].reset();
             } else {
                 const candidate = visibleYRange(data, range, pref.visible);
-                y = autoRanges.current[index].update(definitions[index].id === 'command'
+                y = autoRanges.current[index].update(definitions[index].id.endsWith('command')
                     ? includeReferenceRange(candidate, COMMAND_REFERENCE_RANGE) : candidate, now);
             }
             const desired = desiredRanges.current[index];
@@ -401,10 +405,12 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
             <button type="button" className="secondary-button" onClick={() => pan(1)}>Позднее →</button>
             <button type="button" className="secondary-button" onClick={full}>Full</button>
         </div>
-        {EMPTY_PLOTS.map((definition, index) => {
+        {horizontal && <div className="vtol-axis-switch" role="group" aria-label="Оси графиков">{(['vert','hor','both'] as const).map(mode => <button key={mode} type="button" className="secondary-button" aria-pressed={axisView === mode} onClick={() => {setAxisView(mode);setOpenPlot(null);}}>{mode === 'vert' ? 'Vert' : mode === 'hor' ? 'Hor' : 'Vert + Hor'}</button>)}</div>}
+        <div className={horizontal && axisView === 'both' ? 'vtol-plots-two' : 'vtol-plots-single'}>
+        {emptyPlots.map((definition, index) => {
             const pref = preferences[definition.id];
             const open = openPlot === definition.id && !pref.collapsed;
-            return <article className="vtol-plot vtol-configurable-plot" key={definition.id} data-plot-id={definition.id}
+            return <article className="vtol-plot vtol-configurable-plot" key={definition.id} data-plot-id={definition.id} hidden={horizontal && axisView !== 'both' && (definition.id.startsWith('hor-') !== (axisView === 'hor'))}
                 data-height={pref.height} data-y-mode={pref.mode}>
                 <header className="vtol-plot-header">
                     <strong>{definition.title}</strong>
@@ -443,12 +449,13 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                     onChange={patch => updatePlot(definition.id, patch)} onClose={() => setOpenPlot(null)}/>}
             </article>;
         })}
+        </div>
         <details className="vtol-plot">
             <summary>События ({record?.events.length ?? 0})</summary>
             <ol className="vtol-event-list">
                 {(record?.events ?? []).map((event, index) => <li key={index}>{event.time.toFixed(3)} с · {eventLabels[event.kind]}</li>)}
             </ol>
         </details>
-        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события, красным — разрушение; горизонтальные линии Command обозначают пределы ±100%, {impactLimit === null ? 'разрушение при ударе отключено, порог ускорения не отображается.' : 'а линии ускорения — порог удара, если он попадает в диапазон оси Y.'} {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
+        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события, красным — разрушение; горизонтальные линии Command обозначают пределы ±100%, {impactLimit === null ? 'разрушение при ударе отключено.' : horizontal ? 'порог разрушения определяется модулем полного ускорения при контакте.' : 'а линии ускорения — порог удара, если он попадает в диапазон оси Y.'} {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
     </section>;
 }

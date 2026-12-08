@@ -17,8 +17,8 @@ test('medals include exact boundaries and use model time', () => {
     }
     assert.throws(()=>medalForVictory(NaN,rules),RangeError);
 });
-test('campaign contains two levels; progress keeps the best result', () => {
-    assert.deepEqual(CAMPAIGN_LEVELS.map(level=>level.id),['hovering-01','landing-02']);
+test('campaign contains three levels; progress keeps the best result', () => {
+    assert.deepEqual(CAMPAIGN_LEVELS.map(level=>level.id),['hovering-01','landing-02','platform-03']);
     let progress=withVictory({},HOVERING_LEVEL,15);
     assert.deepEqual(progress[HOVERING_LEVEL.id],{medal:'bronze',bestTime:15});
     progress=withVictory(progress,HOVERING_LEVEL,14);
@@ -45,7 +45,7 @@ test('Landing reuses the scalar hold objective with inclusive boundaries',()=>{
     assert.deepEqual(observeHold(entered,511,0.601,0.5,rules),EMPTY_HOLD);
 });
 
-test('Landing has independent progress and a V7 recording on the shared model',()=>{
+test('Landing has independent progress and a V8 recording on the shared model',()=>{
     const demo=new HoverSimulator(LANDING_LEVEL);
     const initial=demo.getState();
     assert.equal(initial.plant.centerY,10);
