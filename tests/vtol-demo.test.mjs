@@ -6,6 +6,8 @@ const dt = DEMO_CONFIG.clock.dt;
 
 test('zero gains leave the stationary object on its support; model time is bounded', () => {
     const demo = new HoveringDemo();
+    assert.equal(demo.getState().target, 10);
+    assert.deepEqual(demo.getGains(), { kp: 0, ki: 0, kd: 0 });
     assert.equal(demo.getState().distances, null);
     assert.equal(demo.getState().pid, null);
     demo.update(dt);
@@ -24,7 +26,7 @@ test('zero gains leave the stationary object on its support; model time is bound
 });
 
 test('PID samples correspond to the start of the fixed model step', () => {
-    const demo = new HoveringDemo({ kp: 10, ki: 0, kd: 0 });
+    const demo = new HoveringDemo({ kp: 1, ki: 0, kd: 0 });
     demo.setPaused(false);
     demo.update(dt);
     const first = demo.getState();
@@ -75,7 +77,7 @@ test('stationary educational stand records the bounded effect separately from th
     demo.setPaused(false);
     demo.update(dt);
     const sample = demo.getState();
-    assert.equal(sample.pid.state.output, 100);
+    assert.equal(sample.pid.state.output, 100 * DEMO_TARGET);
     assert.equal(sample.pid.actuation.command, 100);
     assert.equal(sample.pid.actuation.saturated, true);
     assert.equal(sample.force, sample.pid.actuation.actualForce);

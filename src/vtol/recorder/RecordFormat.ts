@@ -45,7 +45,7 @@ export function decodeRecord(text: string): HoveringRecord {
     const config = object(metadata.config);
     const clockConfig = object(config.clock);
     const plant = object(config.plant);
-    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 8 && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && metadata.target === 1,
+    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 8 && plant.drag === 0.1 && plant.radius === 0.5 && plant.groundY === 0 && (metadata.target === 1 || (modern && metadata.target === 10)),
         'Неподдерживаемая конфигурация учебного стенда.');
     requireValid(modern ? metadata.actuatorMaxForce === 12 : metadata.actuatorMaxForce === undefined, 'Некорректный номинал исполнительного механизма.');
     gains(metadata.initialGains);

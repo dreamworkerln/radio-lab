@@ -9,7 +9,7 @@ export const DEMO_CONFIG = Object.freeze({
     plant: Object.freeze({ mass: 1, gravity: 8, drag: 0.1, radius: 0.5, groundY: 0 }),
 });
 export const DEMO_MAX_FORCE = 1.5 * DEMO_CONFIG.plant.mass * DEMO_CONFIG.plant.gravity;
-export const DEMO_TARGET = 1;
+export const DEMO_TARGET = 10;
 export const DEMO_DURATION_SECONDS = 20;
 const DEMO_TICKS = Math.round(DEMO_DURATION_SECONDS / DEMO_CONFIG.clock.dt);
 

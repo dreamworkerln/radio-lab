@@ -26,10 +26,7 @@ function loadPreferences(): { display: DisplayConfig; gains: PidGains } {
         }
         const opacity = stored?.display?.rayOpacity;
         if (typeof opacity === 'number' && opacity >= 0 && opacity <= 1) display.rayOpacity = opacity;
-        for (const key of ['kp', 'ki', 'kd'] as const) {
-            const value = stored?.gains?.[key];
-            if (typeof value === 'number' && value >= 0 && value <= GAIN_MAX) gains[key] = value;
-        }
+        // Новый сеанс всегда начинается с нулевых коэффициентов.
         return { display, gains };
     } catch { return { display: DEFAULT_DISPLAY, gains: DEFAULT_GAINS }; }
 }
@@ -158,7 +155,7 @@ export default function HoveringPanel() {
     useEffect(() => {
         runtime.current?.renderer.setDisplay(display);
         if (replayRef.current) refreshReplay();
-        try { localStorage.setItem(PREFS_KEY, JSON.stringify(preferences)); } catch { /* Хранилище недоступно. */ }
+        try { localStorage.setItem(PREFS_KEY, JSON.stringify({ display })); } catch { /* Хранилище недоступно. */ }
     }, [display, preferences, refreshReplay]);
 
     function setDisplay<K extends keyof DisplayConfig>(key: K, value: DisplayConfig[K]) {

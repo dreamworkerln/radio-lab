@@ -84,10 +84,16 @@ test('V2 preserves bounded actuator telemetry and V1 does not invent it', () => 
     const record = demo.recorder.read(demo.recorder.list()[0].id);
     const text = encodeRecord(record);
     assert.equal(JSON.parse(text).version, RECORD_VERSION);
+    assert.equal(record.metadata.target, 10);
     assert.deepEqual(decodeRecord(text), JSON.parse(JSON.stringify(record)));
     const invalid = JSON.parse(text);
     invalid.record.samples[1].pid.actuation.command = 101;
     assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
+    // Старый V2 с целью 1 м сохраняет исходные записанные данные.
+    const legacyV2 = JSON.parse(text);
+    legacyV2.record.metadata.target = 1;
+    for (const sample of legacyV2.record.samples) sample.target = 1;
+    assert.equal(decodeRecord(JSON.stringify(legacyV2)).metadata.target, 1);
     const old = encodeRecord(fixture());
     assert.equal(JSON.parse(old).version,1);
     assert.equal(decodeRecord(old).samples[1].pid.actuation,undefined);

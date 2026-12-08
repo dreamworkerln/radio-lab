@@ -49,6 +49,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const saved = JSON.parse(await readFile(jsonPath, 'utf8'));
     expect(saved.format).toBe('radio-lab.hovering');
     expect(saved.version).toBe(2);
+    expect(saved.record.metadata.target).toBe(10);
     expect(saved.record.samples[1].pid.actuation).toEqual({rawCommand:0,command:0,actualForce:0,saturated:false});
     expect(saved.record.summary.reason).toBe('stopped');
     expect(saved.record.samples.length).toBeGreaterThan(1);
@@ -108,7 +109,17 @@ test('mobile layout and display preferences survive reload', async ({ page }) =>
     const grid = panel.getByRole('checkbox', { name: 'Сетка', exact: true });
     await expect(grid).toBeChecked();
     await grid.uncheck();
+    for (const key of ['kp', 'ki', 'kd']) {
+        const field = panel.getByRole('spinbutton', { name: key + ' — значение' });
+        await field.fill('2');
+        await expect(field).toHaveValue('2');
+    }
     await page.reload();
+    for (const key of ['kp', 'ki', 'kd']) {
+        await expect(panel.getByRole('spinbutton', { name: key + ' — значение' })).toHaveValue('0');
+        await expect(panel.getByRole('slider', { name: key + ' — ползунок' })).toHaveValue('0');
+    }
+    await expect(panel.locator('.vtol-pid-readout')).toContainText('10.00 м');
     await panel.locator('.vtol-display summary').click();
     await expect(grid).not.toBeChecked();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
