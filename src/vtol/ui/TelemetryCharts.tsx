@@ -37,7 +37,7 @@ function loadWindow(): number {
 export default function TelemetryCharts({ record, playheadTime, onSeek, geometry, impactLimit: levelImpactLimit, transport }: {
     readonly transport: ReactNode;
     readonly geometry: VerticalPlantConfig;
-    readonly impactLimit: number;
+    readonly impactLimit: number | null;
     readonly record: HoveringRecord | null;
     readonly playheadTime?: number;
     readonly onSeek?: (time: number) => void;
@@ -72,7 +72,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
     const range = follow ? rollingWindow(playheadTime ?? last, seconds, first) : manualRange;
     const eventTimes = useMemo(() => [...new Set((record?.events ?? []).filter(event => event.kind === 'settings'
         || event.kind === 'pause' || event.kind === 'resume').map(event => event.time))], [record]);
-    const impactLimit = record ? record.metadata.impactLimit : levelImpactLimit;
+    const impactLimit = record ? (record.metadata.destructionEnabled ? record.metadata.impactLimit : null) : levelImpactLimit;
     const inputs = useRef({ eventTimes, playheadTime, onSeek, first, last, impactLimit });
     const lastData = useRef<readonly unknown[]>([]);
 
@@ -194,7 +194,7 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                 const acceleration = definition.id === 'acceleration';
                 if (definition.id !== 'command' && !acceleration) return;
                 const threshold = inputs.current.impactLimit;
-                const limits = acceleration ? (threshold === undefined ? [] : [-threshold, threshold]) : COMMAND_LIMITS;
+                const limits = acceleration ? (threshold === null ? [] : [-threshold, threshold]) : COMMAND_LIMITS;
                 const { min, max } = self.scales.y;
                 const { left, top, width, height } = self.bbox;
                 if (min == null || max == null || height <= 0 || width <= 0) return;
@@ -438,6 +438,6 @@ export default function TelemetryCharts({ record, playheadTime, onSeek, geometry
                 {(record?.events ?? []).map((event, index) => <li key={index}>{event.time.toFixed(3)} с · {eventLabels[event.kind]}</li>)}
             </ol>
         </details>
-        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события; горизонтальные линии Command обозначают пределы ±100%, а линии ускорения — порог удара, если он попадает в диапазон оси Y. {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
+        <p>Выделение интервала отключает Auto Follow. Вертикальным пунктиром отмечены события; горизонтальные линии Command обозначают пределы ±100%, {impactLimit === null ? 'разрушение при ударе отключено, порог ускорения не отображается.' : 'а линии ускорения — порог удара, если он попадает в диапазон оси Y.'} {inReplay && 'Щелчок по графику перематывает запись; синяя линия обозначает текущий отсчёт.'}</p>
     </section>;
 }

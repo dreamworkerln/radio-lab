@@ -1,3 +1,5 @@
+import { ContactModel, DEFAULT_CONTACT_CONFIG, type ContactConfig } from './ContactModel.ts';
+
 /** Параметры одномерного учебного объекта над плоской опорой. */
 export interface VerticalPlantConfig {
     readonly mass: number; // кг
@@ -5,6 +7,7 @@ export interface VerticalPlantConfig {
     readonly drag: number; // кг/м, квадратичное сопротивление
     readonly radius: number; // м
     readonly groundY: number; // м
+    readonly contact?: ContactConfig;
 }
 
 export interface VerticalInitialState {
@@ -23,6 +26,7 @@ export class VerticalPlant {
     readonly config: Readonly<VerticalPlantConfig>;
     private state: VerticalPlantState;
     private readonly initial: Readonly<VerticalInitialState>;
+    private readonly contact: ContactModel;
 
     constructor(config: VerticalPlantConfig, initial: VerticalInitialState = { centerHeight: config.radius, velocity: 0 }) {
         const { mass, gravity, drag, radius, groundY } = config;
@@ -31,7 +35,8 @@ export class VerticalPlant {
             || !Number.isFinite(groundY + radius)) {
             throw new RangeError('Invalid vertical plant configuration');
         }
-        this.config = Object.freeze({ ...config });
+        this.contact = new ContactModel(config.contact ?? DEFAULT_CONTACT_CONFIG);
+        this.config = Object.freeze({ ...config, contact: this.contact.config });
         if (!Number.isFinite(initial.centerHeight) || initial.centerHeight < radius || !Number.isFinite(groundY + initial.centerHeight)
             || !Number.isFinite(initial.velocity) || (initial.centerHeight === radius && initial.velocity < 0)) {
             throw new RangeError('Invalid initial state');
@@ -44,7 +49,7 @@ export class VerticalPlant {
         return {
             centerY: this.config.groundY + this.initial.centerHeight,
             velocity: this.initial.velocity,
-            supported: this.initial.centerHeight === this.config.radius && this.initial.velocity === 0,
+            supported: this.initial.centerHeight === this.config.radius,
         };
     }
 
@@ -60,17 +65,18 @@ export class VerticalPlant {
         if (dt === 0) return;
         const { mass, gravity, drag, radius, groundY } = this.config;
         const v = this.state.velocity;
-        const a = (force - mass * gravity - drag * v * Math.abs(v)) / mass;
+        // Плоская опора: внешняя нормаль +Y. Отрицательный зазор — деформация.
+        const gap = this.state.centerY - groundY - radius;
+        const reaction = this.contact.reaction(gap, v);
+        const a = (force - mass * gravity - drag * v * Math.abs(v) + reaction) / mass;
         const velocity = v + a * dt;
         const centerY = this.state.centerY + velocity * dt;
         if (!Number.isFinite(centerY) || !Number.isFinite(velocity)) {
             throw new RangeError('Non-finite vertical plant state');
         }
-        const floor = groundY + radius;
-        // Неупругий контакт с плоской учебной опорой, без отскока.
-        this.state = centerY <= floor && velocity <= 0
-            ? { centerY: floor, velocity: 0, supported: true }
-            : { centerY, velocity, supported: false };
+        // Без принудительного обнуления скорости и ограничения координаты.
+        // supported обозначает геометрический контакт, включая фазу отскока.
+        this.state = { centerY, velocity, supported: centerY - groundY - radius <= 0 };
     }
 
     reset(): void {

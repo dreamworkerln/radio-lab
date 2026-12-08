@@ -5,9 +5,9 @@ export function stepAcceleration(previous: number, current: number, dt: number):
     return (current - previous) / dt;
 }
 
-/** Удар — переход из свободного движения на опору, не постоянное стояние на ней. */
+/** Порог проверяется на протяжении всего контакта, включая шаг отрыва. */
 export function impactExceeded(previous: { supported: boolean }, current: { supported: boolean }, acceleration: number, limit: number): boolean {
-    return !previous.supported && current.supported && Math.abs(acceleration) >= limit;
+    return (previous.supported || current.supported) && Math.abs(acceleration) >= limit;
 }
 
 /** Приоритет результата одинаков в Simulation и при проверке записи. */

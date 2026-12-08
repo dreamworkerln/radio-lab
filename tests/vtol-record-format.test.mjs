@@ -37,10 +37,10 @@ test('CSV preserves separate timestamps, blank fields and numeric zero', () => {
     assert.equal(initial.length, header.length);
     assert.equal(next.length, header.length);
     assert.equal(initial[header.indexOf('lidar_clearance_m')], '');
-    assert.equal(next[header.indexOf('lidar_clearance_m')], '0');
+    assert.ok(Math.abs(Number(next[header.indexOf('lidar_clearance_m')])+0.001)<1e-12);
     assert.equal(next[header.indexOf('time_s')], '0.01');
     assert.equal(next[header.indexOf('pid_time_s')], '0');
-    assert.equal(next[header.indexOf('center_height_m')], '0.5');
+    assert.equal(next[header.indexOf('center_height_m')], '0.499');
     assert.equal(next[header.indexOf('pid_measured_height_m')], '0.5');
 });
 
@@ -55,7 +55,7 @@ test('import creates independent local IDs without replacing active records', ()
     assert.equal(recorder.rename(imported, '  Saved  '), true);
     assert.equal(recorder.read(imported).summary.name, 'Saved');
     record.samples[1].plant.centerY = 99;
-    assert.equal(recorder.read(imported).samples[1].plant.centerY, 0.5);
+    assert.equal(recorder.read(imported).samples[1].plant.centerY, 0.499);
     assert.equal(recorder.list().length, 2);
 });
 
@@ -75,7 +75,7 @@ test('latest-only import replaces completed record but never active record; manu
     assert.equal(recorder.list().length, 1);
 });
 
-test('V5 preserves bounded actuator telemetry and separates height from clearance', () => {
+test('V6 preserves bounded actuator telemetry and separates height from clearance', () => {
     const demo = new HoveringDemo({kp:100,ki:0,kd:0});
     demo.setPaused(false);
     demo.update(0.01);
@@ -96,10 +96,10 @@ test('V5 preserves bounded actuator telemetry and separates height from clearanc
     assert.equal(record.metadata.lidarReference,'hitbox-bottom');
     assert.equal(record.samples[1].pid.measured,0.5);
     assert.equal(record.samples[1].pid.state.error,9.5);
-    for(const version of [1,2,3,4]) {
+    for(const version of [1,2,3,4,5]) {
         const old = JSON.parse(text);
         old.version=version;
-        assert.throws(()=>decodeRecord(JSON.stringify(old)),/V5/);
+        assert.throws(()=>decodeRecord(JSON.stringify(old)),/V6/);
     }
     for(const corrupt of [
         r=>{r.metadata.heightReference='clearance';},
@@ -115,7 +115,7 @@ test('V5 preserves bounded actuator telemetry and separates height from clearanc
     assert.equal(row[header.indexOf('saturated')],'1');
 });
 
-test('V5 uses recorded hold rules', () => {
+test('V6 uses recorded hold rules', () => {
     const encoded=JSON.parse(encodeRecord(fixture()));
     assert.equal(encoded.record.metadata.objective.durationSeconds,30);
     encoded.record.metadata.objective.tolerance=0.25;
@@ -124,7 +124,7 @@ test('V5 uses recorded hold rules', () => {
     assert.throws(()=>decodeRecord(JSON.stringify(encoded)),RangeError);
 });
 
-test('V5 rejects nonnumeric duration instead of coercing it', () => {
+test('V6 rejects nonnumeric duration instead of coercing it', () => {
     const demo = new HoveringDemo(); demo.setPaused(false); demo.update(0.01); demo.stop();
     const record = demo.recorder.read(demo.recorder.list()[0].id);
     for (const value of ['20', null, 0, 301]) {
@@ -134,16 +134,17 @@ test('V5 rejects nonnumeric duration instead of coercing it', () => {
     }
 });
 
-test('V5 preserves recorded crash threshold and rejects forged acceleration',()=>{
+test('V6 preserves recorded crash threshold and rejects forged acceleration',()=>{
     const demo=new HoveringDemo({kp:0,ki:10,kd:0}); demo.setPaused(false);
     for(let i=0;i<3000&&!demo.finished;i++)demo.update(0.01);
     const record=demo.recorder.read(demo.recorder.list()[0].id);
     const json=JSON.parse(encodeRecord(record));
-    // Construct a V5 record with a different recorded game threshold.
+    // Construct a V6 record with destruction enabled and a different recorded threshold.
     const r=json.record;
-    const index=r.samples.findIndex((sample,i)=>i>0&&!r.samples[i-1].plant.supported&&sample.plant.supported&&sample.acceleration>=100);
+    const index=r.samples.findIndex((sample,i)=>i>0&&(r.samples[i-1].plant.supported||sample.plant.supported)&&Math.abs(sample.acceleration)>=100);
     assert.ok(index>0);
     r.metadata.impactLimit=100;
+    r.metadata.destructionEnabled=true;
     r.samples=r.samples.slice(0,index+1);
     const last=r.samples.at(-1);
     last.outcome='crashed'; last.finished=true; last.clock.paused=true;
@@ -156,15 +157,20 @@ test('V5 preserves recorded crash threshold and rejects forged acceleration',()=
 });
 
 
-test('extended V5 records carry the level metadata; old V5 still imports', () => {
-    const record = fixture();
+test('V6 records include contact configuration and the destruction mode', () => {
+    const record=fixture();
     assert.deepEqual(record.metadata.medals,{goldSeconds:9,silverSeconds:14});
     assert.deepEqual(record.metadata.config.initial,{centerHeight:0.5,velocity:0});
     assert.equal(record.metadata.config.lidar.kind,'single-beam');
-    const old = JSON.parse(encodeRecord(record));
-    delete old.record.metadata.config.initial;delete old.record.metadata.config.lidar;
-    delete old.record.metadata.objective.kind;delete old.record.metadata.medals;delete old.record.metadata.scene;
-    assert.equal(decodeRecord(JSON.stringify(old)).metadata.objective.id,'hovering-01');
-    const invalid=JSON.parse(encodeRecord(record));invalid.record.metadata.medals.goldSeconds=15;
-    assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
+    assert.deepEqual(record.metadata.config.plant.contact,{stiffness:2000,damping:60});
+    assert.equal(record.metadata.destructionEnabled,false);
+    for(const corrupt of [
+        r=>{delete r.metadata.config.plant.contact;},
+        r=>{delete r.metadata.destructionEnabled;},
+        r=>{r.metadata.config.plant.contact.stiffness=0;},
+        r=>{r.metadata.medals.goldSeconds=15;}
+    ]) {
+        const invalid=JSON.parse(encodeRecord(record));corrupt(invalid.record);
+        assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
+    }
 });

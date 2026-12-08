@@ -1,3 +1,5 @@
+import { DEFAULT_CONTACT_CONFIG } from './ContactModel.ts';
+
 /** Общие параметры условного игрового объекта, независимо от уровня. */
 export const HOVER_OBJECT_CONFIG = Object.freeze({
     mass: 1,
@@ -6,5 +8,7 @@ export const HOVER_OBJECT_CONFIG = Object.freeze({
     radius: 0.5,
     groundY: 0,
     effortRatio: 1.5,
-    impactLimit: 600, // Игровой порог, согласованный по телеметрии.
+    contact: DEFAULT_CONTACT_CONFIG,
+    impactLimit: 600, // Прежний игровой порог; не активен при измерениях.
+    destructionEnabled: false, // Временно отключено для измерения упругих ударов.
 });

@@ -52,7 +52,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const jsonPath = await (await jsonPromise).path();
     const saved = JSON.parse(await readFile(jsonPath, 'utf8'));
     expect(saved.format).toBe('radio-lab.hovering');
-    expect(saved.version).toBe(5);
+    expect(saved.version).toBe(6);
     expect(saved.record.metadata.heightReference).toBe('center');
     expect(saved.record.metadata.lidarReference).toBe('hitbox-bottom');
     expect(saved.record.metadata.config.plant.gravity).toBe(10);
@@ -330,7 +330,7 @@ test('chart navigation sticks above later plots on desktop and mobile', async ({
         await tools.getByRole('checkbox',{name:'Auto Follow'}).check();
     }
 });
-test('configured impact limit permits contact recording and final result replay',async ({page})=>{
+test('experimental mode permits contact recording and final result replay',async ({page})=>{
     await page.goto(path);
     const panel=page.getByRole('region',{name:'Учебный стенд Hovering'});
     await panel.getByRole('spinbutton',{name:'ki — значение'}).fill('10');

@@ -21,7 +21,8 @@ test('zero gains leave the stationary object on its support; model time is bound
     assert.equal(state.force, 0);
     assert.equal(state.finished, true);
     assert.equal(state.outcome,'timeout');
-    assert.equal(state.acceleration,0);
+    assert.ok(Math.abs(state.acceleration)<1e-8);
+    assert.ok(Math.abs(state.plant.centerY-0.495)<1e-8);
     assert.equal(state.clock.time,30);
     assert.deepEqual(state.objective,{enteredTick:null,heldTicks:0,passed:false});
     demo.setPaused(false);
@@ -65,7 +66,7 @@ test('gain edits preserve controller history; pause and reset behave independent
     assert.equal(demo.getState().pid, before.pid);
     demo.update(dt);
     const after = demo.getState();
-    assert.equal(after.pid.state.integral, before.pid.state.integral + (DEMO_TARGET - DEMO_CONFIG.plant.radius) * dt);
+    assert.equal(after.pid.state.integral, before.pid.state.integral + (DEMO_TARGET - (before.distances[0] + DEMO_CONFIG.plant.radius)) * dt);
     assert.equal(after.pid.gains.ki, 2);
     assert.equal(after.clock.time, dt * 2);
     demo.reset();
@@ -92,20 +93,17 @@ test('stationary educational stand records the bounded effect separately from th
     assert.deepEqual(record.samples[1].pid.actuation, sample.pid.actuation);
 });
 
-test('contact telemetry and attempt outcome respect the configured game threshold', () => {
-    const demo = new HoveringDemo({kp:0,ki:10,kd:0});
+test('contact telemetry keeps hard impacts in experimental indestructible mode', () => {
+    const demo=new HoveringDemo({kp:0,ki:10,kd:0});
     demo.setPaused(false);
-    for(let i=0;i<3000 && !demo.finished;i++) demo.update(dt);
-    const state = demo.getState();
-    const record = demo.recorder.read(demo.recorder.list()[0].id);
+    for(let i=0;i<3000&&!demo.finished;i++)demo.update(dt);
+    const state=demo.getState();
+    const record=demo.recorder.read(demo.recorder.list()[0].id);
     assert.equal(record.metadata.impactLimit,600);
-    const contact = record.samples.find((sample,index) => index > 0 && !record.samples[index-1].plant.supported && sample.plant.supported && sample.acceleration >= 100);
-    assert.ok(contact);
-    assert.equal(contact.outcome,contact.acceleration >= record.metadata.impactLimit ? 'crashed' : null);
-    if (state.outcome === 'crashed') {
-        assert.ok(state.acceleration >= record.metadata.impactLimit);
-        assert.equal(record.summary.reason,'crashed');
-    }
+    assert.equal(record.metadata.destructionEnabled,false);
+    const impact=record.samples.find((sample,index)=>index>0&&(sample.plant.supported||record.samples[index-1].plant.supported)&&Math.abs(sample.acceleration)>=100);
+    assert.ok(impact);
+    assert.equal(record.samples.some(sample=>sample.outcome==='crashed'),false);
     assert.equal(state.clock.paused,true);
     assert.deepEqual(record.samples.at(-1),state);
     demo.update(dt);

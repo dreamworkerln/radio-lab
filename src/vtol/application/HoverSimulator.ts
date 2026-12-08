@@ -12,7 +12,7 @@ import { Actuator, OutputScaler, SaturationLimiter, type ActuationSample } from 
 export function simulationConfig(level: LevelConfig): SimulationConfig {
     return Object.freeze({
         clock: Object.freeze({ dt: 0.01 }),
-        plant: Object.freeze({ mass: HOVER_OBJECT_CONFIG.mass, gravity: HOVER_OBJECT_CONFIG.gravity, drag: HOVER_OBJECT_CONFIG.drag, radius: HOVER_OBJECT_CONFIG.radius, groundY: level.environment.groundY }),
+        plant: Object.freeze({ mass: HOVER_OBJECT_CONFIG.mass, gravity: HOVER_OBJECT_CONFIG.gravity, drag: HOVER_OBJECT_CONFIG.drag, radius: HOVER_OBJECT_CONFIG.radius, groundY: level.environment.groundY, contact: HOVER_OBJECT_CONFIG.contact }),
         initial: level.initial,
         lidar: level.lidar,
     });
@@ -47,6 +47,7 @@ export interface RecordingMetadata {
     readonly lidarReference: 'hitbox-bottom';
     readonly actuatorMaxForce: number;
     readonly impactLimit: number;
+    readonly destructionEnabled: boolean;
     readonly objective: RecordedObjective;
     readonly medals?: MedalRules;
     readonly scene?: readonly SceneElement[];
@@ -67,6 +68,7 @@ export class HoverSimulator {
     readonly config: SimulationConfig;
     readonly rules: RecordedObjective;
     readonly maxForce: number;
+    readonly destructionEnabled = HOVER_OBJECT_CONFIG.destructionEnabled;
     readonly level: LevelConfig;
     private readonly engine: SimulationEngine;
     private readonly controller: PidController;
@@ -138,7 +140,7 @@ export class HoverSimulator {
         const actual = observation.plant.centerY - this.config.plant.groundY;
         this.acceleration = stepAcceleration(state.plant.velocity, observation.plant.velocity, dt);
         this.objective = observeHold(this.objective, observation.clock.tick, actual, this.level.target, this.rules);
-        this.outcome = evaluateAttempt(impactExceeded(state.plant, observation.plant, this.acceleration, this.level.failure.impactLimit),
+        this.outcome = evaluateAttempt(this.destructionEnabled && impactExceeded(state.plant, observation.plant, this.acceleration, this.level.failure.impactLimit),
             this.objective.passed, observation.clock.tick, Math.round(this.level.durationSeconds / dt));
         if (this.outcome) this.engine.setPaused(true);
         this.recorder.append(this.getState());
@@ -151,7 +153,7 @@ export class HoverSimulator {
         this.engine.setPaused(paused);
         if (!paused && !this.recordingStarted) {
             this.recordingStarted = true;
-            this.recorder.start(this.getState(), { config: this.config, target: this.level.target, initialGains: this.getGains(), heightReference: 'center', lidarReference: 'hitbox-bottom', actuatorMaxForce: this.maxForce, impactLimit: this.level.failure.impactLimit, objective: this.rules, medals: this.level.medals, scene: this.level.scene });
+            this.recorder.start(this.getState(), { config: this.config, target: this.level.target, initialGains: this.getGains(), heightReference: 'center', lidarReference: 'hitbox-bottom', actuatorMaxForce: this.maxForce, impactLimit: this.level.failure.impactLimit, destructionEnabled: this.destructionEnabled, objective: this.rules, medals: this.level.medals, scene: this.level.scene });
         } else {
             this.recorder.event(paused ? 'pause' : 'resume');
         }

@@ -483,10 +483,10 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
                 </label>
             </div>
             <p className="vtol-record-status" role="status">{recordStatus}</p>
-            <TelemetryCharts transport={transportControls(false)} geometry={demo.config.plant} impactLimit={demo.level.failure.impactLimit} record={inReplay ? selectedRecord : liveRecord?.summary.id === recordId ? liveRecord : null}
+            <TelemetryCharts transport={transportControls(false)} geometry={demo.config.plant} impactLimit={demo.destructionEnabled ? demo.level.failure.impactLimit : null} record={inReplay ? selectedRecord : liveRecord?.summary.id === recordId ? liveRecord : null}
                 playheadTime={inReplay ? visible.clock.time : undefined} onSeek={inReplay ? seek : undefined}/>
         </section>
         {error && <p className="vtol-error" role="alert">{error}</p>}
-        <p className="note">Продолжительность эксперимента ограничена {demo.level.durationSeconds} секундами модельного времени. Stop сохраняет последнюю запись. Новый запуск заменяет её. Успешное удержание завершает попытку досрочно. Оценка задания не изменяет математическую модель или коэффициенты.</p>
+        <p className="note">{!(inReplay ? selectedRecord.metadata.destructionEnabled : demo.destructionEnabled) && <strong>Экспериментальный режим: разрушение при ударе отключено. </strong>}Продолжительность эксперимента ограничена {demo.level.durationSeconds} секундами модельного времени. Stop сохраняет последнюю запись. Новый запуск заменяет её. Успешное удержание завершает попытку досрочно. Оценка задания не изменяет математическую модель или коэффициенты.</p>
     </section>;
 }
