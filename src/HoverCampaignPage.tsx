@@ -20,7 +20,7 @@ export default function HoverCampaignPage() {
                             <path d="M20 100C48 100 48 25 86 31S124 45 150 42H195" stroke="#63a0ff" fill="none" strokeWidth="2"/>
                         </svg>
                     </div>
-                    <div className="model-card-content"><span className="card-status ready">LEVEL {String(level.number).padStart(2,'0')}</span><h3>{level.title}</h3><p>Вертикальный PID. Удержание высоты {level.target} м с допуском ±{level.tolerance} м в течение {level.holdSeconds} с.</p><span className="category-link">Открыть уровень →</span></div>
+                    <div className="model-card-content"><span className="card-status ready">LEVEL {String(level.number).padStart(2,'0')}</span><h3>{level.title}</h3><p>Вертикальный PID. Удержание высоты центра {level.target} м с допуском ±{level.tolerance} м в течение {level.holdSeconds} с.</p><span className="category-link">Открыть уровень →</span></div>
                 </a>
             </div>
         </section>

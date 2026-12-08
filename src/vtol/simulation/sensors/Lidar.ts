@@ -29,6 +29,7 @@ export class Lidar {
             throw new RangeError('Invalid hovering geometry');
         }
 
+        // Начало луча — нижняя точка хитбокса. Измеряется зазор, не высота центра.
         // Отрицательное значение означает пересечение плоскости хитбоксом.
         this.distances = Object.freeze([centerY - groundY - radius] as const);
     }

@@ -15,3 +15,8 @@ export interface HoldBand {
 export function holdBand(target: number, tolerance: number): HoldBand {
     return { min: target - tolerance, max: target + tolerance };
 }
+
+/** Включительные границы допустимой высоты центра над опорой. */
+export function containsHeight(band: HoldBand, height: number): boolean {
+    return height >= band.min && height <= band.max;
+}

@@ -1,5 +1,5 @@
 import { Camera, type Point2 } from './Camera.ts';
-import type { HoldBand } from '../levels/LevelConfig.ts';
+import { containsHeight, type HoldBand } from '../levels/LevelConfig.ts';
 
 export interface SceneGeometry {
     readonly groundY: number;
@@ -84,7 +84,8 @@ export class SceneRenderer {
             const center = this.camera.worldToScreen(target);
             const radius = this.geometry.radius * this.camera.config.pixelsPerMeter;
             this.drawSensor(center, state.distances, radius);
-            this.drawObject(center, radius, state.plant.supported);
+            const inBand = band !== undefined && containsHeight(band, state.plant.centerY - this.geometry.groundY);
+            this.drawObject(center, radius, state.plant.supported, inBand);
         } finally {
             ctx.restore();
         }
@@ -98,7 +99,7 @@ export class SceneRenderer {
         ctx.stroke();
     }
 
-    /** Линии отмечают допустимый зазор до плоской опоры; не физические стены. */
+    /** Линии отмечают допустимую высоту центра над плоской опорой; не физические стены. */
     private drawHoldBand(band: HoldBand): void {
         const ctx = this.ctx;
         const upper = this.camera.worldToScreen({ x: 0, y: this.geometry.groundY + band.max }).y;
@@ -161,14 +162,15 @@ export class SceneRenderer {
         if (distances === null || !Number.isFinite(distances[0]) || distances[0] < 0) return;
         const ctx = this.ctx;
         const groundY = this.camera.worldToScreen({ x: 0, y: this.geometry.groundY }).y;
-        const end = { x: center.x, y: Math.min(groundY, center.y + radius + distances[0] * this.camera.config.pixelsPerMeter) };
-        if (end.y < center.y) return;
+        const origin = { x: center.x, y: center.y + radius };
+        const end = { x: origin.x, y: Math.min(groundY, origin.y + distances[0] * this.camera.config.pixelsPerMeter) };
+        if (end.y < origin.y) return;
         if (this.display.rays) {
             ctx.save();
             ctx.globalAlpha = this.display.rayOpacity;
             ctx.strokeStyle = SENSOR;
             ctx.lineWidth = 1;
-            this.line(center, end);
+            this.line(origin, end);
             ctx.restore();
         }
         if (this.display.points) {
@@ -179,7 +181,7 @@ export class SceneRenderer {
         }
     }
 
-    private drawObject(center: Point2, radius: number, supported: boolean): void {
+    private drawObject(center: Point2, radius: number, supported: boolean, inBand: boolean): void {
         const ctx = this.ctx;
         // Временная векторная пиктограмма, не физическая геометрия.
         ctx.fillStyle = '#a8beca';
@@ -191,7 +193,7 @@ export class SceneRenderer {
         this.line({ x: center.x - radius * 0.45, y: center.y + radius * 0.2 }, { x: center.x - radius * 0.45, y: center.y + radius * 0.85 });
         this.line({ x: center.x + radius * 0.45, y: center.y + radius * 0.2 }, { x: center.x + radius * 0.45, y: center.y + radius * 0.85 });
         if (!this.display.hitbox) return;
-        ctx.strokeStyle = '#b7cbd4';
+        ctx.strokeStyle = inBand ? '#65e5ad' : '#b7cbd4';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
@@ -203,7 +205,7 @@ export class SceneRenderer {
             ctx.arc(center.x, center.y, radius, Math.PI / 3, 2 * Math.PI / 3);
             ctx.stroke();
         }
-        ctx.fillStyle = '#f2f5f7';
+        ctx.fillStyle = inBand ? '#65e5ad' : '#f2f5f7';
         ctx.beginPath();
         ctx.arc(center.x, center.y, 2, 0, Math.PI * 2);
         ctx.fill();

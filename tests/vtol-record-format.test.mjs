@@ -5,17 +5,14 @@ import { FlightRecorder } from '../src/vtol/recorder/FlightRecorder.ts';
 import { RECORD_FORMAT, RECORD_VERSION, decodeRecord, encodeRecord, encodeCsv } from '../src/vtol/recorder/RecordFormat.ts';
 
 function fixture() {
-    const gains = { kp: 0, ki: 0, kd: 0 };
-    const metadata = { config: { clock: { dt: 0.01 }, plant: { mass: 1, gravity: 8, drag: 0.1, radius: 0.5, groundY: 0 } }, target: 1, initialGains: gains };
-    const recorder = new FlightRecorder();
-    const initial = { clock: { tick: 0, time: 0, dt: 0.01, paused: false, timeScale: 1 }, plant: { centerY: 0.5, velocity: 0, supported: true }, distances: null, target: 1, pid: null, finished: false, force: 0 };
-    const id = recorder.start(initial, metadata);
-    recorder.append({ ...initial, clock: { ...initial.clock, tick: 1, time: 0.01 }, distances: [0], pid: { time: 0, measured: 0, gains, state: { error: 1, integral: 0.01, derivative: 0, p: 0, i: 0, d: 0, output: 0 } } });
-    recorder.event('settings', { gains });
-    recorder.finish('reset');
-    return recorder.read(id);
+    const demo = new HoveringDemo();
+    demo.setPaused(false);
+    demo.update(0.01);
+    demo.setGains({kp:1,ki:0,kd:0});
+    demo.reset();
+    return demo.recorder.read(1);
 }
-const raw = record => JSON.stringify({ format: RECORD_FORMAT, version: 1, record });
+const raw = record => JSON.stringify({ format: RECORD_FORMAT, version: RECORD_VERSION, record });
 
 test('JSON round trip preserves samples, metadata and events', () => {
     const record = fixture();
@@ -39,10 +36,12 @@ test('CSV preserves separate timestamps, blank fields and numeric zero', () => {
     const [header, initial, next] = encodeCsv(fixture()).trimEnd().split('\r\n').map(row => row.split(','));
     assert.equal(initial.length, header.length);
     assert.equal(next.length, header.length);
-    assert.equal(initial[header.indexOf('measurement_m')], '');
-    assert.equal(next[header.indexOf('measurement_m')], '0');
+    assert.equal(initial[header.indexOf('lidar_clearance_m')], '');
+    assert.equal(next[header.indexOf('lidar_clearance_m')], '0');
     assert.equal(next[header.indexOf('time_s')], '0.01');
     assert.equal(next[header.indexOf('pid_time_s')], '0');
+    assert.equal(next[header.indexOf('center_height_m')], '0.5');
+    assert.equal(next[header.indexOf('pid_measured_height_m')], '0.5');
 });
 
 test('import creates independent local IDs without replacing active records', () => {
@@ -76,7 +75,7 @@ test('latest-only import replaces completed record but never active record; manu
     assert.equal(recorder.list().length, 1);
 });
 
-test('V4 preserves bounded actuator telemetry and objective; V1/V2 do not invent it', () => {
+test('V5 preserves bounded actuator telemetry and separates height from clearance', () => {
     const demo = new HoveringDemo({kp:100,ki:0,kd:0});
     demo.setPaused(false);
     demo.update(0.01);
@@ -93,37 +92,39 @@ test('V4 preserves bounded actuator telemetry and objective; V1/V2 do not invent
     const invalid = JSON.parse(text);
     invalid.record.samples[1].pid.actuation.command = 101;
     assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
-    // Старый V2 с целью 1 м сохраняет исходные записанные данные.
-    const legacyV2 = {format:RECORD_FORMAT,version:2,record:fixture()};
-    legacyV2.record.metadata.actuatorMaxForce=12;
-    legacyV2.record.samples[1].pid.actuation={rawCommand:0,command:0,actualForce:0,saturated:false};
-    assert.equal(decodeRecord(JSON.stringify(legacyV2)).metadata.target, 1);
-    const old = encodeRecord(fixture());
-    assert.equal(JSON.parse(old).version,1);
-    assert.equal(decodeRecord(old).samples[1].pid.actuation,undefined);
+    assert.equal(record.metadata.heightReference,'center');
+    assert.equal(record.metadata.lidarReference,'hitbox-bottom');
+    assert.equal(record.samples[1].pid.measured,0.5);
+    assert.equal(record.samples[1].pid.state.error,9.5);
+    for(const version of [1,2,3,4]) {
+        const old = JSON.parse(text);
+        old.version=version;
+        assert.throws(()=>decodeRecord(JSON.stringify(old)),/V5/);
+    }
+    for(const corrupt of [
+        r=>{r.metadata.heightReference='clearance';},
+        r=>{r.samples[1].distances[0]+=0.5;},
+        r=>{r.samples[1].pid.measured=0;},
+        r=>{r.samples[1].pid.state.error=10;}
+    ]) {
+        const invalid=JSON.parse(text);corrupt(invalid.record);
+        assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
+    }
     const [header,,row] = encodeCsv(record).trimEnd().split('\r\n').map(line=>line.split(','));
     assert.equal(row[header.indexOf('limited_command_pct')],'100');
     assert.equal(row[header.indexOf('saturated')],'1');
 });
 
-test('V3 uses recorded hold rules and preserves historical V3 without duration', () => {
-    const demo = new HoveringDemo();
-    demo.setPaused(false); demo.update(0.01); demo.stop();
-    const record = demo.recorder.read(demo.recorder.list()[0].id);
-    const encoded = JSON.parse(encodeRecord(record));
+test('V5 uses recorded hold rules', () => {
+    const encoded=JSON.parse(encodeRecord(fixture()));
     assert.equal(encoded.record.metadata.objective.durationSeconds,30);
-    encoded.version=3;
-    encoded.record.metadata.config.plant.gravity=8;
-    encoded.record.metadata.actuatorMaxForce=12;
-    delete encoded.record.metadata.impactLimit;
-    for(const sample of encoded.record.samples){delete sample.acceleration;delete sample.outcome;}
-    delete encoded.record.metadata.objective.durationSeconds;
-    assert.equal(decodeRecord(JSON.stringify(encoded)).metadata.objective.durationSeconds,undefined);
     encoded.record.metadata.objective.tolerance=0.25;
     assert.equal(decodeRecord(JSON.stringify(encoded)).metadata.objective.tolerance,0.25);
+    delete encoded.record.metadata.objective.durationSeconds;
+    assert.throws(()=>decodeRecord(JSON.stringify(encoded)),RangeError);
 });
 
-test('V3 rejects nonnumeric duration instead of coercing it', () => {
+test('V5 rejects nonnumeric duration instead of coercing it', () => {
     const demo = new HoveringDemo(); demo.setPaused(false); demo.update(0.01); demo.stop();
     const record = demo.recorder.read(demo.recorder.list()[0].id);
     for (const value of ['20', null, 0, 301]) {
@@ -133,12 +134,12 @@ test('V3 rejects nonnumeric duration instead of coercing it', () => {
     }
 });
 
-test('V4 preserves historical crash and rejects forged acceleration',()=>{
+test('V5 preserves recorded crash threshold and rejects forged acceleration',()=>{
     const demo=new HoveringDemo({kp:0,ki:10,kd:0}); demo.setPaused(false);
     for(let i=0;i<3000&&!demo.finished;i++)demo.update(0.01);
     const record=demo.recorder.read(demo.recorder.list()[0].id);
     const json=JSON.parse(encodeRecord(record));
-    // Reconstruct a historical V4 record with the former 100 m/s² threshold.
+    // Construct a V5 record with a different recorded game threshold.
     const r=json.record;
     const index=r.samples.findIndex((sample,i)=>i>0&&!r.samples[i-1].plant.supported&&sample.plant.supported&&sample.acceleration>=100);
     assert.ok(index>0);

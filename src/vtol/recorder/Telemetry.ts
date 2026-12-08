@@ -40,7 +40,7 @@ export function buildTelemetryPlots(samples: readonly TelemetrySample[], geometr
     });
     return [
         make('distance', 'Target / Actual, м', [
-            ['Actual', '#287ab9', samples.map(s => s.plant.centerY - geometry.groundY - geometry.radius)],
+            ['Actual', '#287ab9', samples.map(s => s.plant.centerY - geometry.groundY)],
             ['Target', '#ad6c19', samples.map(s => s.target)],
         ]),
         make('velocity', 'Вертикальная скорость, м/с', [

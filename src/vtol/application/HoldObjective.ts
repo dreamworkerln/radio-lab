@@ -1,3 +1,5 @@
+import { containsHeight, holdBand } from '../levels/LevelConfig.ts';
+
 /** Игровая оценка удержания скалярной величины. Не управляет физикой или PID. */
 export interface HoldRules {
     readonly tolerance: number;
@@ -17,7 +19,7 @@ export function observeHold(previous: HoldProgress, tick: number, value: number,
         throw new RangeError('Invalid hold observation');
     }
     if (previous.passed) return previous;
-    if (Math.abs(value - target) > rules.tolerance) return EMPTY_HOLD;
+    if (!containsHeight(holdBand(target, rules.tolerance), value)) return EMPTY_HOLD;
     const enteredTick = previous.enteredTick ?? tick;
     const heldTicks = Math.min(rules.holdTicks, tick - enteredTick);
     return Object.freeze({ enteredTick, heldTicks, passed: heldTicks === rules.holdTicks });

@@ -46,7 +46,7 @@ interface ReplaySession {
 const LIVE_BAND = holdBand(HOVERING_LEVEL.target, HOVERING_LEVEL.tolerance);
 function recordedBand(record: HoveringRecord) {
     const rules = record.metadata.objective;
-    return rules ? holdBand(record.metadata.target, rules.tolerance) : undefined;
+    return holdBand(record.metadata.target, rules.tolerance);
 }
 interface ReplayView {
     readonly sample: HoveringDemoState;
@@ -211,18 +211,18 @@ export default function HoveringPanel() {
     const playing = inReplay ? replayView.playing : !state.clock.paused;
     const rules = inReplay ? selectedRecord.metadata.objective : HOVERING_OBJECTIVE;
     const progress = visible.objective;
-    const holdSeconds = (rules?.holdTicks ?? HOVERING_OBJECTIVE.holdTicks) * visible.clock.dt;
-    const attemptSeconds = inReplay ? (rules?.durationSeconds ?? 20) : HOVERING_LEVEL.durationSeconds;
-    const heldSeconds = (progress?.heldTicks ?? 0) * visible.clock.dt;
+    const holdSeconds = rules.holdTicks * visible.clock.dt;
+    const attemptSeconds = rules.durationSeconds;
+    const heldSeconds = progress.heldTicks * visible.clock.dt;
     const ended = inReplay ? replayView.index === selectedRecord.samples.length - 1 : state.finished;
     const replayReason = inReplay ? selectedRecord.summary.reason : null;
-    const outcome: AttemptEnd | null = !ended || !rules ? null : inReplay
+    const outcome: AttemptEnd | null = !ended ? null : inReplay
         ? replayReason === 'won' || replayReason === 'timeout' || replayReason === 'crashed' || replayReason === 'stopped' ? replayReason
-            : replayReason === 'completed' ? (progress?.passed ? 'won' : 'timeout') : 'stopped'
+            : 'stopped'
         : state.outcome ?? null;
     const result = outcome ? ATTEMPT_LABELS[outcome] : null;
     const levelResult = result ? result.status + ' · ' + result.detail
-        : !rules || !progress ? 'Запись без оценки уровня' : progress.enteredTick !== null ? 'Удержание' : 'Вне допуска';
+        : progress.enteredTick !== null ? 'Удержание' : 'Вне допуска';
 
     function enterReplay() {
         if (!canReplay || !record || replayRef.current) return;
@@ -320,10 +320,10 @@ export default function HoveringPanel() {
         <section className="vtol-objective" aria-label="Задание уровня">
             <div className="vtol-objective-description">
                 <h3>Задание</h3>
-                {rules ? <p>Настройте PID-регулятор так, чтобы удерживать высоту {visible.target} м с допуском ±{rules.tolerance} м непрерывно в течение {holdSeconds} с модельного времени. На попытку отводится {attemptSeconds} с. Выход из допуска обнуляет время удержания. Пунктир на сцене обозначает допустимый зазор от нижней точки хитбокса до поверхности.</p> : <p>Запись отладочного стенда без правил уровня. Заданная высота: {visible.target} м.</p>}
+                <p>Настройте PID-регулятор так, чтобы удерживать высоту центра ховера {visible.target} м с допуском ±{rules.tolerance} м непрерывно в течение {holdSeconds} с модельного времени. На попытку отводится {attemptSeconds} с. Выход центра из допуска обнуляет время удержания. Пунктир обозначает границы допуска; зелёный хитбокс — центр в допуске.</p>
             </div>
             <div className="vtol-objective-progress">
-                <div className="vtol-objective-row"><strong data-testid="level-result" data-result={result?.style ?? 'pending'}>{levelResult}</strong><span>{rules && progress ? heldSeconds.toFixed(2) + ' / ' + holdSeconds.toFixed(2) + ' с' : '—'}</span></div>
+                <div className="vtol-objective-row"><strong data-testid="level-result" data-result={result?.style ?? 'pending'}>{levelResult}</strong><span>{heldSeconds.toFixed(2) + ' / ' + holdSeconds.toFixed(2) + ' с'}</span></div>
                 <progress aria-label="Время удержания" value={heldSeconds} max={holdSeconds}/>
             </div>
         </section>
@@ -331,11 +331,11 @@ export default function HoveringPanel() {
             <div className="vtol-stage">
                 <div className="vtol-scene-view">
                     <canvas ref={canvasRef} aria-label="Учебный объект над ровной поверхностью"/>
-                    {outcome && <AttemptResultOverlay outcome={outcome}/>}
+                    {outcome && outcome !== 'stopped' && <AttemptResultOverlay outcome={outcome}/>}
                 </div>
                 <div className="vtol-readouts">
                     <div><span>Время, с</span><strong>{visible.clock.time.toFixed(2)} с</strong></div>
-                    <div><span>Лидар</span><strong>{visible.distances ? visible.distances[0].toFixed(2) + ' м' : '—'}</strong></div>
+                    <div><span>Высота центра</span><strong data-testid="height-readout">{(visible.plant.centerY - DEMO_CONFIG.plant.groundY).toFixed(3)} м</strong></div>
                     <div><span>Скорость Y</span><strong>{visible.plant.velocity.toFixed(2)} м/с</strong></div>
                     <div><span>Ускорение Y</span><strong data-testid="acceleration-readout">{visible.acceleration === undefined ? '—' : visible.acceleration.toFixed(2) + ' м/с²'}</strong></div>
                 </div>
@@ -353,7 +353,7 @@ export default function HoveringPanel() {
                     </label>)}
                     <p className="vtol-muted">Коэффициенты применяются на следующем шаге модели. В Replay показаны коэффициенты последнего записанного шага.</p>
                     <dl className="vtol-pid-readout">
-                        <dt>Задание</dt><dd>{visible.target.toFixed(2)} м</dd>
+                        <dt>Задание</dt><dd>{visible.target.toFixed(3)} м</dd>
                         <dt>Ошибка</dt><dd>{visible.pid ? visible.pid.state.error.toFixed(3) + ' м' : '—'}</dd>
                         {(['p', 'i', 'd', 'output'] as const).map(key => <div key={key}>
                             <dt>{key === 'output' ? 'Выход PID' : key.toUpperCase()}</dt>

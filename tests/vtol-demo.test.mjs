@@ -35,16 +35,16 @@ test('PID samples correspond to the start of the fixed model step', () => {
     demo.update(dt);
     const first = demo.getState();
     assert.equal(first.pid.time, 0);
-    assert.equal(first.pid.measured, 0);
-    assert.equal(first.pid.state.error, DEMO_TARGET);
+    assert.equal(first.pid.measured, DEMO_CONFIG.plant.radius);
+    assert.equal(first.pid.state.error, DEMO_TARGET - DEMO_CONFIG.plant.radius);
     assert.equal(first.pid.state.d, 0);
     assert.ok(Math.abs(first.force - first.pid.state.output) < 1e-12);
     assert.ok(first.distances[0] > 0);
     demo.update(dt);
     const second = demo.getState();
     assert.equal(second.pid.time, first.clock.time);
-    assert.equal(second.pid.measured, first.distances[0]);
-    assert.equal(second.pid.state.error, DEMO_TARGET - first.distances[0]);
+    assert.equal(second.pid.measured, first.distances[0] + DEMO_CONFIG.plant.radius);
+    assert.equal(second.pid.state.error, DEMO_TARGET - second.pid.measured);
     assert.ok(Math.abs(second.force - second.pid.state.output) < 1e-12);
     assert.equal(first.pid.time, 0);
 });
@@ -65,7 +65,7 @@ test('gain edits preserve controller history; pause and reset behave independent
     assert.equal(demo.getState().pid, before.pid);
     demo.update(dt);
     const after = demo.getState();
-    assert.equal(after.pid.state.integral, before.pid.state.integral + DEMO_TARGET * dt);
+    assert.equal(after.pid.state.integral, before.pid.state.integral + (DEMO_TARGET - DEMO_CONFIG.plant.radius) * dt);
     assert.equal(after.pid.gains.ki, 2);
     assert.equal(after.clock.time, dt * 2);
     demo.reset();
@@ -82,7 +82,7 @@ test('stationary educational stand records the bounded effect separately from th
     demo.setPaused(false);
     demo.update(dt);
     const sample = demo.getState();
-    assert.equal(sample.pid.state.output, 100 * DEMO_TARGET);
+    assert.equal(sample.pid.state.output, 100 * (DEMO_TARGET - DEMO_CONFIG.plant.radius));
     assert.equal(sample.pid.actuation.command, 100);
     assert.equal(sample.pid.actuation.saturated, true);
     assert.equal(sample.force, sample.pid.actuation.actualForce);
@@ -114,4 +114,23 @@ test('contact telemetry and attempt outcome respect the configured game threshol
     assert.equal(demo.getState().outcome,null);
     assert.equal(demo.getState().acceleration,0);
     assert.equal(demo.getGains().ki,10);
+});
+
+test('hold progress follows actual center height on every model step, not lidar clearance', () => {
+    const demo = new HoveringDemo({kp:10,ki:0.3,kd:3.2});
+    demo.setPaused(false);
+    let entered = null;
+    let observedEntry = false;
+    for (let i=0;i<3000&&!demo.finished;i++) {
+        demo.update(dt);
+        const state = demo.getState();
+        const height = state.plant.centerY - DEMO_CONFIG.plant.groundY;
+        if (height >= 9.5 && height <= 10.5) {
+            observedEntry = true;
+            entered ??= state.clock.tick;
+        } else entered = null;
+        assert.equal(state.objective.enteredTick,entered);
+        assert.equal(state.objective.heldTicks,entered === null ? 0 : Math.min(500,state.clock.tick-entered));
+    }
+    assert.ok(observedEntry);
 });

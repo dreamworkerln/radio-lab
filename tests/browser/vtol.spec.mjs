@@ -16,6 +16,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const records = panel.locator('.vtol-recorder');
     await expect(canvas).toHaveCount(1);
     await expect(time).toHaveText('0.00 с');
+    await expect(panel.getByTestId('height-readout')).toHaveText('0.500 м');
     await expect(panel.getByTestId('saturation')).toHaveText('—');
     await expect(replayButton).toBeDisabled();
     const originalCanvas = await canvas.boundingBox();
@@ -42,7 +43,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     await stop.click();
     await expect(panel.locator('.vtol-status')).toHaveText('Остановлено');
     await expect(panel.getByTestId('level-result')).toContainText('STOP');
-    await expect(panel.getByTestId('attempt-overlay')).toContainText('Попытка прервана');
+    await expect(panel.getByTestId('attempt-overlay')).toHaveCount(0);
     await expect(time).toHaveText(pausedAt);
     await expect(replayButton).toBeEnabled();
 
@@ -51,7 +52,9 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     const jsonPath = await (await jsonPromise).path();
     const saved = JSON.parse(await readFile(jsonPath, 'utf8'));
     expect(saved.format).toBe('radio-lab.hovering');
-    expect(saved.version).toBe(4);
+    expect(saved.version).toBe(5);
+    expect(saved.record.metadata.heightReference).toBe('center');
+    expect(saved.record.metadata.lidarReference).toBe('hitbox-bottom');
     expect(saved.record.metadata.config.plant.gravity).toBe(10);
     expect(saved.record.metadata.actuatorMaxForce).toBe(15);
     expect(saved.record.metadata.impactLimit).toBe(600);
@@ -80,6 +83,7 @@ test('single scene, stop, latest recording, replay and file round trip', async (
     await expect(panel.getByTestId('saturation')).toHaveText('Нет');
     await range.press('End');
     await expect(range).toHaveValue(String(saved.record.samples.length - 1));
+    await expect(panel.getByTestId('attempt-overlay')).toHaveCount(0);
     await stop.click();
     await expect(range).toHaveValue('0');
     await expect(panel.getByTestId('level-result')).toHaveText('Вне допуска');

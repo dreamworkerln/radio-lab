@@ -21,23 +21,23 @@ export const HOVERING_OBJECTIVE = Object.freeze({ id: HOVERING_LEVEL.id, toleran
 
 export interface PidSample {
     readonly time: number;
+    /** Высота центра над опорой, восстановленная из измеренного зазора. */
     readonly measured: number;
     readonly gains: PidGains;
     readonly state: PidState;
-    /** Отсутствует в старых записях V1. */
-    readonly actuation?: ActuationSample;
+    /** Телеметрия исполнительного механизма. */
+    readonly actuation: ActuationSample;
 }
 
 export interface RecordingMetadata {
     readonly config: typeof DEMO_CONFIG;
     readonly target: number;
     readonly initialGains: PidGains;
-    /** Отсутствует в старых записях V1. */
-    readonly actuatorMaxForce?: number;
-    /** Порог ударного ускорения, присутствует в V4. */
-    readonly impactLimit?: number;
-    /** Отсутствует в записях отладочного стенда V1/V2. */
-    readonly objective?: HoldRules & { readonly id: 'hovering-01'; readonly durationSeconds?: number };
+    readonly heightReference: 'center';
+    readonly lidarReference: 'hitbox-bottom';
+    readonly actuatorMaxForce: number;
+    readonly impactLimit: number;
+    readonly objective: HoldRules & { readonly id: 'hovering-01'; readonly durationSeconds: number };
 }
 
 export interface HoveringDemoState extends SimulationState {
@@ -45,9 +45,9 @@ export interface HoveringDemoState extends SimulationState {
     readonly pid: PidSample | null;
     readonly finished: boolean;
     /** Ускорение за завершённый шаг модели, включая контакт. */
-    readonly acceleration?: number;
-    readonly outcome?: AttemptEnd | null;
-    readonly objective?: HoldProgress;
+    readonly acceleration: number;
+    readonly outcome: AttemptEnd | null;
+    readonly objective: HoldProgress;
 }
 
 /** Учебный эксперимент с одной вертикальной координатой над плоской опорой. */
@@ -94,8 +94,9 @@ export class HoveringDemo {
         const state = this.getState();
         if (state.clock.paused || state.finished) return;
         if (dt !== state.clock.dt) throw new RangeError('Expected fixed time step');
-        // В начальной геометрии объект находится на опоре; первый зазор равен нулю.
-        const measured = state.distances?.[0] ?? 0;
+        // Лидар измеряет зазор от нижней точки; регулятор использует высоту центра.
+        // До первого измерения известна начальная геометрия стоящего на опоре объекта.
+        const measured = (state.distances?.[0] ?? 0) + DEMO_CONFIG.plant.radius;
         const pid = this.controller.update(dt, state.target - measured);
         const rawCommand = this.scaler.toPercent(pid.output);
         const limited = this.limiter.limit(rawCommand);
@@ -105,7 +106,7 @@ export class HoveringDemo {
         this.engine.setForce(actualForce);
         this.engine.update(dt);
         const observation = this.engine.getState();
-        const actual = observation.plant.centerY - DEMO_CONFIG.plant.groundY - DEMO_CONFIG.plant.radius;
+        const actual = observation.plant.centerY - DEMO_CONFIG.plant.groundY;
         this.acceleration = stepAcceleration(state.plant.velocity, observation.plant.velocity, dt);
         this.objective = observeHold(this.objective, observation.clock.tick, actual, DEMO_TARGET, HOVERING_OBJECTIVE);
         this.outcome = impactExceeded(state.plant, observation.plant, this.acceleration, HOVER_OBJECT_CONFIG.impactLimit)
@@ -121,7 +122,7 @@ export class HoveringDemo {
         this.engine.setPaused(paused);
         if (!paused && !this.recordingStarted) {
             this.recordingStarted = true;
-            this.recorder.start(this.getState(), { config: DEMO_CONFIG, target: DEMO_TARGET, initialGains: this.getGains(), actuatorMaxForce: DEMO_MAX_FORCE, impactLimit: HOVER_OBJECT_CONFIG.impactLimit, objective: HOVERING_OBJECTIVE });
+            this.recorder.start(this.getState(), { config: DEMO_CONFIG, target: DEMO_TARGET, initialGains: this.getGains(), heightReference: 'center', lidarReference: 'hitbox-bottom', actuatorMaxForce: DEMO_MAX_FORCE, impactLimit: HOVER_OBJECT_CONFIG.impactLimit, objective: HOVERING_OBJECTIVE });
         } else {
             this.recorder.event(paused ? 'pause' : 'resume');
         }

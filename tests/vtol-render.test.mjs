@@ -35,6 +35,7 @@ function context() {
     for (const name of ['save', 'restore', 'setTransform', 'fillRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'arc', 'fill', 'fillText', 'setLineDash']) {
         ctx[name] = (...args) => calls.push([name, ...args]);
     }
+    Object.defineProperty(ctx,'strokeStyle',{set:value=>calls.push(['strokeStyle',value])});
     return { ctx, calls };
 }
 
@@ -48,6 +49,7 @@ test('renderer handles HiDPI and draws only the flat-scene measurement', () => {
     const state = Object.freeze({ plant: Object.freeze({ centerY: 3, supported: false }), distances: Object.freeze([2]) });
     renderer.render(state, 0);
     assert.ok(calls.some(c => c.join(',') === 'setTransform,2,0,0,2,0,0'));
+    assert.ok(calls.some(c => c.join(',') === 'moveTo,200,120'));
     assert.ok(calls.some(c => c.join(',') === 'lineTo,200,160'));
     assert.ok(calls.some(c => c[0] === 'arc' && c[1] === 200 && c[2] === 160 && c[3] === 3));
     assert.equal(state.distances[0], 2);
@@ -97,4 +99,18 @@ test('hold band is drawn in world coordinates relative to ground, not the object
     calls.length=0;
     renderer.render(state,0);
     assert.ok(!calls.some(c=>c[0]==='setLineDash'));
+});
+
+test('hitbox is green only when its center is inside the band', () => {
+    const {ctx,calls}=context();
+    const renderer=new SceneRenderer(ctx,new Camera({...config,mode:'locked'}),{groundY:0,radius:0.5},{...display,hitbox:true});
+    renderer.resize(400,200);
+    const band={min:9.5,max:10.5};
+    for(const [centerY,color] of [[9.49,'#b7cbd4'],[9.5,'#65e5ad'],[10.5,'#65e5ad'],[10.51,'#b7cbd4']]){
+        calls.length=0;
+        renderer.render({plant:{centerY,supported:false},distances:null},0,band);
+        const arc=calls.findIndex(c=>c[0]==='arc'&&c[3]===10);
+        assert.ok(arc>=0);
+        assert.deepEqual(calls.slice(0,arc).filter(c=>c[0]==='strokeStyle').at(-1),['strokeStyle',color]);
+    }
 });

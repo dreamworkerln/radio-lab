@@ -8,12 +8,12 @@ export interface VerticalPlantConfig {
 }
 
 export interface VerticalPlantState {
-    readonly centerY: number; // м
+    readonly centerY: number; // м, центр кругового хитбокса и центр масс
     readonly velocity: number; // м/с
     readonly supported: boolean;
 }
 
-/** Условный объект с одной вертикальной степенью свободы. */
+/** Условный объект с одной вертикальной степенью свободы; все силы сведены к центру масс, вращения нет. */
 export class VerticalPlant {
     readonly config: Readonly<VerticalPlantConfig>;
     private state: VerticalPlantState;
