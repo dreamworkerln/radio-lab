@@ -548,3 +548,14 @@ test('Takeoff has a circular target and compact distance readout',async ({page})
     await expect(panel.getByTestId('target-distance-readout')).toHaveText('17.61 м');
     await expect(panel.locator('[data-plot-id]')).toHaveCount(15);
 });
+
+
+test('Shaft opens from Campaign with world coordinates below ground',async ({page})=>{
+    await page.goto(rootPath+'campaign/');
+    await page.locator('[data-level-id="shaft-05"]').click();
+    const panel=page.getByRole('region',{name:'Учебный стенд Landing in Shaft'});
+    await expect(panel.getByTestId('position-x-readout')).toHaveText('0.000 м');
+    await expect(panel.getByTestId('height-readout')).toHaveText('10.000 м');
+    await expect(panel.getByTestId('target-distance-readout')).toHaveText('21.91 м');
+    await expect(panel.getByText('Y = -9,5 м',{exact:false})).toBeVisible();
+});

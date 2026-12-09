@@ -21,6 +21,7 @@ export default defineConfig({
         'others/vtol/campaign/landing/index.html',
         'others/vtol/campaign/platform/index.html',
         'others/vtol/campaign/takeoff/index.html',
+        'others/vtol/campaign/shaft/index.html',
       ],
     },
   },
