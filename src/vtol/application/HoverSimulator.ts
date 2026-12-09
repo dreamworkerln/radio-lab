@@ -51,6 +51,8 @@ export interface RecordingMetadata {
     readonly initialHorGains?: PidGains;
     readonly heightReference: 'center';
     readonly lidarReference: 'hitbox-bottom';
+    /** Отсутствие поля у старых V8 означает прежний источник Y из лидара. */
+    readonly positionSource?: 'world';
     readonly actuatorMaxForce: number;
     readonly impactLimit: number;
     readonly destructionEnabled: boolean;
@@ -169,7 +171,8 @@ export class HoverSimulator {
         if (this.crashTick === null) {
             // Лидар измеряет зазор от нижней точки; регулятор использует высоту центра.
             // До первого измерения используется заданная начальная высота центра.
-            const measured = state.distances ? state.distances[0] + this.config.plant.radius : state.plant.centerY - this.config.plant.groundY;
+            // Идеальная координата Y относительно фиксированного мирового нуля, не локальной поверхности.
+            const measured = state.plant.centerY - this.config.plant.groundY;
             this.sample = this.control(this.controller, measured, state.target, dt, state.clock.time);
             this.engine.setForce(this.sample.actuation.actualForce);
             if (this.horController && state.horizontal && this.rules.horizontal) {
@@ -216,7 +219,7 @@ export class HoverSimulator {
         this.engine.setPaused(paused);
         if (!paused && !this.recordingStarted) {
             this.recordingStarted = true;
-            this.recorder.start(this.getState(), { config: this.config, target: this.level.target, initialGains: this.getGains(), axes: this.level.axes, ...(this.horController ? { initialHorGains: this.horController.getGains() } : {}), heightReference: 'center', lidarReference: 'hitbox-bottom', actuatorMaxForce: this.maxForce, impactLimit: this.level.failure.impactLimit, destructionEnabled: this.destructionEnabled, crashDelayTicks: this.crashDelayTicks, objective: this.rules, medals: this.level.medals, scene: this.level.scene });
+            this.recorder.start(this.getState(), { config: this.config, target: this.level.target, initialGains: this.getGains(), axes: this.level.axes, ...(this.horController ? { initialHorGains: this.horController.getGains() } : {}), heightReference: 'center', lidarReference: 'hitbox-bottom', positionSource: 'world', actuatorMaxForce: this.maxForce, impactLimit: this.level.failure.impactLimit, destructionEnabled: this.destructionEnabled, crashDelayTicks: this.crashDelayTicks, objective: this.rules, medals: this.level.medals, scene: this.level.scene });
         } else {
             this.recorder.event(paused ? 'pause' : 'resume');
         }

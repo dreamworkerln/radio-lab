@@ -94,6 +94,7 @@ test('V8 preserves bounded actuator telemetry and separates height from clearanc
     assert.throws(()=>decodeRecord(JSON.stringify(invalid)),RangeError);
     assert.equal(record.metadata.heightReference,'center');
     assert.equal(record.metadata.lidarReference,'hitbox-bottom');
+    assert.equal(record.metadata.positionSource,'world');
     assert.equal(record.samples[1].pid.measured,0.5);
     assert.equal(record.samples[1].pid.state.error,9.5);
     for(const version of [1,2,3,4,5,6,7]) {

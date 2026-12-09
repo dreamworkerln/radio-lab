@@ -62,6 +62,7 @@ export function decodeRecord(text: string): HoveringRecord {
     requireValid(object(config.lidar).kind === 'single-beam', 'Неподдерживаемый тип лидара.');
     requireValid(numeric(metadata.impactLimit) && metadata.impactLimit > 0, 'Некорректный порог удара.');
     requireValid(metadata.heightReference === 'center' && metadata.lidarReference === 'hitbox-bottom', 'Некорректная система отсчёта высоты или лидара.');
+    requireValid(metadata.positionSource === undefined || metadata.positionSource === 'world', 'Неподдерживаемый источник координат PID.');
     const objective = object(metadata.objective);
     const recordedDuration = objective.durationSeconds;
     const duration = Number(recordedDuration);
@@ -115,6 +116,7 @@ export function decodeRecord(text: string): HoveringRecord {
     let previousPlant: { velocity: number; supported: boolean } | null = null;
     let finalOutcome: AttemptEnd | null = null;
     let previousClearance = 0;
+    let previousHeight = 0;
     let previousX = horInitial ? Number(horInitial.centerX) : 0;
     let previousVx = horInitial ? Number(horInitial.velocity) : 0;
     let crashTick: number | null = null;
@@ -161,7 +163,7 @@ export function decodeRecord(text: string): HoveringRecord {
         if (sample.pid !== null) {
             const pid = object(sample.pid);
             requireValid(i > 0 && pid.time === times[i - 1] && numeric(pid.measured), 'Некорректное время регулятора.');
-            requireValid(pid.measured === (i === 1 ? Number(plant.groundY) + initialHeight - Number(plant.groundY) : previousClearance + Number(plant.radius)), 'Несогласованная измеренная высота центра.');
+            requireValid(pid.measured === (metadata.positionSource === 'world' ? previousHeight : i === 1 ? Number(plant.groundY) + initialHeight - Number(plant.groundY) : previousClearance + Number(plant.radius)), 'Несогласованная измеренная высота центра.');
             gains(pid.gains);
             const pidState = object(pid.state);
             numbers(pidState, ['error', 'integral', 'derivative', 'p', 'i', 'd', 'output']);
@@ -194,6 +196,7 @@ export function decodeRecord(text: string): HoveringRecord {
             previousVx = Number(hor.velocity);
         }
         previousClearance = clearance;
+        previousHeight = Number(state.centerY) - Number(plant.groundY);
     }
     requireValid(summary.duration === times[times.length - 1], 'Некорректная длительность записи.');
     requireValid(finalOutcome ? summary.reason === finalOutcome : ['stopped','reset','sample-limit'].includes(String(summary.reason)), 'Некорректный результат задания.');

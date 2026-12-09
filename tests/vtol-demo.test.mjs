@@ -44,7 +44,7 @@ test('PID samples correspond to the start of the fixed model step', () => {
     demo.update(dt);
     const second = demo.getState();
     assert.equal(second.pid.time, first.clock.time);
-    assert.equal(second.pid.measured, first.distances[0] + DEMO_CONFIG.plant.radius);
+    assert.equal(second.pid.measured, first.plant.centerY - DEMO_CONFIG.plant.groundY);
     assert.equal(second.pid.state.error, DEMO_TARGET - second.pid.measured);
     assert.ok(Math.abs(second.force - second.pid.state.output) < 1e-12);
     assert.equal(first.pid.time, 0);
@@ -66,7 +66,7 @@ test('gain edits preserve controller history; pause and reset behave independent
     assert.equal(demo.getState().pid, before.pid);
     demo.update(dt);
     const after = demo.getState();
-    assert.equal(after.pid.state.integral, before.pid.state.integral + (DEMO_TARGET - (before.distances[0] + DEMO_CONFIG.plant.radius)) * dt);
+    assert.equal(after.pid.state.integral, before.pid.state.integral + (DEMO_TARGET - (before.plant.centerY - DEMO_CONFIG.plant.groundY)) * dt);
     assert.equal(after.pid.gains.ki, 2);
     assert.equal(after.clock.time, dt * 2);
     demo.reset();
