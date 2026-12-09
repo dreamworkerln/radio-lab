@@ -6,25 +6,25 @@ import { HoverSimulator, objectiveRules } from '../src/vtol/application/HoverSim
 import { EMPTY_HOLD, observeHold } from '../src/vtol/application/HoldObjective.ts';
 import { encodeRecord, decodeRecord } from '../src/vtol/recorder/RecordFormat.ts';
 
-test('Takeoff starts on the surface, targets displacement (30,50) and holds a radial zone', () => {
+test('Takeoff starts on the surface, targets position (10,15) and holds a radial zone', () => {
     const demo=new HoverSimulator(TAKEOFF_LEVEL);
     const s=demo.getState();
     assert.equal(s.plant.supported,true);
     assert.equal(s.plant.centerY,.5);
     assert.equal(s.horizontal.centerX,0);
-    assert.equal(s.targetX,30);
-    assert.equal(s.target,50.5);
-    assert.equal(targetDistance({x:0,y:.5},{x:30,y:50.5}),Math.hypot(30,50));
+    assert.equal(s.targetX,10);
+    assert.equal(s.target,15);
+    assert.equal(targetDistance({x:0,y:.5},{x:10,y:15}),Math.hypot(10,14.5));
     const band=levelBand(TAKEOFF_LEVEL);
     assert.equal(band.circle.radius,1);
-    assert.equal(containsTarget(band,51.5,30),true);
-    assert.equal(containsTarget(band,50.5,31),true);
-    assert.equal(containsTarget(band,51.5,31),false);
+    assert.equal(containsTarget(band,16,10),true);
+    assert.equal(containsTarget(band,15,11),true);
+    assert.equal(containsTarget(band,16,11),false);
     const rules=objectiveRules(TAKEOFF_LEVEL,.01);
-    const enter=observeHold(EMPTY_HOLD,1,50.5,50.5,rules,31);
+    const enter=observeHold(EMPTY_HOLD,1,15,15,rules,11);
     assert.equal(enter.enteredTick,1);
-    assert.deepEqual(observeHold(enter,500,51.5,50.5,rules,31),EMPTY_HOLD);
-    assert.equal(observeHold(enter,501,51.5,50.5,rules,30).passed,true);
+    assert.deepEqual(observeHold(enter,500,16,15,rules,11),EMPTY_HOLD);
+    assert.equal(observeHold(enter,501,16,15,rules,10).passed,true);
 });
 test('Takeoff is winnable and V8 validates the circular goal', () => {
     const demo=new HoverSimulator(TAKEOFF_LEVEL,{kp:10,ki:0.03,kd:2},{kp:10,ki:0,kd:5});

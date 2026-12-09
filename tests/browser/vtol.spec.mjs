@@ -545,6 +545,6 @@ test('Takeoff has a circular target and compact distance readout',async ({page})
     await expect(panel.getByText('зелёного круга (радиус 1 м)',{exact:false})).toBeVisible();
     await expect(panel.getByTestId('position-x-readout')).toHaveText('0.000 м');
     await expect(panel.getByTestId('height-readout')).toHaveText('0.500 м');
-    await expect(panel.getByTestId('target-distance-readout')).toHaveText('58.31 м');
+    await expect(panel.getByTestId('target-distance-readout')).toHaveText('17.61 м');
     await expect(panel.locator('[data-plot-id]')).toHaveCount(15);
 });
