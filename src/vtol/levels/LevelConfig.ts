@@ -30,6 +30,8 @@ export type SceneElement = { readonly kind: 'hold-band' | 'hold-zone' | 'hold-ci
 export interface MedalRules {
     readonly goldSeconds: number;
     readonly silverSeconds: number;
+    /** Строгие пороги золота и серебра; по умолчанию границы включительны. */
+    readonly exclusive?: boolean;
 }
 export interface HoldBand {
     readonly min: number;

@@ -451,7 +451,7 @@ export default function SimulatorPanel({ level }: { readonly level: LevelConfig 
             <div className="vtol-objective-progress">
                 <div className="vtol-objective-row"><strong data-testid="level-result" data-result={result?.style ?? 'pending'}>{levelResult}</strong><span>{heldSeconds.toFixed(2) + ' / ' + holdSeconds.toFixed(2) + ' с'}</span></div>
                 <progress aria-label="Время удержания" value={heldSeconds} max={holdSeconds}/>
-                {medalRules && <div className="vtol-medal-targets" aria-label="Условия получения медалей"><span data-medal="gold">Золото ≤ {formatObjectiveNumber(medalRules.goldSeconds)} с</span><span data-medal="silver">Серебро ≤ {formatObjectiveNumber(medalRules.silverSeconds)} с</span><span data-medal="bronze">Бронза ≤ {formatObjectiveNumber(attemptSeconds)} с</span></div>}
+                {medalRules && <div className="vtol-medal-targets" aria-label="Условия получения медалей"><span data-medal="gold">Золото {medalRules.exclusive ? '<' : '≤'} {formatObjectiveNumber(medalRules.goldSeconds)} с</span><span data-medal="silver">Серебро {medalRules.exclusive ? '<' : '≤'} {formatObjectiveNumber(medalRules.silverSeconds)} с</span><span data-medal="bronze">Бронза ≤ {formatObjectiveNumber(attemptSeconds)} с</span></div>}
             </div>
         </section>
         <div className={'vtol-layout' + (horizontal ? ' vtol-layout-horizontal' : '')}>

@@ -17,7 +17,6 @@ export const TAKEOFF_LEVEL = Object.freeze({
     scene: Object.freeze([{ kind: 'hold-circle' } as const]),
     objective: Object.freeze({ kind: 'hold-circle', tolerance: 1, holdSeconds: 5 }),
     failure: Object.freeze({ impactLimit: 600 }),
-    // Предварительные медали до оценки пользователем.
-    medals: Object.freeze({ goldSeconds: 15, silverSeconds: 20 }),
+    medals: Object.freeze({ goldSeconds: 8.5, silverSeconds: 10, exclusive: true }),
     durationSeconds: 30,
 } as const satisfies LevelConfig);

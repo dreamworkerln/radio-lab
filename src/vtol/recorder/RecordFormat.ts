@@ -96,7 +96,8 @@ export function decodeRecord(text: string): HoveringRecord {
     if (metadata.medals !== undefined) {
         const medals = object(metadata.medals);
         requireValid(numeric(medals.goldSeconds) && numeric(medals.silverSeconds) && medals.goldSeconds > 0
-            && medals.goldSeconds <= medals.silverSeconds && medals.silverSeconds <= duration, 'Некорректные правила медалей.');
+            && medals.goldSeconds <= medals.silverSeconds && medals.silverSeconds <= duration
+            && (medals.exclusive === undefined || typeof medals.exclusive === 'boolean'), 'Некорректные правила медалей.');
     }
     if (metadata.scene !== undefined) {
         requireValid(Array.isArray(metadata.scene) && metadata.scene.length <= 1

@@ -9,5 +9,6 @@ export function medalForVictory(seconds: number, rules: MedalRules): Medal {
         || !Number.isFinite(rules.silverSeconds) || rules.goldSeconds <= 0 || rules.goldSeconds > rules.silverSeconds) {
         throw new RangeError('Invalid medal time or rules');
     }
+    if (rules.exclusive) return seconds < rules.goldSeconds ? 'gold' : seconds < rules.silverSeconds ? 'silver' : 'bronze';
     return seconds <= rules.goldSeconds ? 'gold' : seconds <= rules.silverSeconds ? 'silver' : 'bronze';
 }
