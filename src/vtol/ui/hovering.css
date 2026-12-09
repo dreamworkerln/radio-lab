@@ -13,7 +13,7 @@
 .vtol-sidebar{min-width:0;padding:16px;background:#f7f9fc}
 .vtol-vert{border:1px solid #d6dfeb;border-radius:10px;padding:12px;margin:0;min-width:0}
 .vtol-vert legend{font-weight:750;color:#33425b;padding:0 5px}
-.vtol-gain{display:grid;grid-template-columns:28px minmax(0,1fr) 80px;align-items:center;gap:8px;margin-top:12px;font-size:var(--rl-font-ui)}
+.vtol-gain{display:grid;grid-template-columns:28px minmax(0,1fr) 90px;align-items:center;gap:8px;margin-top:12px;font-size:var(--rl-font-ui)}
 .vtol-gain input{min-width:0;width:100%;accent-color:#377cff}
 .vtol-gain input[type=number]{border:1px solid #cfd9e6;border-radius:6px;padding:6px 4px;background:white}
 .vtol-muted,.vtol-copy-status{font-size:var(--rl-font-caption);line-height:1.5;color:#596b83;margin:12px 0 0}
@@ -29,7 +29,7 @@
 .vtol-toolbar button:disabled{opacity:.5;cursor:not-allowed}
 .vtol-panel>.note{margin:0}
 .vtol-error{padding:0 22px;color:#a52d3a}
-@media(max-width:1000px){.vtol-layout{grid-template-columns:minmax(0,1fr)}.vtol-sidebar{padding:12px 16px}.vtol-gain{grid-template-columns:28px minmax(0,1fr) 80px}}
+@media(max-width:1000px){.vtol-layout{grid-template-columns:minmax(0,1fr)}.vtol-sidebar{padding:12px 16px}.vtol-gain{grid-template-columns:28px minmax(0,1fr) 90px}}
 @media(max-width:480px){.vtol-toolbar,.vtol-panel-header{padding:14px}.vtol-toolbar button{flex:1}.vtol-toolbar label{width:100%}}
 
 .vtol-pid-readout{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:12px 0;font-size:var(--rl-font-ui);font-variant-numeric:tabular-nums;color:#33425b}
@@ -171,7 +171,7 @@
  .vtol-layout.vtol-layout-horizontal{grid-template-columns:minmax(0,1fr) minmax(340px,380px)}
 .vtol-sidebar-horizontal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;align-items:start;padding:8px}
 .vtol-sidebar-horizontal .vtol-vert{padding:7px;min-width:0}
-.vtol-sidebar-horizontal .vtol-gain{grid-template-columns:minmax(0,1fr) 56px;gap:3px 4px;margin-top:8px;font-size:var(--rl-font-ui)}
+.vtol-sidebar-horizontal .vtol-gain{grid-template-columns:minmax(0,1fr) 66px;gap:3px 4px;margin-top:8px;font-size:var(--rl-font-ui)}
 .vtol-sidebar-horizontal .vtol-gain>span{grid-column:1;grid-row:1}
 .vtol-sidebar-horizontal .vtol-gain input[type=number]{grid-column:2;grid-row:1;box-sizing:border-box;padding:4px 2px}
 .vtol-sidebar-horizontal .vtol-gain input[type=range]{grid-column:1/-1;grid-row:2;margin:3px 0}
