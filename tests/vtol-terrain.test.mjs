@@ -1,3 +1,5 @@
+import { medalForVictory } from '../src/vtol/levels/Medals.ts';
+import { TAKEOFF_LEVEL } from '../src/vtol/levels/TakeoffLevel.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TerrainGeometry, validTerrain } from '../src/vtol/simulation/physics/TerrainGeometry.ts';
@@ -39,4 +41,13 @@ test('shaft is winnable and records terrain and world-coordinate PID',()=>{
     assert.ok(record.samples.some(s=>s.plant.centerY<0));
     const bad=JSON.parse(json);delete bad.record.metadata.config.plant.terrain;
     assert.throws(()=>decodeRecord(JSON.stringify(bad)),RangeError);
+});
+
+
+test('Shaft uses the same strict medal thresholds as Takeoff',()=>{
+    assert.deepEqual(SHAFT_LEVEL.medals,TAKEOFF_LEVEL.medals);
+    assert.equal(SHAFT_LEVEL.durationSeconds,TAKEOFF_LEVEL.durationSeconds);
+    for(const [seconds,medal] of [[8.49,'gold'],[8.5,'silver'],[9.99,'silver'],[10,'bronze'],[30,'bronze']]) {
+        assert.equal(medalForVictory(seconds,SHAFT_LEVEL.medals),medal);
+    }
 });
