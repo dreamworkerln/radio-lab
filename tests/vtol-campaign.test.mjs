@@ -17,8 +17,8 @@ test('medals include exact boundaries and use model time', () => {
     }
     assert.throws(()=>medalForVictory(NaN,rules),RangeError);
 });
-test('campaign contains four levels; progress keeps the best result', () => {
-    assert.deepEqual(CAMPAIGN_LEVELS.map(level=>level.id),['hovering-01','landing-02','platform-03','takeoff-04']);
+test('campaign contains five levels; progress keeps the best result', () => {
+    assert.deepEqual(CAMPAIGN_LEVELS.map(level=>level.id),['hovering-01','landing-02','platform-03','takeoff-04','shaft-05']);
     let progress=withVictory({},HOVERING_LEVEL,15);
     assert.deepEqual(progress[HOVERING_LEVEL.id],{medal:'bronze',bestTime:15});
     progress=withVictory(progress,HOVERING_LEVEL,14);

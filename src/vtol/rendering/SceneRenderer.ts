@@ -1,8 +1,10 @@
+import { TerrainGeometry, type TerrainConfig, type SurfaceContact } from '../simulation/physics/TerrainGeometry.ts';
 import { Camera, type Point2 } from './Camera.ts';
 import { containsTarget, type HoldBand } from '../levels/LevelConfig.ts';
 
 export interface SceneGeometry {
     readonly groundY: number;
+    readonly terrain?: TerrainConfig;
     readonly radius: number;
 }
 
@@ -31,6 +33,7 @@ export class SceneRenderer {
     private labelFontSize = 15;
     private display: Readonly<DisplayConfig>;
     private geometry: Readonly<SceneGeometry>;
+    private terrain: TerrainGeometry | null;
     private readonly ctx: CanvasRenderingContext2D;
     private readonly camera: Camera;
 
@@ -42,6 +45,7 @@ export class SceneRenderer {
         this.ctx = ctx;
         this.camera = camera;
         this.geometry = Object.freeze({ ...geometry });
+        this.terrain = geometry.terrain ? new TerrainGeometry(geometry.terrain,geometry.groundY) : null;
         this.display = Object.freeze({ ...display });
         this.setDisplay(display);
     }
@@ -54,6 +58,7 @@ export class SceneRenderer {
     setGeometry(geometry: SceneGeometry): void {
         if (!Number.isFinite(geometry.groundY) || !Number.isFinite(geometry.radius) || geometry.radius <= 0) throw new RangeError('Invalid scene geometry');
         this.geometry = Object.freeze({ ...geometry });
+        this.terrain = geometry.terrain ? new TerrainGeometry(geometry.terrain,geometry.groundY) : null;
         this.reset();
     }
 
@@ -96,9 +101,9 @@ export class SceneRenderer {
             if (band) { if (band.circle) this.drawHoldCircle(band.circle); else if (band.horizontal) this.drawHoldZone(band); else this.drawHoldBand(band); }
             const center = this.camera.worldToScreen(target);
             const radius = this.geometry.radius * this.camera.config.pixelsPerMeter;
-            this.drawSensor(center, state.distances, radius);
+            this.drawSensor(center, state.distances, radius, target.x);
             const inBand = band !== undefined && containsTarget(band, state.plant.centerY - this.geometry.groundY, state.horizontal?.centerX);
-            this.drawObject(center, radius, state.plant.supported, inBand);
+            this.drawObject(center, radius, state.plant.supported, inBand, this.terrain?.contacts(target,this.geometry.radius));
         } finally {
             ctx.restore();
         }
@@ -162,7 +167,7 @@ export class SceneRenderer {
         if (!band.horizontal) return;
         const upper = this.camera.worldToScreen({ x: band.horizontal.min, y: this.geometry.groundY + band.max });
         const lower = this.camera.worldToScreen({ x: band.horizontal.max, y: this.geometry.groundY + band.min });
-        const ground = this.camera.worldToScreen({ x: 0, y: this.geometry.groundY }).y;
+        const ground = this.camera.worldToScreen({ x: 0, y: this.terrain?.surfaceY((band.horizontal.min+band.horizontal.max)/2) ?? this.geometry.groundY }).y;
         const ctx = this.ctx;
         ctx.save();
         try {
@@ -203,6 +208,21 @@ export class SceneRenderer {
     }
 
     private drawGround(): void {
+        if(this.terrain){
+            const ctx=this.ctx, points=this.terrain.points.map(p=>this.camera.worldToScreen(p));
+            const first=points[0],last=points[points.length-1];
+            const left={x:Math.min(0,first.x),y:first.y},right={x:Math.max(this.width,last.x),y:last.y};
+            const outline=[left,...points,right],bottom=Math.max(this.height,...outline.map(p=>p.y));
+            ctx.fillStyle='#465b50';
+            ctx.beginPath();ctx.moveTo(left.x,left.y);
+            for(const p of outline.slice(1))ctx.lineTo(p.x,p.y);
+            ctx.lineTo(right.x,bottom);ctx.lineTo(left.x,bottom);ctx.lineTo(left.x,left.y);ctx.fill();
+            ctx.strokeStyle=GROUND;ctx.lineWidth=2;
+            ctx.beginPath();ctx.moveTo(left.x,left.y);
+            for(const p of outline.slice(1))ctx.lineTo(p.x,p.y);
+            ctx.stroke();
+            return;
+        }
         const y = this.camera.worldToScreen({ x: 0, y: this.geometry.groundY }).y;
         const ctx = this.ctx;
         ctx.fillStyle = '#465b50';
@@ -213,10 +233,10 @@ export class SceneRenderer {
         if (y >= 0 && y <= this.height) this.line({ x: 0, y }, { x: this.width, y });
     }
 
-    private drawSensor(center: Point2, distances: RenderState['distances'], radius: number): void {
+    private drawSensor(center: Point2, distances: RenderState['distances'], radius: number, x: number): void {
         if (distances === null || !Number.isFinite(distances[0]) || distances[0] < 0) return;
         const ctx = this.ctx;
-        const groundY = this.camera.worldToScreen({ x: 0, y: this.geometry.groundY }).y;
+        const groundY = this.camera.worldToScreen({ x, y: this.terrain?.surfaceY(x) ?? this.geometry.groundY }).y;
         const origin = { x: center.x, y: center.y + radius };
         const end = { x: origin.x, y: Math.min(groundY, origin.y + distances[0] * this.camera.config.pixelsPerMeter) };
         if (end.y < origin.y) return;
@@ -236,7 +256,7 @@ export class SceneRenderer {
         }
     }
 
-    private drawObject(center: Point2, radius: number, supported: boolean, inBand: boolean): void {
+    private drawObject(center: Point2, radius: number, supported: boolean, inBand: boolean, contacts?: readonly SurfaceContact[]): void {
         const ctx = this.ctx;
         // Временная векторная пиктограмма, не физическая геометрия.
         ctx.fillStyle = '#a8beca';
@@ -256,9 +276,16 @@ export class SceneRenderer {
         if (supported) {
             ctx.strokeStyle = GROUND;
             ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(center.x, center.y, radius, Math.PI / 3, 2 * Math.PI / 3);
-            ctx.stroke();
+            if(contacts){
+                for(const contact of contacts){
+                    const angle=Math.atan2(contact.normal.y,-contact.normal.x);
+                    ctx.beginPath();ctx.arc(center.x,center.y,radius,angle-Math.PI/6,angle+Math.PI/6);ctx.stroke();
+                }
+            }else{
+                ctx.beginPath();
+                ctx.arc(center.x, center.y, radius, Math.PI / 3, 2 * Math.PI / 3);
+                ctx.stroke();
+            }
         }
         ctx.fillStyle = inBand ? '#65e5ad' : '#f2f5f7';
         ctx.beginPath();

@@ -1,3 +1,4 @@
+import { TerrainGeometry, validTerrain } from '../simulation/physics/TerrainGeometry.ts';
 import type { ExperimentRecord, EndReason } from './FlightRecorder.ts';
 import { type HoveringDemoState, type RecordingMetadata } from '../application/HoveringDemo.ts';
 import { evaluateAttempt, impactExceeded, stepAccelerationVector, type AttemptEnd } from '../application/AttemptResult.ts';
@@ -47,7 +48,7 @@ export function decodeRecord(text: string): HoveringRecord {
     const config = object(metadata.config);
     const clockConfig = object(config.clock);
     const plant = object(config.plant);
-    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 10 && plant.drag === 0.1 && plant.radius === 0.5 && numeric(plant.groundY) && numeric(metadata.target) && metadata.target >= 0,
+    requireValid(clockConfig.dt === 0.01 && plant.mass === 1 && plant.gravity === 10 && plant.drag === 0.1 && plant.radius === 0.5 && numeric(plant.groundY) && numeric(metadata.target),
         'Неподдерживаемая конфигурация учебного стенда.');
     requireValid(metadata.actuatorMaxForce === 15, 'Некорректный номинал исполнительного механизма.');
     const nominalForce = Number(metadata.actuatorMaxForce);
@@ -70,6 +71,10 @@ export function decodeRecord(text: string): HoveringRecord {
     requireValid(level && Array.isArray(metadata.axes) && metadata.axes.length === level.axes.length
         && metadata.axes.every((axis, i) => axis === level.axes[i]), 'Некорректный набор активных осей.');
     const horizontal = (level.axes.length === 2);
+    requireValid((plant.terrain !== undefined) === (level.environment.terrain !== undefined), 'Некорректный тип поверхности.');
+    requireValid(plant.terrain === undefined || (horizontal && metadata.positionSource === 'world' && validTerrain(plant.terrain)), 'Некорректная геометрия рельефа.');
+    const terrain=validTerrain(plant.terrain) ? new TerrainGeometry(plant.terrain,Number(plant.groundY)) : null;
+    requireValid(terrain !== null || Number(metadata.target)>=0, 'Некорректная высота цели.');
     // V8: старые записи без поля friction остаются корректными (поверхность без трения).
     if (plant.friction !== undefined) {
         requireValid(horizontal, 'Трение Hor не предусмотрено на одномерном уровне.');
@@ -88,7 +93,7 @@ export function decodeRecord(text: string): HoveringRecord {
     const rules = { kind: level.objective.kind, tolerance: Number(objective?.tolerance), holdTicks: Number(objective?.holdTicks),
         ...(horRules ? { horizontal: { target: Number(horRules.target), tolerance: Number(horRules.tolerance) } } : {}) };
     requireValid(campaignLevel(objective.id) !== undefined && objective.kind === level.objective.kind && numeric(objective.tolerance) && objective.tolerance >= 0
-            && objective.tolerance <= Number(metadata.target) && typeof objective.holdTicks === 'number'
+            && (terrain !== null || objective.tolerance <= Number(metadata.target)) && typeof objective.holdTicks === 'number'
             && Number.isSafeInteger(objective.holdTicks) && objective.holdTicks > 0
             && numeric(recordedDuration) && duration > 0 && duration <= 300
             && Math.round(duration / 0.01) * 0.01 === duration && rules.holdTicks <= Math.round(duration / 0.01),
@@ -154,11 +159,13 @@ export function decodeRecord(text: string): HoveringRecord {
             requireValid(sample.finished === finished && (!finished || (clock.paused === true && i === samples.length - 1)), 'Некорректное завершение задания.');
         }
         previousPlant = { velocity: Number(state.velocity), supported: state.supported as boolean };
-        const clearance = Number(state.centerY) - Number(plant.groundY) - Number(plant.radius);
-        if (i > 0) requireValid(state.supported === (clearance <= 0), 'Несогласованный геометрический контакт.');
+        const position={x:hor?Number(hor.centerX):0,y:Number(state.centerY)};
+        const clearance = terrain ? terrain.clearance(position,Number(plant.radius)) : Number(state.centerY) - Number(plant.groundY) - Number(plant.radius);
+        const supported=terrain ? terrain.contacts(position,Number(plant.radius)).length>0 : clearance<=0;
+        if (i > 0) requireValid(state.supported === supported, 'Несогласованный геометрический контакт.');
         requireValid(i === 0 ? sample.distances === null : Array.isArray(sample.distances) && sample.distances.length === 1 && numeric(sample.distances[0]) && sample.distances[0] === clearance, 'Несогласованное измерение зазора.');
         if (i === 0) requireValid(state.centerY === Number(plant.groundY) + initialHeight && state.velocity === initialVelocity
-            && state.supported === (initialHeight === Number(plant.radius)), 'Некорректное исходное положение.');
+            && state.supported === (terrain ? supported : initialHeight === Number(plant.radius)), 'Некорректное исходное положение.');
         if (crashTick !== null && i > crashTick) requireValid(sample.pid === null && sample.force === 0, 'После разрушения тяга и PID должны быть отключены.');
         if (sample.pid !== null) {
             const pid = object(sample.pid);
