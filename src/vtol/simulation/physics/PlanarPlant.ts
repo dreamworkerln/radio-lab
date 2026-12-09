@@ -1,3 +1,4 @@
+import { TerrainGeometry, type TerrainConfig } from './TerrainGeometry.ts';
 import { ContactModel, DEFAULT_CONTACT_CONFIG, type ContactConfig } from './ContactModel.ts';
 import { add, sub, divide, dot, magnitude, scale, type Vec2 } from '../math/Vec2.ts';
 import { applyContactFriction, validGroundFriction, type GroundFrictionConfig } from './GroundFriction.ts';
@@ -11,6 +12,7 @@ export interface PlanarPlantConfig {
     readonly radius: number; // м
     readonly groundY: number; // м
     readonly contact?: ContactConfig;
+    readonly terrain?: TerrainConfig;
     /** Отсутствие конфигурации означает поверхность без трения. */
     readonly friction?: GroundFrictionConfig;
 }
@@ -35,6 +37,7 @@ export class PlanarPlant {
     readonly config: Readonly<PlanarPlantConfig>;
     private readonly initial: Readonly<PlanarInitialState>;
     private readonly contact: ContactModel;
+    private readonly terrain: TerrainGeometry | null;
     private state: PlanarPlantState;
     private readonly horizontalEnabled: boolean;
 
@@ -49,10 +52,13 @@ export class PlanarPlant {
             throw new RangeError('Invalid initial state');
         }
         if (!horizontalEnabled && initial.velocity.x !== 0) throw new RangeError('Horizontal axis is disabled');
+        if (config.terrain && !horizontalEnabled) throw new RangeError('Terrain requires two axes');
+        this.terrain = config.terrain ? new TerrainGeometry(config.terrain, groundY) : null;
         this.horizontalEnabled = horizontalEnabled;
         this.contact = new ContactModel(config.contact ?? DEFAULT_CONTACT_CONFIG);
         if (config.friction && !validGroundFriction(config.friction)) throw new RangeError('Invalid ground friction');
         this.config = Object.freeze({ ...config, contact: this.contact.config,
+            ...(this.terrain ? { terrain: this.terrain.config } : {}),
             ...(config.friction ? { friction: Object.freeze({ ...config.friction }) } : {}) });
         this.initial = Object.freeze({ ...initial, velocity: Object.freeze({ ...initial.velocity }) });
         this.state = this.initialState();
@@ -60,7 +66,7 @@ export class PlanarPlant {
 
     private initialState(): PlanarPlantState {
         return { position: { x: this.initial.centerX, y: this.config.groundY + this.initial.centerHeight },
-            velocity: { ...this.initial.velocity }, supported: this.initial.centerHeight === this.config.radius };
+            velocity: { ...this.initial.velocity }, supported: this.terrain ? this.terrain.contacts({x:this.initial.centerX,y:this.config.groundY+this.initial.centerHeight},this.config.radius).length>0 : this.initial.centerHeight === this.config.radius };
     }
     getState(): PlanarPlantState {
         return { position: { ...this.state.position }, velocity: { ...this.state.velocity }, supported: this.state.supported };
@@ -75,6 +81,17 @@ export class PlanarPlant {
         const { position, velocity: v } = this.state;
         // Сохраняем точный порядок скалярных операций отключённой оси для 01/02.
         const resistance = this.horizontalEnabled ? quadraticDrag(v, drag) : { x: 0, y: -drag * v.y * Math.abs(v.y) };
+        if (this.terrain) {
+            const reactions = this.terrain.contacts(position,radius).map(c=>({...c,force:this.contact.reaction(c.gap,dot(v,c.normal))}));
+            let total = add(add(force,{x:0,y:-mass*gravity}),resistance);
+            for(const c of reactions) total=add(total,scale(c.normal,c.force));
+            let velocity=add(v,scale(divide(total,mass),dt));
+            if(friction) for(const c of reactions) velocity=applyContactFriction(v,velocity,c.normal,c.force,mass,dt,friction);
+            const next=add(position,scale(velocity,dt));
+            if(![velocity.x,velocity.y,next.x,next.y].every(Number.isFinite))throw new RangeError('Non-finite planar plant state');
+            this.state={position:next,velocity,supported:this.terrain.contacts(next,radius).length>0};
+            return;
+        }
         const groundOrigin = { x: 0, y: groundY };
         const gap = dot(sub(position, groundOrigin), GROUND_NORMAL) - radius;
         const reaction = this.contact.reaction(gap, dot(v, GROUND_NORMAL));

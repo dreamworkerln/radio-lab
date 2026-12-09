@@ -1,3 +1,4 @@
+import { TerrainGeometry } from './physics/TerrainGeometry.ts';
 import { SimulationClock, type ClockConfig, type ClockState } from './SimulationClock.ts';
 import { VerticalPlant, type VerticalPlantConfig, type VerticalPlantState, type VerticalInitialState } from './physics/VerticalPlant.ts';
 import { PlanarPlant } from './physics/PlanarPlant.ts';
@@ -24,11 +25,13 @@ export interface SimulationState {
 export class SimulationEngine {
     private readonly clock: SimulationClock;
     private readonly plant: VerticalPlant | PlanarPlant;
+    private readonly terrain: TerrainGeometry | null;
     private force = 0;
     private horizontalForce = 0;
 
     constructor(config: SimulationConfig) {
         this.clock = new SimulationClock(config.clock);
+        this.terrain = config.plant.terrain ? new TerrainGeometry(config.plant.terrain,config.plant.groundY) : null;
         this.plant = config.horizontal ? new PlanarPlant(config.plant, {
             centerX: config.horizontal.centerX, centerHeight: config.initial?.centerHeight ?? config.plant.radius,
             velocity: { x: config.horizontal.velocity, y: config.initial?.velocity ?? 0 },
@@ -49,7 +52,7 @@ export class SimulationEngine {
         // В Alpha V8 сохраняем прежний видимый луч и поля записи. Никакой
         // экземпляр лидара не создаётся и измерения не выполняются.
         const distances: LidarDistances | null = clock.tick === 0 ? null
-            : Object.freeze([plant.centerY - this.plant.config.groundY - this.plant.config.radius] as const);
+            : Object.freeze([this.terrain && planar ? this.terrain.clearance(planar.position,this.plant.config.radius) : plant.centerY - this.plant.config.groundY - this.plant.config.radius] as const);
         return {
             clock,
             plant,

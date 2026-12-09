@@ -1,4 +1,5 @@
 import { magnitude, sub, type Vec2 } from '../simulation/math/Vec2.ts';
+import type { TerrainConfig } from '../simulation/physics/TerrainGeometry.ts';
 import type { LidarConfig } from '../simulation/sensors/Lidar.ts';
 import type { VerticalInitialState } from '../simulation/physics/VerticalPlant.ts';
 
@@ -15,7 +16,7 @@ export interface LevelConfig {
     readonly subtitle: string;
     /** Направление учебного перехода, используется только в формулировке задания. */
     readonly approach: 'raise' | 'lower';
-    readonly environment: { readonly groundY: number };
+    readonly environment: { readonly groundY: number; readonly terrain?: TerrainConfig };
     readonly initial: VerticalInitialState;
     readonly lidar: LidarConfig;
     readonly target: number;
