@@ -25,3 +25,27 @@
 [data-stft-demo="window"] .stft-teaching-controls label:last-child input{grid-column:1/-1;margin:4px 0}
 [data-stft-demo="window"] .stft-teaching-controls output{color:#2463b7;font-size:var(--rl-font-readout,23px)}
 [data-stft-demo="window"] .stft-vector{margin-top:24px}
+
+/* Compact actual-STFT laboratory; teaching cards retain their own layout. */
+.stft-lab{padding:14px 18px;scroll-margin-top:12px}
+.stft-lab .stft-top{margin-bottom:6px;gap:6px}
+.stft-lab .stft-top>div:first-child{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.stft-lab .stft-row{gap:6px}
+.stft-lab .stft-controls,.stft-lab .stft-metrics{gap:8px;margin:6px 0}
+.stft-lab .stft-controls label{gap:2px}
+.stft-lab select,.stft-lab input[type=number],.stft-lab button{min-height:32px;padding:4px 9px}
+.stft-lab .stft-metrics>div{padding:5px 10px}
+.stft-lab .stft-metrics strong{line-height:1.2}
+.stft-lab .stft-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.stft-lab .stft-toolbar .stft-info{gap:10px}
+.stft-lab canvas{height:clamp(200px,calc(100vh - 380px),330px);height:clamp(200px,calc(100dvh - 380px),330px)}
+.stft-lab .stft-colorbar{height:9px;margin-top:1px}
+.stft-lab .stft-scale{margin-top:0;line-height:1.3}
+.stft-lab .stft-cursor{min-height:20px;margin-top:2px;line-height:1.3}
+.stft-lab .stft-levels label{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px}
+.stft-lab .stft-levels input{margin:0;min-width:0}
+.stft-lab .stft-levels output{white-space:nowrap;font-variant-numeric:tabular-nums}
+.stft-lab .stft-end{align-items:flex-start}
+.stft-lab details summary{cursor:pointer;white-space:nowrap}
+.stft-lab details[open]{flex-basis:100%}
+@media(max-width:740px){.stft-lab{padding:12px}.stft-lab .stft-top>div:first-child{gap:4px}.stft-lab .stft-levels label{grid-template-columns:auto 1fr}.stft-lab .stft-levels input{grid-column:1/-1}.stft-lab canvas{height:clamp(230px,40dvh,310px)}}

@@ -3,19 +3,19 @@ import {FS,synthesize,frameCount,makePlan,accumulateFrame,powerDb} from './stft-
 export function mountStftLab(root){
   root.classList.add('stft-lab');
   root.innerHTML=`
-    <div class="stft-top"><div><strong>LoRa · реальный STFT</strong><small>Fs = 2,5 Мвыб/с · Hann · Exact</small></div><output data-id="status" aria-live="polite">Подготовка</output></div>
+    <div class="stft-top"><div><strong>LoRa · реальный STFT</strong><small>Fs = 2,5 Мвыб/с · Hann · Exact</small></div><div class="stft-row stft-actions"><output data-id="status" aria-live="polite">Подготовка</output><button type="button" data-id="reset">Сбросить параметры</button></div></div>
     <div class="stft-controls">
       <label>FFT size<select data-id="fft"><option>128</option><option selected>256</option><option>512</option><option>1024</option><option>2048</option><option>4096</option></select></label>
       <label>Hop<input data-id="hop" type="number" min="1" max="256" step="1" value="64"></label>
       <label>Spreading Factor<select data-id="sf"><option value="7">SF7</option><option value="8">SF8</option><option value="9">SF9</option><option value="10">SF10</option></select></label>
       <label>Bandwidth<select data-id="bw"><option value="62500">62,5 кГц</option><option value="125000" selected>125 кГц</option><option value="250000">250 кГц</option><option value="500000">500 кГц</option></select></label>
     </div>
-    <div class="stft-row"><span>Перекрытие:</span><button type="button" data-ratio="1">0%</button><button type="button" data-ratio=".5">50%</button><button type="button" data-ratio=".25">75%</button><button type="button" data-ratio=".125">87,5%</button><button type="button" data-id="hop1">Hop = 1</button></div>
+    <div class="stft-toolbar"><div class="stft-row"><span>Перекрытие:</span><button type="button" data-ratio="1">0%</button><button type="button" data-ratio=".5">50%</button><button type="button" data-ratio=".25">75%</button><button type="button" data-ratio=".125">87,5%</button><button type="button" data-id="hop1">Hop = 1</button></div><div class="stft-row stft-info"><output data-id="frames"></output><label>Частотный вид <select data-id="freqView"><option value="channel">Полоса LoRa</option><option value="full">Вся полоса I/Q</option></select></label></div></div>
     <div class="stft-metrics">
       <div><small>Шаг частоты</small><strong data-id="deltaF">—</strong></div><div><small>Шаг времени</small><strong data-id="deltaT">—</strong></div>
       <div><small>Длина окна</small><strong data-id="windowT">—</strong></div><div><small>Перекрытие</small><strong data-id="overlap">—</strong></div>
     </div>
-    <div class="stft-row stft-info"><output data-id="frames"></output><label>Частотный вид <select data-id="freqView"><option value="channel">Полоса LoRa</option><option value="full">Вся полоса I/Q</option></select></label></div>
+    
     <canvas data-id="spectro" role="img" aria-label="Спектрограмма синтезированных сигналов LoRa, вычисленная методом STFT"></canvas>
     <div class="stft-colorbar"></div><div class="stft-scale" data-id="scale"></div>
     <output class="stft-cursor" data-id="cursor">Наведите курсор на спектрограмму для измерения.</output>
@@ -23,8 +23,7 @@ export function mountStftLab(root){
       <label>Low <output data-id="lowValue">−75 dBFS</output><input type="range" data-id="low" min="-120" max="-6" value="-75"></label>
       <label>High <output data-id="highValue">−6 dBFS</output><input type="range" data-id="high" min="-119" max="0" value="-6"></label>
     </div>
-    <div class="stft-row stft-info"><output data-id="signalInfo"></output><button type="button" data-id="reset">Сбросить параметры</button></div>
-    <small>Пунктир: границы полосы LoRa. Все полные окна вычисляются; при большом числе кадров колонки объединяются максимумом мощности, без Sparse. Модель не является закодированным LoRa-пакетом.</small>`;
+    <div class="stft-row stft-info stft-end"><output data-id="signalInfo"></output><details><summary>О модели</summary><small>Пунктир: границы полосы LoRa. Все полные окна вычисляются; при большом числе кадров колонки объединяются максимумом мощности, без Sparse. Модель не является закодированным LoRa-пакетом.</small></details></div>`;
   const $=id=>root.querySelector('[data-id="'+id+'"]'), canvas=$('spectro'),ctx=canvas.getContext('2d');
   const bitmap=document.createElement('canvas'),bctx=bitmap.getContext('2d');
   const p=[[23,14,53],[32,62,149],[25,140,174],[39,194,152],[238,217,59],[239,76,36]];

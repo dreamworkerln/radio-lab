@@ -26,7 +26,31 @@
 [data-stft-demo="window"] .stft-teaching-controls label:last-child input{grid-column:1/-1;margin:4px 0}
 [data-stft-demo="window"] .stft-teaching-controls output{color:#2463b7;font-size:var(--rl-font-readout,23px)}
 [data-stft-demo="window"] .stft-vector{margin-top:24px}
-</style></head><body><main class="page"><header><b>RADIO LAB · Сигналы и спектры</b></header><h1>Спектрограмма и STFT</h1><p class="intro">Интерактивная лаборатория на синтетических комплексных I/Q-чирпах LoRa. FFT — длина анализируемого окна, Hop — шаг между окнами. SF задаёт длительность чирпа при выбранной ширине полосы BW. Все вычисления выполняются локально.</p><div id="lab"></div><article class="stft-theory"><p><strong>Пример реализации:</strong> IQScope, ветка
+
+/* Compact actual-STFT laboratory; teaching cards retain their own layout. */
+.stft-lab{padding:14px 18px;scroll-margin-top:12px}
+.stft-lab .stft-top{margin-bottom:6px;gap:6px}
+.stft-lab .stft-top>div:first-child{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.stft-lab .stft-row{gap:6px}
+.stft-lab .stft-controls,.stft-lab .stft-metrics{gap:8px;margin:6px 0}
+.stft-lab .stft-controls label{gap:2px}
+.stft-lab select,.stft-lab input[type=number],.stft-lab button{min-height:32px;padding:4px 9px}
+.stft-lab .stft-metrics>div{padding:5px 10px}
+.stft-lab .stft-metrics strong{line-height:1.2}
+.stft-lab .stft-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.stft-lab .stft-toolbar .stft-info{gap:10px}
+.stft-lab canvas{height:clamp(200px,calc(100vh - 380px),330px);height:clamp(200px,calc(100dvh - 380px),330px)}
+.stft-lab .stft-colorbar{height:9px;margin-top:1px}
+.stft-lab .stft-scale{margin-top:0;line-height:1.3}
+.stft-lab .stft-cursor{min-height:20px;margin-top:2px;line-height:1.3}
+.stft-lab .stft-levels label{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px}
+.stft-lab .stft-levels input{margin:0;min-width:0}
+.stft-lab .stft-levels output{white-space:nowrap;font-variant-numeric:tabular-nums}
+.stft-lab .stft-end{align-items:flex-start}
+.stft-lab details summary{cursor:pointer;white-space:nowrap}
+.stft-lab details[open]{flex-basis:100%}
+@media(max-width:740px){.stft-lab{padding:12px}.stft-lab .stft-top>div:first-child{gap:4px}.stft-lab .stft-levels label{grid-template-columns:auto 1fr}.stft-lab .stft-levels input{grid-column:1/-1}.stft-lab canvas{height:clamp(230px,40dvh,310px)}}
+</style></head><body><main class="page"><header><b>RADIO LAB · Сигналы и спектры</b></header><h1>Спектрограмма и STFT</h1><p class="intro">Интерактивная лаборатория на синтетических комплексных I/Q-чирпах LoRa. FFT — длина анализируемого окна, Hop — шаг между окнами. SF задаёт длительность чирпа при выбранной ширине полосы BW. Все вычисления выполняются локально.</p><div class="stft-links"><a href="#stft-lab">Интерактивная лаборатория</a></div><article class="stft-theory"><p><strong>Пример реализации:</strong> IQScope, ветка
 <code>dev_exp_merge</code>, коммит <code>0ccf302</code> (состояние на 25
 декабря 2026 года). Описание основано на документации и исходном коде
 IQScope. Сначала рассматриваются спектрограмма и математическая основа
@@ -1074,7 +1098,7 @@ Viewer и широкого обзора.</li>
 <p><strong>FFT и Hop формируют исходную спектрограмму. LOD, кэш и
 планировщик делают возможным её интерактивное отображение даже для очень
 больших записей I/Q.</strong></p>
-</article></main><script>const FS=2500000;
+</article><div id="stft-lab"></div></main><script>const FS=2500000;
 const FFT_SIZES=[128,256,512,1024,2048,4096];
 function synthesize(sf,bw,fs=FS){
   const ts=2**sf/bw,len=Math.round(4*ts*fs),I=new Float32Array(len),Q=new Float32Array(len);
@@ -1124,19 +1148,19 @@ const powerDb=p=>10*Math.log10(Math.max(1e-15,p));
 function mountStftLab(root){
   root.classList.add('stft-lab');
   root.innerHTML=`
-    <div class="stft-top"><div><strong>LoRa · реальный STFT</strong><small>Fs = 2,5 Мвыб/с · Hann · Exact</small></div><output data-id="status" aria-live="polite">Подготовка</output></div>
+    <div class="stft-top"><div><strong>LoRa · реальный STFT</strong><small>Fs = 2,5 Мвыб/с · Hann · Exact</small></div><div class="stft-row stft-actions"><output data-id="status" aria-live="polite">Подготовка</output><button type="button" data-id="reset">Сбросить параметры</button></div></div>
     <div class="stft-controls">
       <label>FFT size<select data-id="fft"><option>128</option><option selected>256</option><option>512</option><option>1024</option><option>2048</option><option>4096</option></select></label>
       <label>Hop<input data-id="hop" type="number" min="1" max="256" step="1" value="64"></label>
       <label>Spreading Factor<select data-id="sf"><option value="7">SF7</option><option value="8">SF8</option><option value="9">SF9</option><option value="10">SF10</option></select></label>
       <label>Bandwidth<select data-id="bw"><option value="62500">62,5 кГц</option><option value="125000" selected>125 кГц</option><option value="250000">250 кГц</option><option value="500000">500 кГц</option></select></label>
     </div>
-    <div class="stft-row"><span>Перекрытие:</span><button type="button" data-ratio="1">0%</button><button type="button" data-ratio=".5">50%</button><button type="button" data-ratio=".25">75%</button><button type="button" data-ratio=".125">87,5%</button><button type="button" data-id="hop1">Hop = 1</button></div>
+    <div class="stft-toolbar"><div class="stft-row"><span>Перекрытие:</span><button type="button" data-ratio="1">0%</button><button type="button" data-ratio=".5">50%</button><button type="button" data-ratio=".25">75%</button><button type="button" data-ratio=".125">87,5%</button><button type="button" data-id="hop1">Hop = 1</button></div><div class="stft-row stft-info"><output data-id="frames"></output><label>Частотный вид <select data-id="freqView"><option value="channel">Полоса LoRa</option><option value="full">Вся полоса I/Q</option></select></label></div></div>
     <div class="stft-metrics">
       <div><small>Шаг частоты</small><strong data-id="deltaF">—</strong></div><div><small>Шаг времени</small><strong data-id="deltaT">—</strong></div>
       <div><small>Длина окна</small><strong data-id="windowT">—</strong></div><div><small>Перекрытие</small><strong data-id="overlap">—</strong></div>
     </div>
-    <div class="stft-row stft-info"><output data-id="frames"></output><label>Частотный вид <select data-id="freqView"><option value="channel">Полоса LoRa</option><option value="full">Вся полоса I/Q</option></select></label></div>
+    
     <canvas data-id="spectro" role="img" aria-label="Спектрограмма синтезированных сигналов LoRa, вычисленная методом STFT"></canvas>
     <div class="stft-colorbar"></div><div class="stft-scale" data-id="scale"></div>
     <output class="stft-cursor" data-id="cursor">Наведите курсор на спектрограмму для измерения.</output>
@@ -1144,8 +1168,7 @@ function mountStftLab(root){
       <label>Low <output data-id="lowValue">−75 dBFS</output><input type="range" data-id="low" min="-120" max="-6" value="-75"></label>
       <label>High <output data-id="highValue">−6 dBFS</output><input type="range" data-id="high" min="-119" max="0" value="-6"></label>
     </div>
-    <div class="stft-row stft-info"><output data-id="signalInfo"></output><button type="button" data-id="reset">Сбросить параметры</button></div>
-    <small>Пунктир: границы полосы LoRa. Все полные окна вычисляются; при большом числе кадров колонки объединяются максимумом мощности, без Sparse. Модель не является закодированным LoRa-пакетом.</small>`;
+    <div class="stft-row stft-info stft-end"><output data-id="signalInfo"></output><details><summary>О модели</summary><small>Пунктир: границы полосы LoRa. Все полные окна вычисляются; при большом числе кадров колонки объединяются максимумом мощности, без Sparse. Модель не является закодированным LoRa-пакетом.</small></details></div>`;
   const $=id=>root.querySelector('[data-id="'+id+'"]'), canvas=$('spectro'),ctx=canvas.getContext('2d');
   const bitmap=document.createElement('canvas'),bctx=bitmap.getContext('2d');
   const p=[[23,14,53],[32,62,149],[25,140,174],[39,194,152],[238,217,59],[239,76,36]];
@@ -1355,5 +1378,5 @@ if(!update)return;function redraw(k){update(k);el.querySelectorAll('[data-o]').f
 function mountTeaching(root){root.querySelectorAll('[data-stft-figure]').forEach(el=>{const fn=figures[el.dataset.stftFigure];if(fn){el.classList.add('stft-vector');el.innerHTML=fn()}});root.querySelectorAll('[data-stft-demo]').forEach(el=>{if(!el.dataset.mounted){el.dataset.mounted='true';demo(el,el.dataset.stftDemo)}})}
 function teachingFigure(name){return figures[name]?.()}
 
-mountStftLab(document.getElementById("lab"));mountTeaching(document.querySelector(".stft-theory"));
+mountStftLab(document.getElementById("stft-lab"));mountTeaching(document.querySelector(".stft-theory"));
 </script></body></html>
