@@ -121,12 +121,6 @@ function comparison(){const sig=synthesize(9,125000),nx=112,ny=66;let panels=seq
 }
 const figures={
 '01_spectrogram':()=>heatMap(-90,0,false,true),
-'02_tabs':()=>S(330,
-  box(270,8,220,57,'Источник I/Q','IIqDataSource',teal)+
-  arrow(310,65,192,92,teal)+arrow(450,65,568,92,teal)+
-  box(64,94,255,60,'Full Span','Выбор полосы частот')+box(441,94,255,60,'Time Overview','Выбор интервала времени')+
-  arrow(191,154,322,184,blue)+arrow(568,154,438,184,blue)+
-  box(250,186,260,58,'Spectrogram','Время × частота')+arrow(380,244,380,263,blue)+box(250,265,260,58,'I/Q Waveform','Выборка отсчётов',teal)),
 '03_stft':()=>{
   let s=T(380,22,'Исходный I/Q-сигнал x[n]',center+' '+bold);
   const cs=[blue,'#16996d',purple,'#c38b18'];
@@ -186,10 +180,7 @@ const figures={
    s+=seq(24,i=>{const x=27+i*29,taken=!j||i%4===0,pulse=i===11;
       return R(x,y,24,46,pulse&&!j?amber:taken?blue:'#f0f3f8',pulse?amber:taken?blue:'#b9c9dc',2)+(pulse&&j?L(x+4,y+8,x+20,y+38,amber,2)+L(x+20,y+8,x+4,y+38,amber,2):'')});
    return s})+T(350,251,'Импульс попал в кадр между выборками Sparse',center+' '+small)+R(120,266,15,15,blue)+T(142,279,'Рассчитан',small)+R(300,266,15,15,'#f0f3f8','#b9c9dc')+T(322,279,'Пропущен',small)+R(480,266,15,15,amber)+T(502,279,'Короткий сигнал',small)),
- '14_architecture':()=>{const items=[['SpectrogramCanvas','Видимый диапазон и параметры'],['StftTilePipeline','Запросы тайлов и кэширование'],['TaskScheduler','Планирование фоновых задач'],['StftLodEngine','StftEngine + FftContextPool: Hann → FFT → power, LOD / Max'],['TypedCache','Готовые тайлы'],['SpectrogramCanvas','Палитра, контраст и отрисовка']];
-   return S(442,seq(items.length,i=>box(108,8+i*73,544,56,items[i][0],items[i][1],[teal,blue,purple,blue,amber,teal][i])+(i<items.length-1?arrow(380,64+i*73,380,80+i*73):'')),'Концептуальный путь обработки IQScope, не граф вызовов')},
-
-'15_lora':()=>chirpGraph(7,125000,512)
+ '15_lora':()=>chirpGraph(7,125000,512)
 };
 const options=(xs,format=x=>x)=>xs.map(x=>`<option value="${x}">${format(x)}</option>`).join('');
 const select=(key,label,xs,format)=>`<label>${label}<select data-k="${key}">${options(xs,format)}</select></label>`;

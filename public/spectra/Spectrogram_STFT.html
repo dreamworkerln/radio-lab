@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IQScope — Spectrogram и STFT / Radio Lab</title><style>
+<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Спектрограмма и STFT / Radio Lab</title><style>
 :root{--rl-font-body:18px;--rl-font-ui:16px;--rl-font-caption:15px;--rl-font-panel-title:23px;--rl-font-section:30px;--rl-font-chart:15px;--rl-font-readout:23px;--rl-font-readout-label:15px;font-family:system-ui,sans-serif;background:#eef2f7;color:#152237}*{box-sizing:border-box}body{margin:0}.page{max-width:1450px;margin:auto;padding:20px 24px}header{border-bottom:1px solid #d5e0ec;padding:10px 0 16px}h1{font-size:clamp(28px,4vw,47px);line-height:1.15;margin:25px 0 12px}.intro{max-width:960px;line-height:1.6}a{color:#2463b7}button{cursor:pointer}@media(max-width:740px){:root{--rl-font-body:16px;--rl-font-section:25px;--rl-font-readout:18px}.page{padding:10px 12px}}
 /* Shared educational article typography; separate from controls and readouts. */
 :root{
@@ -79,53 +79,19 @@
 .stft-theory .stft-lab{font-size:var(--rl-font-body);line-height:1.35}
 /* Preserve the pre-existing teaching card font and line height. */
 .stft-theory .stft-teaching-card{font-size:var(--rl-font-body);line-height:1.75}
-</style></head><body><main class="page"><header><b>RADIO LAB · Сигналы и спектры</b></header><h1>Спектрограмма и STFT</h1><p class="intro">Интерактивная лаборатория на синтетических комплексных I/Q-чирпах LoRa. FFT — длина анализируемого окна, Hop — шаг между окнами. SF задаёт длительность чирпа при выбранной ширине полосы BW. Все вычисления выполняются локально.</p><div class="stft-links"><a href="#stft-lab-heading">Интерактивная лаборатория</a></div><article class="stft-theory"><p><strong>Пример реализации:</strong> IQScope, ветка
-<code>dev_exp_merge</code>, коммит <code>0ccf302</code> (состояние на 25
-декабря 2026 года). Описание основано на документации и исходном коде
-IQScope. Сначала рассматриваются спектрограмма и математическая основа
-STFT, затем настройки прибора и организация расчётов на больших записях
-I/Q. В заключении приведён пример выбора параметров для LoRa.</p>
-<p>Иллюстрации являются учебными, а не снимками интерфейса приложения. В
-интерактивной лаборатории спектрограмма вычисляется по синтезированным
-комплексным отсчётам.</p>
-<h2 id="что-показывает-spectrogram">1. Что показывает Spectrogram</h2>
-<p>Спектрограмма представляет трёхмерную информацию на двумерной
-плоскости: <strong>X</strong> — время, <strong>Y</strong> — частота,
-<strong>цвет</strong> — спектральная мощность.</p>
-<figure>
-<div data-stft-figure="01_spectrogram"></div>
-<figcaption aria-hidden="true">Условная спектрограмма: восходящие и
-нисходящие чирпы и сигнал с постоянной частотой.</figcaption>
-<figcaption>Рисунок 1. Условная спектрограмма: восходящие и нисходящие чирпы
-и сигнал с постоянной частотой.</figcaption></figure>
-<p>Вертикальное сечение спектрограммы в любой точке времени даёт спектр
-соответствующего кадра STFT. Фактически спектрограмма — это
-последовательность спектров по оси времени.</p>
-<h3 id="связь-между-вкладками">1.1. Связь между вкладками</h3>
-<figure>
-<div data-stft-figure="02_tabs"></div>
-<figcaption aria-hidden="true">Связь приборов. Синие стрелки передают
-выделенные диапазоны, а не преобразованный I/Q.</figcaption>
-<figcaption>Рисунок 2. Связь приборов. Синие стрелки передают выделенные
-диапазоны, а не преобразованный I/Q.</figcaption></figure>
-<p>Все приборы работают с общим источником I/Q. Выделение полосы в Full
-Span не запускает цифровой полосовой фильтр — оно ограничивает частотную
-область отображения Spectrogram.</p>
-<h2 id="что-такое-stft">2. Что такое STFT</h2>
-<p><strong>STFT — Short-Time Fourier Transform</strong>, кратковременное
-преобразование Фурье.</p>
-<p>Обычное FFT отвечает на вопрос: какие частотные составляющие
-присутствуют в данном блоке отсчётов? STFT отвечает: какие частотные
-составляющие присутствовали в сигнале в каждый момент времени?</p>
-<p>Исходный сигнал разбивается на небольшие, обычно перекрывающиеся
-окна. Для каждого отдельно выполняется FFT. Полученный спектр формирует
-колонку спектрограммы.</p>
-<figure>
-<div data-stft-figure="03_stft"></div>
-<figcaption aria-hidden="true">Последовательные перекрывающиеся окна FFT
-на сигнале.</figcaption>
-<figcaption>Рисунок 3. Последовательные перекрывающиеся окна FFT на
-сигнале.</figcaption></figure>
+</style></head><body><main class="page"><header><b>RADIO LAB · Сигналы и спектры</b></header><h1>Спектрограмма и STFT</h1><p class="intro">Интерактивная лаборатория на синтетических комплексных I/Q-чирпах LoRa. FFT — длина анализируемого окна, Hop — шаг между окнами. SF задаёт длительность чирпа при выбранной ширине полосы BW. Все вычисления выполняются локально.</p><div class="stft-links"><a href="#stft-lab-heading">Интерактивная лаборатория</a><a href="#stft-section-1">Теория</a><a href="#stft-section-12">Практическое применение LoRa</a></div><article class="stft-theory" aria-label="Теория STFT">
+<h2>Содержание</h2>
+<ol class="stft-toc"><li><a href="#stft-section-1">1. Что показывает спектрограмма</a></li><li><a href="#stft-section-2">2. Что такое STFT</a></li><li><a href="#stft-section-3">3. FFT — размер окна</a></li><li><a href="#stft-section-4">4. Hop — шаг между окнами</a></li><li><a href="#stft-section-5">5. Оконная функция Hann</a></li><li><a href="#stft-section-6">6. Частотная шкала комплексного I/Q</a></li><li><a href="#stft-section-7">7. Шкала мощности и контраст спектрограммы</a></li><li><a href="#stft-section-8">8. Вычислительная сложность и объём данных STFT</a></li><li><a href="#stft-section-9">9. STFT Tiles — тайлы спектрограммы</a></li><li><a href="#stft-section-10">10. LOD — Level of Detail</a></li><li><a href="#stft-section-11">11. Exact и Sparse — два подхода к расчёту</a></li><li><a href="#stft-section-12">12. Практическое применение STFT для анализа LoRa</a></li><li><a href="#stft-summary">Итоги</a></li></ol>
+<p>В статье рассматриваются принципы построения спектрограммы, математическая основа STFT, обработка длинных записей и выбор параметров анализа на примере сигналов LoRa. В интерактивной лаборатории вычисления выполняются по синтезированным комплексным отсчётам.</p>
+<h2 id="stft-section-1">1. Что показывает спектрограмма</h2>
+<p>Спектрограмма представляет трёхмерную информацию на двумерной плоскости: <strong>X</strong> — время, <strong>Y</strong> — частота, <strong>цвет</strong> — спектральная мощность.</p>
+<figure><div data-stft-figure="01_spectrogram"></div><figcaption><em>Рисунок 1. Условная спектрограмма: восходящие и нисходящие чирпы и сигнал с постоянной частотой.</em></figcaption></figure>
+<p>Вертикальное сечение спектрограммы в любой точке времени даёт спектр соответствующего кадра STFT. Фактически спектрограмма — это последовательность спектров по оси времени.</p>
+<h2 id="stft-section-2">2. Что такое STFT</h2>
+<p><strong>STFT — Short-Time Fourier Transform</strong>, кратковременное преобразование Фурье.</p>
+<p>Обычное FFT отвечает на вопрос: какие частотные составляющие присутствуют в данном блоке отсчётов? STFT отвечает: какие частотные составляющие присутствовали в сигнале в каждый момент времени?</p>
+<p>Исходный сигнал разбивается на небольшие, обычно перекрывающиеся окна. Для каждого отдельно выполняется FFT. Полученный спектр формирует колонку спектрограммы.</p>
+<figure><div data-stft-figure="03_stft"></div><figcaption><em>Рисунок 2. Последовательные перекрывающиеся окна FFT на сигнале.</em></figcaption></figure>
 <p>Исходный комплексный сигнал:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><mi>I</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>+</mo><mi>j</mi><mi>Q</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">
 x[n]=I[n]+jQ[n]
@@ -134,322 +100,60 @@ x[n]=I[n]+jQ[n]
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>m</mi><mo>,</mo><mi>k</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><mi>x</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>m</mi><mi>H</mi><mo>+</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow><mi>w</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow><msup><mi>e</mi><mrow><mo>−</mo><mi>j</mi><mn>2</mn><mi>π</mi><mi>k</mi><mi>n</mi><mi>/</mi><mi>N</mi></mrow></msup></mrow><annotation encoding="application/x-tex">
 X[m,k]=\sum_{n=0}^{N-1}x[mH+n]w[n]e^{-j2\pi kn/N}
 </annotation></semantics></math></p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th>Обозначение</th>
-<th>Значение</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">x[n]</annotation></semantics></math></td>
-<td>Комплексный отсчёт I/Q</td>
-</tr>
-<tr class="even">
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math></td>
-<td>Размер FFT и длина окна</td>
-</tr>
-<tr class="odd">
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math></td>
-<td>Hop — шаг между окнами</td>
-</tr>
-<tr class="even">
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math></td>
-<td>Номер временного кадра</td>
-</tr>
-<tr class="odd">
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math></td>
-<td>Номер частотного бина</td>
-</tr>
-<tr class="even">
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">w[n]</annotation></semantics></math></td>
-<td>Оконная функция</td>
-</tr>
-<tr class="odd">
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>m</mi><mo>,</mo><mi>k</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">X[m,k]</annotation></semantics></math></td>
-<td>Комплексный результат STFT</td>
-</tr>
-</tbody>
-</table></div>
-<p>Из комплексного результата IQScope вычисляет нормализованную
-мощность, затем помещает её в соответствующую ячейку спектрограммы.</p>
-<h2 id="параметры-вкладки-spectrogram">3. Параметры вкладки
-Spectrogram</h2>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th>Параметр</th>
-<th style="text-align: right;">По умолчанию</th>
-<th>Назначение</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>FFT</td>
-<td style="text-align: right;">256</td>
-<td>Размер окна в отсчётах</td>
-</tr>
-<tr class="even">
-<td>Hop</td>
-<td style="text-align: right;">64</td>
-<td>Шаг перемещения окна</td>
-</tr>
-<tr class="odd">
-<td>Color / Grayscale</td>
-<td style="text-align: right;">Color</td>
-<td>Цветовая палитра</td>
-</tr>
-<tr class="even">
-<td>Auto contrast</td>
-<td style="text-align: right;">OFF</td>
-<td>Автоматический контраст</td>
-</tr>
-<tr class="odd">
-<td>Low</td>
-<td style="text-align: right;">−90 dBFS</td>
-<td>Нижняя граница палитры</td>
-</tr>
-<tr class="even">
-<td>High</td>
-<td style="text-align: right;">0 dBFS</td>
-<td>Верхняя граница палитры</td>
-</tr>
-<tr class="odd">
-<td>Atomic updates</td>
-<td style="text-align: right;">ON</td>
-<td>Целостное обновление изображения</td>
-</tr>
-<tr class="even">
-<td>Prefetch ±100%</td>
-<td style="text-align: right;">ON</td>
-<td>Предварительная загрузка соседних областей</td>
-</tr>
-</tbody>
-</table></div>
-<p>Первые два параметра определяют непосредственно спектральный расчёт.
-Остальные управляют отображением и производительностью.</p>
-<h2 id="fft-размер-окна">4. FFT — размер окна</h2>
-<p>В IQScope доступны размеры 128, 256, 512, 1024, 2048, 4096. Размер
-FFT определяет количество комплексных отсчётов для вычисления одного
-спектра.</p>
-<p>Если частота дискретизации равна
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>F</mi><mi>s</mi></msub><annotation encoding="application/x-tex">F_s</annotation></semantics></math>,
-то продолжительность анализируемого окна и расстояние между соседними
-частотными бинами:</p>
+<div class="stft-table"><table><thead><tr><th>Обозначение</th><th>Значение</th></tr></thead><tbody><tr><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">x[n]</annotation></semantics></math></td><td>Комплексный отсчёт I/Q</td></tr><tr><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math></td><td>Размер FFT и длина окна</td></tr><tr><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math></td><td>Hop — шаг между окнами</td></tr><tr><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math></td><td>Номер временного кадра</td></tr><tr><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math></td><td>Номер частотного бина</td></tr><tr><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">w[n]</annotation></semantics></math></td><td>Оконная функция</td></tr><tr><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>m</mi><mo>,</mo><mi>k</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">X[m,k]</annotation></semantics></math></td><td>Комплексный результат STFT</td></tr></tbody></table></div>
+<p>Для построения спектрограммы из комплексного результата вычисляется спектральная мощность. Её значение определяет цвет соответствующей ячейки изображения.</p>
+<h2 id="stft-section-3">3. FFT — размер окна</h2>
+<p>Типичные размеры FFT: 128, 256, 512, 1024, 2048, 4096. Размер FFT определяет количество комплексных отсчётов для вычисления одного спектра.</p>
+<p>Если частота дискретизации равна <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>F</mi><mi>s</mi></msub><annotation encoding="application/x-tex">F_s</annotation></semantics></math>, то продолжительность анализируемого окна и расстояние между соседними частотными бинами:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mi>w</mi></msub><mo>=</mo><mfrac><mi>N</mi><msub><mi>F</mi><mi>s</mi></msub></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>Δ</mi><mi>f</mi><mo>=</mo><mfrac><msub><mi>F</mi><mi>s</mi></msub><mi>N</mi></mfrac></mrow><annotation encoding="application/x-tex">
 T_w=\frac{N}{F_s},\qquad \Delta f=\frac{F_s}{N}
 </annotation></semantics></math></p>
-<p>Например, для записей GQRX с частотой дискретизации 2,5 Мвыб/с:</p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th style="text-align: right;">FFT</th>
-<th style="text-align: right;">Длительность окна</th>
-<th style="text-align: right;">Шаг частотных бинов</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: right;">128</td>
-<td style="text-align: right;">51,2 мкс</td>
-<td style="text-align: right;">19,531 кГц</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">256</td>
-<td style="text-align: right;">102,4 мкс</td>
-<td style="text-align: right;">9,766 кГц</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">512</td>
-<td style="text-align: right;">204,8 мкс</td>
-<td style="text-align: right;">4,883 кГц</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">1024</td>
-<td style="text-align: right;">409,6 мкс</td>
-<td style="text-align: right;">2,441 кГц</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">2048</td>
-<td style="text-align: right;">819,2 мкс</td>
-<td style="text-align: right;">1,221 кГц</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">4096</td>
-<td style="text-align: right;">1638,4 мкс</td>
-<td style="text-align: right;">0,610 кГц</td>
-</tr>
-</tbody>
-</table></div>
-<figure>
-<div data-stft-figure="04_bins"></div>
-<figcaption aria-hidden="true">Влияние FFT на частотную сетку, Fs = 2,5
-МГц.</figcaption>
-<figcaption>Рисунок 4. Влияние FFT на частотную сетку, Fs = 2,5 МГц.</figcaption></figure>
+<p>Например, при частоте дискретизации 2,5 Мвыб/с:</p>
+<div class="stft-table"><table><thead><tr><th>FFT</th><th>Длительность окна</th><th>Шаг частотных бинов</th></tr></thead><tbody><tr><td>128</td><td>51,2 мкс</td><td>19,531 кГц</td></tr><tr><td>256</td><td>102,4 мкс</td><td>9,766 кГц</td></tr><tr><td>512</td><td>204,8 мкс</td><td>4,883 кГц</td></tr><tr><td>1024</td><td>409,6 мкс</td><td>2,441 кГц</td></tr><tr><td>2048</td><td>819,2 мкс</td><td>1,221 кГц</td></tr><tr><td>4096</td><td>1638,4 мкс</td><td>0,610 кГц</td></tr></tbody></table></div>
+<figure><div data-stft-figure="04_bins"></div><figcaption><em>Рисунок 3. Влияние FFT на частотную сетку, Fs = 2,5 МГц.</em></figcaption></figure>
 <p>Чем больше FFT:</p>
-<ul>
-<li>тем плотнее частотная сетка;</li>
-<li>тем легче различать близко расположенные стационарные сигналы;</li>
-<li>тем больше временной участок, по которому вычисляется спектр;</li>
-<li>тем сильнее могут размываться быстрые изменения частоты и короткие
-импульсы.</li>
-</ul>
-<p>Это фундаментальный компромисс между <strong>временным и частотным
-разрешением</strong>.</p>
-<figure>
-<div data-stft-figure="05_comparison"></div>
-<figcaption aria-hidden="true">Сравнение малого и большого FFT на
-синтетических чирпах. Здесь выполнен действительный STFT учебного
-сигнала.</figcaption>
-<figcaption>Рисунок 5. Сравнение малого и большого FFT на синтетических
-чирпах. Здесь выполнен действительный STFT учебного сигнала.</figcaption></figure>
-<h2 id="hop-шаг-между-окнами">5. Hop — шаг между окнами</h2>
-<p>Hop определяет, на сколько I/Q-отсчётов смещается окно перед
-вычислением следующего FFT.</p>
+<ul><li>тем плотнее частотная сетка;</li><li>тем легче различать близко расположенные стационарные сигналы;</li><li>тем больше временной участок, по которому вычисляется спектр;</li><li>тем сильнее могут размываться быстрые изменения частоты и короткие импульсы.</li></ul>
+<p>Это фундаментальный компромисс между <strong>временным и частотным разрешением</strong>.</p>
+<p>Масштабирование по частоте само по себе не увеличивает частотное разрешение FFT. При увеличении рассматриваются существующие частотные бины в более крупном масштабе. Аналогично обычный зум по времени не изменяет Hop.</p>
+<figure><div data-stft-figure="05_comparison"></div><figcaption><em>Рисунок 4. Сравнение малого и большого FFT на синтетических чирпах. Здесь выполнен действительный STFT учебного сигнала.</em></figcaption></figure>
+<h2 id="stft-section-4">4. Hop — шаг между окнами</h2>
+<p>Hop определяет, на сколько I/Q-отсчётов смещается окно перед вычислением следующего FFT.</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Δ</mi><mi>t</mi><mo>=</mo><mfrac><mi>H</mi><msub><mi>F</mi><mi>s</mi></msub></mfrac></mrow><annotation encoding="application/x-tex">
 \Delta t=\frac{H}{F_s}
 </annotation></semantics></math></p>
-<p>При FFT = 256 и Hop = 64 каждое последующее окно сдвигается на 64
-отсчёта. Перекрытие окон:</p>
+<p>При FFT = 256 и Hop = 64 каждое последующее окно сдвигается на 64 отсчёта. Перекрытие окон:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mi>v</mi><mi>e</mi><mi>r</mi><mi>l</mi><mi>a</mi><mi>p</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><mfrac><mi>H</mi><mi>N</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mo>⋅</mo><mn>100</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">
 Overlap=\left(1-\frac{H}{N}\right)\cdot100\%
 </annotation></semantics></math></p>
 <div data-stft-demo="window"></div>
-<h3 id="контрольный-пример-модели-stft">5.1. Контрольный пример модели
-STFT</h3>
+<h3>4.1. Контрольный пример модели STFT</h3>
 <p>При FFT = 256, Hop = 64, Fs = 2,5 МГц:</p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th>Величина</th>
-<th style="text-align: right;">Значение</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Длительность окна</td>
-<td style="text-align: right;">102,4 мкс</td>
-</tr>
-<tr class="even">
-<td>Шаг по времени</td>
-<td style="text-align: right;">25,6 мкс</td>
-</tr>
-<tr class="odd">
-<td>Шаг по частоте</td>
-<td style="text-align: right;">9,766 кГц</td>
-</tr>
-<tr class="even">
-<td>Перекрытие окон</td>
-<td style="text-align: right;">75%</td>
-</tr>
-<tr class="odd">
-<td>Кадров STFT в секунду (прибл.)</td>
-<td style="text-align: right;">39 063</td>
-</tr>
-<tr class="even">
-<td>Объём всех кадров float32 за 1 с (прибл.)</td>
-<td style="text-align: right;">38,15 МиБ</td>
-</tr>
-</tbody>
-</table></div>
-<p>Объём оценён без LOD, кэширования и накладных расходов:
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mi>s</mi></msub><mi>N</mi><mo>⋅</mo><mn>4</mn><mi>/</mi><mi>H</mi></mrow><annotation encoding="application/x-tex">F_sN\cdot4/H</annotation></semantics></math>
-байт/с.</p>
-<h3 id="чем-hop-отличается-от-fft">5.2. Чем Hop отличается от FFT?</h3>
-<p>Уменьшение Hop <strong>не уменьшает длительность окна FFT</strong>.
-Оно лишь позволяет чаще вычислять спектры.</p>
+<div class="stft-table"><table><thead><tr><th>Величина</th><th>Значение</th></tr></thead><tbody><tr><td>Длительность окна</td><td>102,4 мкс</td></tr><tr><td>Шаг по времени</td><td>25,6 мкс</td></tr><tr><td>Шаг по частоте</td><td>9,766 кГц</td></tr><tr><td>Перекрытие окон</td><td>75%</td></tr><tr><td>Кадров STFT в секунду (прибл.)</td><td>39 063</td></tr><tr><td>Объём всех кадров float32 за 1 с (прибл.)</td><td>38,15 МиБ</td></tr></tbody></table></div>
+<p>Объём оценён без LOD, кэширования и накладных расходов: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mi>s</mi></msub><mi>N</mi><mo>⋅</mo><mn>4</mn><mi>/</mi><mi>H</mi></mrow><annotation encoding="application/x-tex">F_sN\cdot4/H</annotation></semantics></math> байт/с.</p>
+<h3>4.2. Чем Hop отличается от FFT?</h3>
+<p>Уменьшение Hop <strong>не уменьшает длительность окна FFT</strong>. Оно лишь позволяет чаще вычислять спектры.</p>
 <p>Например, при FFT = 1024:</p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th style="text-align: right;">Hop</th>
-<th style="text-align: right;">Перекрытие</th>
-<th style="text-align: right;">Шаг кадров при 2,5 МГц</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: right;">1024</td>
-<td style="text-align: right;">0%</td>
-<td style="text-align: right;">409,6 мкс</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">512</td>
-<td style="text-align: right;">50%</td>
-<td style="text-align: right;">204,8 мкс</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">256</td>
-<td style="text-align: right;">75%</td>
-<td style="text-align: right;">102,4 мкс</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">128</td>
-<td style="text-align: right;">87,5%</td>
-<td style="text-align: right;">51,2 мкс</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">99,90%</td>
-<td style="text-align: right;">0,4 мкс</td>
-</tr>
-</tbody>
-</table></div>
-<p>Во всех этих случаях каждый FFT анализирует блок длительностью 409,6
-мкс. Даже при Hop = 1 нельзя считать, что физическое временное
-разрешение стало равным 0,4 мкс: соседние FFT будут использовать
-практически одни и те же отсчёты.</p>
-<p><strong>Hop определяет плотность временной сетки, FFT — длительность
-анализируемого участка.</strong></p>
-<h2 id="оконная-функция-hann">6. Оконная функция Hann</h2>
-<p>IQScope в Spectrogram использует окно Ханна (Hann). В текущей панели
-выбор другого типа окна отсутствует, хотя спектральное ядро поддерживает
-и другие оконные функции.</p>
-<p>Формула именно периодического окна Ханна, реализованного в
-IQScope:</p>
+<div class="stft-table"><table><thead><tr><th>Hop</th><th>Перекрытие</th><th>Шаг кадров при 2,5 МГц</th></tr></thead><tbody><tr><td>1024</td><td>0%</td><td>409,6 мкс</td></tr><tr><td>512</td><td>50%</td><td>204,8 мкс</td></tr><tr><td>256</td><td>75%</td><td>102,4 мкс</td></tr><tr><td>128</td><td>87,5%</td><td>51,2 мкс</td></tr><tr><td>1</td><td>99,90%</td><td>0,4 мкс</td></tr></tbody></table></div>
+<p>Во всех этих случаях каждый FFT анализирует блок длительностью 409,6 мкс. Даже при Hop = 1 нельзя считать, что физическое временное разрешение стало равным 0,4 мкс: соседние FFT будут использовать практически одни и те же отсчёты.</p>
+<p><strong>Hop определяет плотность временной сетки, FFT — длительность анализируемого участка.</strong></p>
+<h2 id="stft-section-5">5. Оконная функция Hann</h2>
+<p>Перед вычислением FFT отсчёты умножаются на оконную функцию. Один из распространённых вариантов — окно Ханна (Hann). Формула его периодического варианта:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><mo>cos</mo><mfrac><mrow><mn>2</mn><mi>π</mi><mi>n</mi></mrow><mi>N</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">
 w[n]=\frac12\left(1-\cos\frac{2\pi n}{N}\right)
 </annotation></semantics></math></p>
-<figure>
-<div data-stft-figure="07_hann"></div>
-<figcaption aria-hidden="true">Оконная функция Hann и прямоугольное
-окно.</figcaption>
-<figcaption>Рисунок 6. Оконная функция Hann и прямоугольное окно.</figcaption></figure>
-<h3 id="зачем-оно-нужно">6.1. Зачем оно нужно?</h3>
-<p>FFT математически рассматривает конечный блок отсчётов как
-периодически повторяющийся. Если начало и конец блока не совпадают,
-возникает искусственный скачок. Он создаёт паразитные частотные
-составляющие — spectral leakage (спектральная утечка).</p>
-<p>Окно Ханна плавно уменьшает амплитуду сигнала у краёв блока, подавляя
-утечку. Однако подавление спектральной утечки достигается ценой
-расширения главного лепестка.</p>
-<figure><div data-stft-figure="hann_application" ></div><figcaption>Рисунок 7. Применение окна Hann: сигнал до и после умножения.</figcaption></figure><figure>
-<div data-stft-figure="08_response"></div>
-<figcaption aria-hidden="true">Теоретические частотные характеристики в
-приближении длинного окна.</figcaption>
-<figcaption>Рисунок 8. Теоретические частотные характеристики в приближении
-длинного окна.</figcaption></figure>
+<figure><div data-stft-figure="07_hann"></div><figcaption><em>Рисунок 5. Оконная функция Hann и прямоугольное окно.</em></figcaption></figure>
+<h3>5.1. Зачем оно нужно?</h3>
+<p>FFT математически рассматривает конечный блок отсчётов как периодически повторяющийся. Если начало и конец блока не совпадают, возникает искусственный скачок. Он создаёт паразитные частотные составляющие — spectral leakage (спектральная утечка).</p>
+<p>Окно Ханна плавно уменьшает амплитуду сигнала у краёв блока, подавляя утечку. Однако подавление спектральной утечки достигается ценой расширения главного лепестка.</p>
+<figure><div data-stft-figure="hann_application"></div><figcaption>Рисунок 6. Применение окна Hann: сигнал до и после умножения.</figcaption></figure><figure><div data-stft-figure="08_response"></div><figcaption><em>Рисунок 7. Теоретические частотные характеристики в приближении длинного окна.</em></figcaption></figure>
 <p>Характеристики окна Ханна:</p>
-<ul>
-<li>Coherent gain — 0,5.</li>
-<li>Эквивалентная шумовая полоса (ENBW) — 1,5 частотного бина.</li>
-<li>Первый боковой лепесток — приблизительно −31,5 dB.</li>
-<li>Ширина главного лепестка между первыми нулями — 4 бина.</li>
-</ul>
-<p>Поэтому шаг частотных бинов и фактическая способность различать два
-близких сигнала — не одно и то же.</p>
-<h3 id="почему-перекрытие-окон-особенно-важно">6.2. Почему перекрытие
-окон особенно важно?</h3>
-<p>Рассмотрим короткий импульс, который случайно попадает на границу
-двух окон Hann. При отсутствии перекрытия оба окна могут сильно подавить
-импульс. А при большом перекрытии он с большей вероятностью окажется в
-центральной части другого окна и будет виден с большей мощностью.</p>
+<ul><li>Coherent gain — 0,5.</li><li>Эквивалентная шумовая полоса (ENBW) — 1,5 частотного бина.</li><li>Первый боковой лепесток — приблизительно −31,5 dB.</li><li>Ширина главного лепестка между первыми нулями — 4 бина.</li></ul>
+<p>Поэтому шаг частотных бинов и фактическая способность различать два близких сигнала — не одно и то же.</p>
+<h3>5.2. Почему перекрытие окон особенно важно?</h3>
+<p>Рассмотрим короткий импульс, который случайно попадает на границу двух окон Hann. При отсутствии перекрытия оба окна могут сильно подавить импульс. А при большом перекрытии он с большей вероятностью окажется в центральной части другого окна и будет виден с большей мощностью.</p>
 <p>Это особенно актуально для анализа коротких радиопередач и FHSS.</p>
-<h2 id="частотная-шкала-комплексного-iq">7. Частотная шкала комплексного
-I/Q</h2>
-<p>Поскольку IQScope работает с комплексными квадратурами, FFT содержит
-и отрицательные, и положительные частоты.</p>
+<h2 id="stft-section-6">6. Частотная шкала комплексного I/Q</h2>
+<p>Для комплексного сигнала I/Q спектр FFT содержит независимые отрицательные и положительные частоты относительно центральной частоты.</p>
 <p>Для центрированного спектра:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>f</mi><mi>k</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mo>−</mo><mfrac><mi>N</mi><mn>2</mn></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mfrac><msub><mi>F</mi><mi>s</mi></msub><mi>N</mi></mfrac></mrow><annotation encoding="application/x-tex">
 f_k=\left(k-\frac{N}{2}\right)\frac{F_s}{N}
@@ -458,36 +162,12 @@ f_k=\left(k-\frac{N}{2}\right)\frac{F_s}{N}
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>f</mi><mrow><mi>R</mi><mi>F</mi></mrow></msub><mo>=</mo><msub><mi>F</mi><mi>c</mi></msub><mo>+</mo><msub><mi>f</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">
 f_{RF}=F_c+f_k
 </annotation></semantics></math></p>
-<p>Пример записи GQRX: Fc = 469,4 МГц; Fs = 2,5 МГц.</p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th style="text-align: right;">Нижняя граница</th>
-<th style="text-align: right;">Центр</th>
-<th style="text-align: right;">Верхняя граница</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: right;">468,15 МГц</td>
-<td style="text-align: right;">469,4 МГц</td>
-<td style="text-align: right;">470,65 МГц</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">−1,25 МГц</td>
-<td style="text-align: right;">DC (0)</td>
-<td style="text-align: right;">+1,25 МГц</td>
-</tr>
-</tbody>
-</table></div>
-<p>Последняя верхняя граница — геометрическая граница полосы; последний
-бин для чётного N находится на один шаг ниже неё.</p>
-<p>Если центральная частота записи известна, IQScope отображает RF-шкалу
-в МГц. Если неизвестна — относительную частоту baseband.</p>
-<figure><div data-stft-figure="iq_band"></div></figure><h2 id="low-high-и-auto-contrast">8. Low, High и Auto contrast</h2>
-<p>FFT выдаёт комплексные значения. Для спектрограммы IQScope
-запрашивает представление <code>TonePower</code>, то есть мощность тона
-с нормализацией по коэффициентам окна.</p>
+<p>Пример: Fc = 469,4 МГц; Fs = 2,5 МГц.</p>
+<div class="stft-table"><table><thead><tr><th>Нижняя граница</th><th>Центр</th><th>Верхняя граница</th></tr></thead><tbody><tr><td>468,15 МГц</td><td>469,4 МГц</td><td>470,65 МГц</td></tr><tr><td>−1,25 МГц</td><td>DC (0)</td><td>+1,25 МГц</td></tr></tbody></table></div>
+<p>Последняя верхняя граница — геометрическая граница полосы; последний бин для чётного N находится на один шаг ниже неё.</p>
+<p>Если центральная частота записи известна, можно построить абсолютную шкалу радиочастот (RF) в МГц. Если неизвестна — относительную шкалу частот комплексного сигнала (baseband).</p>
+<figure><div data-stft-figure="iq_band"></div></figure><h2 id="stft-section-7">7. Шкала мощности и контраст спектрограммы</h2>
+<p>FFT выдаёт комплексные значения. Один из способов построить спектрограмму — вычислить мощность тона с нормализацией по сумме коэффициентов окна.</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mn>1</mn></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><mi>w</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><mi>P</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>m</mi><mo>,</mo><mi>k</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><mfrac><msup><mrow><mo stretchy="true" form="prefix">|</mo><mi>X</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>m</mi><mo>,</mo><mi>k</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo stretchy="true" form="postfix">|</mo></mrow><mn>2</mn></msup><msubsup><mi>S</mi><mn>1</mn><mn>2</mn></msubsup></mfrac></mrow><annotation encoding="application/x-tex">
 S_1=\sum_{n=0}^{N-1}w[n],\qquad P[m,k]=\frac{|X[m,k]|^2}{S_1^2}
 </annotation></semantics></math></p>
@@ -496,589 +176,102 @@ S_1=\sum_{n=0}^{N-1}w[n],\qquad P[m,k]=\frac{|X[m,k]|^2}{S_1^2}
 L[m,k]=10\log_{10}P[m,k]
 </annotation></semantics></math></p>
 <p>Здесь используется единичная цифровая опора мощности.</p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th style="text-align: right;">Амплитуда тона</th>
-<th style="text-align: right;">Мощность</th>
-<th style="text-align: right;">Уровень</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">0 dBFS</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">0,5</td>
-<td style="text-align: right;">0,25</td>
-<td style="text-align: right;">−6,02 dBFS</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">0,1</td>
-<td style="text-align: right;">0,01</td>
-<td style="text-align: right;">−20 dBFS</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">0,01</td>
-<td style="text-align: right;">0,0001</td>
-<td style="text-align: right;">−40 dBFS</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">0,001</td>
-<td style="text-align: right;">0,000001</td>
-<td style="text-align: right;">−60 dBFS</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>dBFS — это не dBm.</strong> Для получения абсолютной мощности
-радиосигнала необходима калибровка приёмного тракта.</p>
-<h3 id="как-работает-цветовая-шкала">8.1. Как работает цветовая
-шкала?</h3>
-<p>Параметры Low и High определяют, каким образом мощность преобразуется
-в цвет пикселя.</p>
+<div class="stft-table"><table><thead><tr><th>Амплитуда тона</th><th>Мощность</th><th>Уровень</th></tr></thead><tbody><tr><td>1</td><td>1</td><td>0 dBFS</td></tr><tr><td>0,5</td><td>0,25</td><td>−6,02 dBFS</td></tr><tr><td>0,1</td><td>0,01</td><td>−20 dBFS</td></tr><tr><td>0,01</td><td>0,0001</td><td>−40 dBFS</td></tr><tr><td>0,001</td><td>0,000001</td><td>−60 dBFS</td></tr></tbody></table></div>
+<p><strong>dBFS — это не dBm.</strong> Для получения абсолютной мощности радиосигнала необходима калибровка приёмного тракта.</p>
+<h3>7.1. Как работает цветовая шкала?</h3>
+<p>Параметры Low и High определяют, каким образом мощность преобразуется в цвет пикселя.</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mo>=</mo><mo>clamp</mo><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mrow><mi>L</mi><mo>−</mo><msub><mi>L</mi><mrow><mi>l</mi><mi>o</mi><mi>w</mi></mrow></msub></mrow><mrow><msub><mi>L</mi><mrow><mi>h</mi><mi>i</mi><mi>g</mi><mi>h</mi></mrow></msub><mo>−</mo><msub><mi>L</mi><mrow><mi>l</mi><mi>o</mi><mi>w</mi></mrow></msub></mrow></mfrac><mo>,</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">
 C=\operatorname{clamp}\left(\frac{L-L_{low}}{L_{high}-L_{low}},0,1\right)
 </annotation></semantics></math></p>
-<p>Все значения ниже Low получат минимальную яркость, а все выше High —
-максимальную.</p>
+<p>Все значения ниже Low получат минимальную яркость, а все выше High — максимальную.</p>
 <div data-stft-demo="contrast"></div>
-<p>В IQScope изменение Low, High и палитры <strong>не требует повторного
-расчёта FFT</strong>. Программа меняет таблицу цветов уже
-подготовленного индексированного растра.</p>
-<h3 id="что-делает-auto-contrast">8.2. Что делает Auto contrast?</h3>
-<p>В реализации это не просто поиск минимального и максимального
-значения мощности. Алгоритм оценивает видимую часть спектрограммы:</p>
-<ul>
-<li>медиану яркости для определения фона;</li>
-<li>99,5-й процентиль яркости;</li>
-<li>98-й процентиль пиков по временным колонкам;</li>
-<li>преимущественно второй по мощности бин каждой колонки, чтобы
-изолированные выбросы меньше влияли на результат.</li>
-</ul>
-<p>Автоматический диапазон ограничен шириной от 15 до 34 dB. После
-отключения Auto contrast возвращаются предыдущие ручные настройки.</p>
-<h2 id="управление-спектрограммой">9. Управление спектрограммой</h2>
-<p>По текущему исходному коду:</p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th>Управление</th>
-<th>Действие</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Ctrl + колесо</td>
-<td>Масштабирование по времени</td>
-</tr>
-<tr class="even">
-<td>Shift + колесо</td>
-<td>Прокрутка по времени</td>
-</tr>
-<tr class="odd">
-<td>Alt + колесо</td>
-<td>Масштабирование по частоте</td>
-</tr>
-<tr class="even">
-<td>Средняя кнопка мыши</td>
-<td>Перемещение графика по X и Y</td>
-</tr>
-<tr class="odd">
-<td>Левая кнопка мыши</td>
-<td>Выделение временного интервала</td>
-</tr>
-<tr class="even">
-<td>Zoom in</td>
-<td>Уменьшение временного окна вдвое</td>
-</tr>
-<tr class="odd">
-<td>Zoom out</td>
-<td>Увеличение временного окна вдвое</td>
-</tr>
-<tr class="even">
-<td>Fit time window</td>
-<td>Показ всей доступной временной области</td>
-</tr>
-<tr class="odd">
-<td>Fit frequency</td>
-<td>Показ всей выбранной полосы</td>
-</tr>
-<tr class="even">
-<td>Center on Fc / Center band</td>
-<td>Центрирование частотного вида</td>
-</tr>
-<tr class="odd">
-<td>Full band</td>
-<td>Сброс частотного выделения Full Span</td>
-</tr>
-<tr class="even">
-<td>Go to time…</td>
-<td>Переход к указанному времени</td>
-</tr>
-</tbody>
-</table></div>
-<p>Масштабирование по частоте само по себе не увеличивает частотное
-разрешение FFT. При увеличении рассматриваются существующие частотные
-бины в более крупном масштабе. Аналогично обычный зум по времени не
-изменяет Hop.</p>
-<h2 id="почему-нельзя-просто-рассчитать-всю-спектрограмму">10. Почему
-нельзя просто рассчитать всю спектрограмму?</h2>
-<p>Рассмотрим запись GQRX, которая имеет Fs = 2,5 Мвыб/с, длительность
-12 секунд, FFT = 1024, Hop = 64.</p>
-<p>Количество комплексных отсчётов:
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>30</mn><mspace width="0.167em"></mspace><mn>000</mn><mspace width="0.167em"></mspace><mn>000</mn></mrow><annotation encoding="application/x-tex">L=30\,000\,000</annotation></semantics></math>.</p>
+<p>Изменение Low, High и палитры <strong>не требует повторного расчёта FFT</strong>: изменяется только отображение уже вычисленных значений мощности.</p>
+<h3>7.2. Автоматический контраст</h3>
+<p>Автоматический контраст подбирает границы цветовой шкалы по статистике видимой части спектрограммы. Вместо простого поиска минимума и максимума можно использовать устойчивые к выбросам оценки. Например:</p>
+<ul><li>медиану яркости для определения фона;</li><li>99,5-й процентиль яркости;</li><li>98-й процентиль пиков по временным колонкам;</li><li>преимущественно второй по мощности бин каждой колонки, чтобы изолированные выбросы меньше влияли на результат.</li></ul>
+<p>Для устойчивого отображения ширину автоматически выбранного диапазона можно дополнительно ограничить. Конкретные процентили и пределы диапазона зависят от алгоритма и задачи анализа.</p>
+<h2 id="stft-section-8">8. Вычислительная сложность и объём данных STFT</h2>
+<p>Рассмотрим запись с параметрами Fs = 2,5 Мвыб/с, длительностью 12 секунд, FFT = 1024, Hop = 64.</p>
+<p>Количество комплексных отсчётов: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>30</mn><mspace width="0.167em"></mspace><mn>000</mn><mspace width="0.167em"></mspace><mn>000</mn></mrow><annotation encoding="application/x-tex">L=30\,000\,000</annotation></semantics></math>.</p>
 <p>Количество полных окон FFT:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">⌊</mo><mfrac><mrow><mi>L</mi><mo>−</mo><mi>N</mi></mrow><mi>H</mi></mfrac><mo stretchy="true" form="postfix">⌋</mo></mrow><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
 K=\left\lfloor\frac{L-N}{H}\right\rfloor+1
 </annotation></semantics></math></p>
 <p>Получается 468 735 кадров STFT.</p>
-<p>В каждом кадре 1024 значения спектральной мощности размером float32 —
-4 байта.</p>
+<p>В каждом кадре 1024 значения спектральной мощности размером float32 (32-разрядное число с плавающей точкой) — 4 байта.</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mi>e</mi><mi>m</mi><mi>o</mi><mi>r</mi><mi>y</mi><mo>=</mo><mi>K</mi><mo>⋅</mo><mi>N</mi><mo>⋅</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">
 Memory=K\cdot N\cdot4
 </annotation></semantics></math></p>
-<ul>
-<li>Кадров STFT: 468 735.</li>
-<li>Мощностных значений: около 480 млн.</li>
-<li>Объём STFT: 1,79 ГиБ.</li>
-<li>При Hop = 1: примерно 114,44 ГиБ.</li>
-</ul>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th style="text-align: right;">Hop</th>
-<th style="text-align: right;">Объём STFT, ГиБ</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">114,437</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">16</td>
-<td style="text-align: right;">7,152</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">64</td>
-<td style="text-align: right;">1,788</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">256</td>
-<td style="text-align: right;">0,447</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">1024</td>
-<td style="text-align: right;">0,112</td>
-</tr>
-</tbody>
-</table></div>
-<p>При этом ширина отображаемой области на экране может составлять всего
-1000 пикселей. Хранить сотни миллионов значений только для того, чтобы
-изобразить их на экране, нерационально.</p>
-<p>Именно поэтому в IQScope реализованы <strong>тайлы, кэш и уровни
-детализации (LOD)</strong>.</p>
-<figure><div data-stft-figure="memory"></div></figure><h2 id="stft-tiles-тайлы-спектрограммы">11. STFT Tiles — тайлы
-спектрограммы</h2>
-<p>Спектрограмма виртуально разбивается на отдельные блоки по
-времени.</p>
-<figure>
-<div data-stft-figure="10_tiles"></div>
-<figcaption aria-hidden="true">Синим показана видимая область,
-фиолетовым — коридор предвыборки.</figcaption>
-<figcaption>Рисунок 9. Синим показана видимая область, фиолетовым — коридор
-предвыборки.</figcaption></figure>
-<p>Программа рассчитывает не все кадры сразу, а только необходимые для
-текущей области просмотра тайлы и соседние области.</p>
-<p>Каждый тайл имеет ключ, зависящий от источника I/Q, сегмента, FFT,
-Hop, уровня LOD и своего положения. При прокрутке уже рассчитанный тайл
-может быть получен из кэша без повторного FFT.</p>
-<h3 id="prefetch-100">11.1. Prefetch ±100%</h3>
-<p>Если текущая видимая область составляет, например, 100 мс, IQScope
-старается подготовить ещё 100 мс слева и 100 мс справа. Подготавливаемая
-область — до 300 мс.</p>
-<p>Видимые тайлы имеют более высокий приоритет, чем фоновые задачи
-предвыборки. Кроме самих результатов STFT, текущая версия IQScope
-подготавливает готовые растровые изображения соседних тайлов. Это
-позволяет ускорить прокрутку ещё сильнее.</p>
-<figure><div data-stft-figure="prefetch"></div></figure><h3 id="atomic-updates">11.2. Atomic updates</h3>
-<p>При включённом Atomic updates программа удерживает предыдущий готовый
-кадр до готовности нового целевого представления.</p>
-<figure>
-<div data-stft-figure="11_atomic"></div>
-<figcaption aria-hidden="true">При OFF возможна частичная публикация,
-при ON прежний кадр удерживается целиком.</figcaption>
-<figcaption>Рисунок 10. При OFF возможна частичная публикация, при ON прежний
-кадр удерживается целиком.</figcaption></figure>
-<p>Atomic updates улучшает визуальную целостность, но может увеличить
-время до появления нового изображения при непрогретом кэше.</p>
-<h2 id="lod-level-of-detail">12. LOD — Level of Detail</h2>
-<p>Уровень детализации определяет, сколько исходных кадров STFT
-соответствует одной агрегированной временной колонке.</p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th style="text-align: right;">LOD</th>
-<th style="text-align: right;">Кадров STFT на колонку</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: right;">0</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">2</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">2</td>
-<td style="text-align: right;">4</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">3</td>
-<td style="text-align: right;">8</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">4</td>
-<td style="text-align: right;">16</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">8</td>
-<td style="text-align: right;">256</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">12</td>
-<td style="text-align: right;">4096</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">24</td>
-<td style="text-align: right;">16 777 216</td>
-</tr>
-</tbody>
-</table></div>
+<ul><li>Кадров STFT: 468 735.</li><li>Мощностных значений: около 480 млн.</li><li>Объём STFT: 1,79 ГиБ.</li><li>При Hop = 1: примерно 114,44 ГиБ.</li></ul>
+<div class="stft-table"><table><thead><tr><th>Hop</th><th>Объём STFT, ГиБ</th></tr></thead><tbody><tr><td>1</td><td>114,437</td></tr><tr><td>16</td><td>7,152</td></tr><tr><td>64</td><td>1,788</td></tr><tr><td>256</td><td>0,447</td></tr><tr><td>1024</td><td>0,112</td></tr></tbody></table></div>
+<p>При этом ширина отображаемой области на экране может составлять всего 1000 пикселей. Хранить сотни миллионов значений только для того, чтобы изобразить их на экране, нерационально.</p>
+<p>Для эффективного интерактивного отображения длинных записей можно использовать <strong>тайлы (блоки данных), кэш (хранилище ранее вычисленных результатов) и уровни детализации (LOD)</strong>.</p>
+<figure><div data-stft-figure="memory"></div></figure><h2 id="stft-section-9">9. STFT Tiles — тайлы спектрограммы</h2>
+<p>Спектрограмма виртуально разбивается на отдельные блоки по времени.</p>
+<figure><div data-stft-figure="10_tiles"></div><figcaption><em>Рисунок 8. Синим показана видимая область, фиолетовым — коридор предвыборки.</em></figcaption></figure>
+<p>При расчёте по запросу сначала вычисляются тайлы, необходимые для текущей области просмотра, затем — соседние области.</p>
+<p>Каждый тайл имеет ключ, зависящий от источника I/Q, сегмента, FFT, Hop, уровня LOD и своего положения. При прокрутке уже рассчитанный тайл может быть получен из кэша без повторного FFT.</p>
+<h3>9.1. Предвыборка (Prefetch)</h3>
+<p>Предвыборка (Prefetch) — подготовка соседних областей до того, как они попадут на экран. Например, при видимой области 100 мс и предвыборке ±100% можно подготовить ещё 100 мс слева и 100 мс справа. Общая область — до 300 мс.</p>
+<p>Видимым тайлам можно назначить более высокий приоритет, чем фоновым задачам предвыборки. Кроме результатов STFT, можно заранее подготовить растровые изображения соседних тайлов, чтобы ускорить прокрутку.</p>
+<figure><div data-stft-figure="prefetch"></div></figure><h3>9.2. Атомарное обновление изображения</h3>
+<p>При атомарном обновлении (Atomic updates) прежнее готовое изображение удерживается до готовности нового представления целиком.</p>
+<figure><div data-stft-figure="11_atomic"></div><figcaption><em>Рисунок 9. При OFF возможна частичная публикация, при ON прежний кадр удерживается целиком.</em></figcaption></figure>
+<p>Atomic updates улучшает визуальную целостность, но может увеличить время до появления нового изображения при непрогретом кэше.</p>
+<h2 id="stft-section-10">10. LOD — Level of Detail</h2>
+<p>Уровень детализации определяет, сколько исходных кадров STFT соответствует одной агрегированной временной колонке.</p>
+<div class="stft-table"><table><thead><tr><th>LOD</th><th>Кадров STFT на колонку</th></tr></thead><tbody><tr><td>0</td><td>1</td></tr><tr><td>1</td><td>2</td></tr><tr><td>2</td><td>4</td></tr><tr><td>3</td><td>8</td></tr><tr><td>4</td><td>16</td></tr><tr><td>8</td><td>256</td></tr><tr><td>12</td><td>4096</td></tr><tr><td>24</td><td>16 777 216</td></tr></tbody></table></div>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo>=</mo><msup><mn>2</mn><mrow><mi>L</mi><mi>O</mi><mi>D</mi></mrow></msup></mrow><annotation encoding="application/x-tex">
 G=2^{LOD}
 </annotation></semantics></math></p>
-<p>LOD — способ уменьшить количество отображаемых колонок, не меняя
-базовые параметры FFT и Hop.</p>
-<h3 id="как-можно-объединить-несколько-спектров">12.1. Как можно
-объединить несколько спектров?</h3>
-<p>Например, несколько кадров STFT можно представить одной колонкой,
-вычисляя максимум мощности для каждого частотного бина:</p>
+<p>LOD — способ уменьшить количество отображаемых колонок, не меняя базовые параметры FFT и Hop.</p>
+<h3>10.1. Агрегация спектральных кадров</h3>
+<p>Например, несколько кадров STFT можно представить одной колонкой, вычисляя максимум мощности для каждого частотного бина:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>P</mi><mrow><mi>L</mi><mi>O</mi><mi>D</mi></mrow></msub><mrow><mo stretchy="true" form="prefix">[</mo><mi>m</mi><mo>,</mo><mi>k</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><munder><mo>max</mo><mrow><mn>0</mn><mo>≤</mo><mi>i</mi><mo>&lt;</mo><mi>G</mi></mrow></munder><mi>P</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>m</mi><mi>G</mi><mo>+</mo><mi>i</mi><mo>,</mo><mi>k</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">
 P_{LOD}[m,k]=\max_{0\le i&lt;G}P[mG+i,k]
 </annotation></semantics></math></p>
-<p>Это называется <strong>Max aggregation</strong>, или временной Max
-Hold.</p>
-<figure>
-<div data-stft-figure="12_lod"></div>
-<figcaption aria-hidden="true">Максимум сохраняется по каждой частоте;
-усреднение ослабляет короткие пики.</figcaption>
-<figcaption>Рисунок 11. Максимум сохраняется по каждой частоте; усреднение
-ослабляет короткие пики.</figcaption></figure><div data-stft-demo="max"></div>
-<p>Преимущество максимума перед усреднением — сохранение коротких
-сигналов.</p>
-<h3 id="максимум-против-среднего-значения">12.2. Максимум против
-среднего значения</h3>
-<p>Для идеализированного импульса мощностью 1, который длится
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>
-кадров внутри агрегата из
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math>
-кадров при пренебрежимо малой фоновой мощности:</p>
+<p>Это называется <strong>Max aggregation</strong>, или временной Max Hold.</p>
+<figure><div data-stft-figure="12_lod"></div><figcaption><em>Рисунок 10. Максимум сохраняется по каждой частоте; усреднение ослабляет короткие пики.</em></figcaption></figure><div data-stft-demo="max"></div>
+<p>Преимущество максимума перед усреднением — сохранение коротких сигналов.</p>
+<h3>10.2. Максимум против среднего значения</h3>
+<p>Для идеализированного импульса мощностью 1, который длится <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> кадров внутри агрегата из <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math> кадров при пренебрежимо малой фоновой мощности:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mo>=</mo><mn>0</mn><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">d</mi><mi mathvariant="normal">B</mi></mrow><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>L</mi><mrow><mi>m</mi><mi>e</mi><mi>a</mi><mi>n</mi></mrow></msub><mo>=</mo><mn>10</mn><msub><mo>log</mo><mn>10</mn></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>p</mi><mi>/</mi><mi>G</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">
 L_{max}=0\ \mathrm{dB},\qquad L_{mean}=10\log_{10}(p/G)
 </annotation></semantics></math></p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th style="text-align: right;">Кадров в агрегате</th>
-<th style="text-align: right;">Кадров импульса</th>
-<th style="text-align: right;">Max</th>
-<th style="text-align: right;">Mean</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: right;">16</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">0 dB</td>
-<td style="text-align: right;">−12,04 dB</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">16</td>
-<td style="text-align: right;">4</td>
-<td style="text-align: right;">0 dB</td>
-<td style="text-align: right;">−6,02 dB</td>
-</tr>
-<tr class="odd">
-<td style="text-align: right;">64</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">0 dB</td>
-<td style="text-align: right;">−18,06 dB</td>
-</tr>
-<tr class="even">
-<td style="text-align: right;">1024</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">0 dB</td>
-<td style="text-align: right;">−30,10 dB</td>
-</tr>
-</tbody>
-</table></div>
-<p>Максимум сохраняет исходную пиковую мощность, но теряет информацию о
-точном времени и длительности импульса внутри агрегированной
-колонки.</p>
-<h2 id="exact-и-sparse-два-режима-расчёта">13. Exact и Sparse — два
-режима расчёта</h2>
-<p>В IQScope уже существуют два режима формирования LOD.</p>
-<p><strong>Exact.</strong> Вычисляются все FFT-кадры, попадающие в
-агрегированный временной интервал. Затем из всех результатов для каждого
-частотного бина выбирается максимум.</p>
-<p><strong>Sparse.</strong> Вычисляется только часть FFT-кадров внутри
-того же интервала. Это гораздо быстрее, однако короткая передача может
-попасть между рассчитанными окнами и не отобразиться.</p>
-<figure>
-<div data-stft-figure="13_sparse"></div>
-<figcaption aria-hidden="true">Упрощённая схема: короткий импульс может
-быть пропущен Sparse. Реальные окна FFT могут
-перекрываться.</figcaption>
-<figcaption>Рисунок 12. Упрощённая схема: короткий импульс может быть
-пропущен Sparse. Реальные окна FFT могут перекрываться.</figcaption></figure>
-<h3 id="ограничения-в-текущем-iqscope">13.1. Ограничения в текущем
-IQScope</h3>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th>Параметр</th>
-<th style="text-align: right;">Значение</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Начальное окно файла</td>
-<td style="text-align: right;">8192 кадра</td>
-</tr>
-<tr class="even">
-<td>Максимум видимых кадров для Exact</td>
-<td style="text-align: right;">262 144</td>
-</tr>
-<tr class="odd">
-<td>Максимальный Exact LOD</td>
-<td style="text-align: right;">12</td>
-</tr>
-<tr class="even">
-<td>Максимальный Sparse LOD</td>
-<td style="text-align: right;">24</td>
-</tr>
-<tr class="odd">
-<td>Максимум наблюдений Sparse на агрегат</td>
-<td style="text-align: right;">64</td>
-</tr>
-<tr class="even">
-<td>Бюджет видимого растра</td>
-<td style="text-align: right;">8 388 608 ячеек</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Важно:</strong> раньше 8192 кадра были пределом обычного
-отдаления. В текущей ветке это только начальное окно просмотра файла.
-<code>Fit time window</code> может показать намного более длинную
-запись.</p>
-<p>Однако при превышении пределов Exact программа переходит в Sparse
-overview. Именно поэтому появляется сообщение:</p>
-<p><code>Sparse overview · zoom in for exact detail</code></p>
-<p>В таком режиме отсутствие видимого сигнала на спектрограмме ещё не
-означает, что сигнала действительно не было в записи.</p>
-<h3 id="что-планируется-дальше">13.2. Что планируется дальше</h3>
-<p>В <code>TODO_007</code> описано предложение, предназначенное для
-дальнейшего развития:</p>
-<ol type="1">
-<li>Во время движения и масштабирования быстро показывать Sparse.</li>
-<li>После остановки начать фоновый расчёт всех кадров.</li>
-<li>Для каждой частоты сохранять максимум мощности.</li>
-<li>Постепенно заменять приближённые данные точными.</li>
-<li>Снимать отметку Sparse только после полного покрытия интервала.</li>
-</ol>
-<p>Это предложение пока не следует считать полностью реализованным
-механизмом точного обзора всей длинной записи. В текущем коде остаётся
-Sparse-only при превышении ограничения Exact.</p>
-<h2 id="архитектура-спектрограммы-iqscope">14. Архитектура спектрограммы
-IQScope</h2>
-<figure>
-<div data-stft-figure="14_architecture"></div>
-<figcaption aria-hidden="true">Упрощённый путь формирования
-спектрограммы. Попадание в кэш позволяет пропустить повторные
-вычисления.</figcaption>
-<figcaption>Рисунок 13. Упрощённый путь формирования спектрограммы. Попадание
-в кэш позволяет пропустить повторные вычисления.</figcaption></figure>
-<p>Важная особенность архитектуры IQScope заключается в том, что все
-спектральные вычисления вынесены из GUI-потока.</p>
-<p>Спектральное ядро не зависит от Qt, не знает о цветах, пикселях и
-элементах интерфейса. Этим занимается слой представления.</p>
-<p>Viewer использует общий ресурсный бюджет, планировщик задач и
-типизированные кэши, чтобы вычисления не потребляли неограниченное
-количество памяти при открытии больших I/Q-файлов.</p>
-<h2 id="практические-настройки-для-анализа-lora">15. Практические
-настройки для анализа LoRa</h2>
-<p>Для задач с SX1278, LoRa и FHSS можно ориентироваться на следующие
-параметры как на отправную точку при Fs = 2,5 МГц.</p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th>Задача</th>
-<th style="text-align: right;">FFT</th>
-<th style="text-align: right;">Hop</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Быстрый обзор записи</td>
-<td style="text-align: right;">256</td>
-<td style="text-align: right;">64</td>
-</tr>
-<tr class="even">
-<td>Наблюдение LoRa-чирпов, BW 125 кГц</td>
-<td style="text-align: right;">512–1024</td>
-<td style="text-align: right;">64–256</td>
-</tr>
-<tr class="odd">
-<td>Определение границ коротких передач</td>
-<td style="text-align: right;">128–256</td>
-<td style="text-align: right;">16–64</td>
-</tr>
-<tr class="even">
-<td>Анализ близких стационарных сигналов</td>
-<td style="text-align: right;">2048–4096</td>
-<td style="text-align: right;">256–1024</td>
-</tr>
-<tr class="odd">
-<td>Детальное исследование переходного процесса</td>
-<td style="text-align: right;">128–512</td>
-<td style="text-align: right;">1–16</td>
-</tr>
-</tbody>
-</table></div>
-<p>Это рекомендуемые стартовые настройки, а не ограничения
-программы.</p>
-<p>Для LoRa особенно интересен выбор FFT, потому что частота чирпа
-постоянно изменяется. Длительность символа LoRa и скорость изменения
-частоты чирпа:</p>
+<div class="stft-table"><table><thead><tr><th>Кадров в агрегате</th><th>Кадров импульса</th><th>Max</th><th>Mean</th></tr></thead><tbody><tr><td>16</td><td>1</td><td>0 dB</td><td>−12,04 dB</td></tr><tr><td>16</td><td>4</td><td>0 dB</td><td>−6,02 dB</td></tr><tr><td>64</td><td>1</td><td>0 dB</td><td>−18,06 dB</td></tr><tr><td>1024</td><td>1</td><td>0 dB</td><td>−30,10 dB</td></tr></tbody></table></div>
+<p>Максимум сохраняет исходную пиковую мощность, но теряет информацию о точном времени и длительности импульса внутри агрегированной колонки.</p>
+<h2 id="stft-section-11">11. Exact и Sparse — два подхода к расчёту</h2>
+<p>При формировании агрегированных колонок LOD можно применять два подхода: полный и разреженный расчёт.</p>
+<p><strong>Exact.</strong> Вычисляются все FFT-кадры, попадающие в агрегированный временной интервал. Затем из всех результатов для каждого частотного бина выбирается максимум.</p>
+<p><strong>Sparse.</strong> Вычисляется только часть FFT-кадров внутри того же интервала. Это гораздо быстрее, однако короткая передача может попасть между рассчитанными окнами и не отобразиться.</p>
+<figure><div data-stft-figure="13_sparse"></div><figcaption><em>Рисунок 11. Упрощённая схема: короткий импульс может быть пропущен Sparse. Реальные окна FFT могут перекрываться.</em></figcaption></figure>
+<p><strong>Важно:</strong> отсутствие видимого сигнала при разреженном расчёте ещё не означает, что сигнала действительно не было в записи.</p>
+<h2 id="stft-section-12">12. Практическое применение STFT для анализа LoRa</h2>
+<p>Для анализа радиосигналов, в том числе чирпов LoRa, можно использовать следующие параметры как отправную точку при Fs = 2,5 МГц.</p>
+<div class="stft-table"><table><thead><tr><th>Задача</th><th>FFT</th><th>Hop</th></tr></thead><tbody><tr><td>Быстрый обзор записи</td><td>256</td><td>64</td></tr><tr><td>Наблюдение LoRa-чирпов, BW 125 кГц</td><td>512–1024</td><td>64–256</td></tr><tr><td>Определение границ коротких передач</td><td>128–256</td><td>16–64</td></tr><tr><td>Анализ близких стационарных сигналов</td><td>2048–4096</td><td>256–1024</td></tr><tr><td>Детальное исследование переходного процесса</td><td>128–512</td><td>1–16</td></tr></tbody></table></div>
+<p>Это ориентировочные параметры; выбор зависит от характеристик сигнала и цели анализа.</p>
+<p>Для LoRa особенно интересен выбор FFT, потому что частота чирпа постоянно изменяется. Длительность символа LoRa и скорость изменения частоты чирпа зависят от коэффициента расширения спектра (SF, Spreading Factor) и полосы частот чирпа (BW, Bandwidth):</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mi>s</mi></msub><mo>=</mo><mfrac><msup><mn>2</mn><mrow><mi>S</mi><mi>F</mi></mrow></msup><mrow><mi>B</mi><mi>W</mi></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>μ</mi><mo>=</mo><mfrac><mrow><mi>B</mi><mi>W</mi></mrow><msub><mi>T</mi><mi>s</mi></msub></mfrac><mo>=</mo><mfrac><mrow><mi>B</mi><msup><mi>W</mi><mn>2</mn></msup></mrow><msup><mn>2</mn><mrow><mi>S</mi><mi>F</mi></mrow></msup></mfrac></mrow><annotation encoding="application/x-tex">
 T_s=\frac{2^{SF}}{BW},\qquad \mu=\frac{BW}{T_s}=\frac{BW^2}{2^{SF}}
 </annotation></semantics></math></p>
-<p>В пределах одного окна FFT частота успевает измениться примерно
-на:</p>
+<p>В пределах одного окна FFT частота успевает измениться примерно на:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Δ</mi><msub><mi>f</mi><mrow><mi>c</mi><mi>h</mi><mi>i</mi><mi>r</mi><mi>p</mi></mrow></msub><mo>=</mo><mi>μ</mi><mfrac><mi>N</mi><msub><mi>F</mi><mi>s</mi></msub></mfrac></mrow><annotation encoding="application/x-tex">
 \Delta f_{chirp}=\mu\frac{N}{F_s}
 </annotation></semantics></math></p>
-<p>Если FFT слишком большой, то за время анализа окна чирп преодолевает
-значительный частотный диапазон. Его изображение начинает расширяться,
-несмотря на более плотную частотную сетку.</p>
+<p>Если FFT слишком большой, то за время анализа окна чирп преодолевает значительный частотный диапазон. Его изображение начинает расширяться, несмотря на более плотную частотную сетку.</p>
 <div data-stft-demo="lora"></div>
-<h3 id="контрольный-пример-калькулятора-lora">15.1. Контрольный пример
-калькулятора LoRa</h3>
+<h3>12.1. Контрольный пример калькулятора LoRa</h3>
 <p>Fs = 2,5 МГц; SF10; BW = 125 кГц; FFT = 1024.</p>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th>Величина</th>
-<th style="text-align: right;">Значение</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Длительность символа</td>
-<td style="text-align: right;">8,192 мс</td>
-</tr>
-<tr class="even">
-<td>Скорость чирпа</td>
-<td style="text-align: right;">15,259 кГц/мс</td>
-</tr>
-<tr class="odd">
-<td>Шаг FFT</td>
-<td style="text-align: right;">2,441 кГц</td>
-</tr>
-<tr class="even">
-<td>Изменение частоты за окно</td>
-<td style="text-align: right;">6,250 кГц</td>
-</tr>
-<tr class="odd">
-<td>Частотное перемещение за окно</td>
-<td style="text-align: right;">2,56 бина</td>
-</tr>
-</tbody>
-</table></div>
-<p>При SF7 и BW = 125 кГц сравните FFT = 256 и FFT = 4096 в лаборатории:
-шаг между частотными бинами уменьшается, но частота самого чирпа за
-время нахождения внутри окна FFT изменяется всё сильнее. Максимальный
-доступный размер FFT не обязательно даст наиболее качественное
-изображение LoRa-сигнала.</p>
-<h3 id="stft-lab-heading">15.2. Интерактивная лаборатория STFT</h3>
+<div class="stft-table"><table><thead><tr><th>Величина</th><th>Значение</th></tr></thead><tbody><tr><td>Длительность символа</td><td>8,192 мс</td></tr><tr><td>Скорость чирпа</td><td>15,259 кГц/мс</td></tr><tr><td>Шаг FFT</td><td>2,441 кГц</td></tr><tr><td>Изменение частоты за окно</td><td>6,250 кГц</td></tr><tr><td>Частотное перемещение за окно</td><td>2,56 бина</td></tr></tbody></table></div>
+<p>При SF7 и BW = 125 кГц сравните FFT = 256 и FFT = 4096 в лаборатории: шаг между частотными бинами уменьшается, но частота самого чирпа за время нахождения внутри окна FFT изменяется всё сильнее. Максимальный доступный размер FFT не обязательно даст наиболее качественное изображение LoRa-сигнала.</p>
+<h3 id="stft-lab-heading">12.2. Интерактивная лаборатория STFT</h3>
 <p>В лаборатории STFT вычисляется по синтезированным комплексным отсчётам LoRa. Изменение FFT, Hop, SF и BW приводит к повторному расчёту спектрограммы; Low и High изменяют только её цветовое отображение.</p>
 <div id="stft-lab"></div>
-<h3 id="практические-эксперименты">15.3. Практические эксперименты</h3>
-<ol type="1">
-<li><strong>Размер FFT.</strong> Установите SF7, BW = 125 кГц и Hop =
-32. Последовательно выберите FFT 128, 256, 512, 1024, 2048 и 4096.
-Сравните ширину частотной траектории и размывание границ символов.</li>
-<li><strong>Шаг Hop.</strong> Установите FFT = 512. Выберите Hop 512,
-256, 128, 32 и 1. Проследите за количеством кадров и изменением
-плотности временной сетки. Длина окна и шаг бинов при этом
-постоянны.</li>
-<li><strong>SF.</strong> Сравните SF7 и SF10 при одинаковых FFT, Hop и
-BW. При большем SF частотная развёртка медленнее; за одно окно FFT
-частота меняется меньше.</li>
-<li><strong>Контраст.</strong> Установите FFT = 256, Hop = 64. Измените
-Low и High: меняются только цвета, не результат FFT.</li>
-</ol>
+<h3>12.3. Практические эксперименты</h3>
+<ol><li><strong>Размер FFT.</strong> Установите SF7, BW = 125 кГц и Hop = 32. Последовательно выберите FFT 128, 256, 512, 1024, 2048 и 4096. Сравните ширину частотной траектории и размывание границ символов.</li><li><strong>Шаг Hop.</strong> Установите FFT = 512. Выберите Hop 512, 256, 128, 32 и 1. Проследите за количеством кадров и изменением плотности временной сетки. Длина окна и шаг бинов при этом постоянны.</li><li><strong>SF.</strong> Сравните SF7 и SF10 при одинаковых FFT, Hop и BW. При большем SF частотная развёртка медленнее; за одно окно FFT частота меняется меньше.</li><li><strong>Контраст.</strong> Установите FFT = 256, Hop = 64. Измените Low и High: меняются только цвета, не результат FFT.</li></ol>
 <h2 id="stft-summary">Главное, что стоит запомнить</h2>
-<div class="stft-table"><table>
-<thead>
-<tr class="header">
-<th>Механизм</th>
-<th>Что регулирует</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>FFT</td>
-<td>Частотную сетку и длительность анализа</td>
-</tr>
-<tr class="even">
-<td>Hop</td>
-<td>Плотность кадров по времени</td>
-</tr>
-<tr class="odd">
-<td>Hann</td>
-<td>Спектральную утечку</td>
-</tr>
-<tr class="even">
-<td>LOD</td>
-<td>Детализацию при отдалении</td>
-</tr>
-<tr class="odd">
-<td>Exact / Sparse</td>
-<td>Полноту спектрального расчёта</td>
-</tr>
-<tr class="even">
-<td>Low / High</td>
-<td>Преобразование мощности в цвет</td>
-</tr>
-<tr class="odd">
-<td>Prefetch</td>
-<td>Скорость прокрутки</td>
-</tr>
-<tr class="even">
-<td>Atomic updates</td>
-<td>Целостность обновления изображения</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>FFT и Hop формируют исходную спектрограмму. LOD, кэш и
-планировщик делают возможным её интерактивное отображение даже для очень
-больших записей I/Q.</strong></p>
+<div class="stft-table"><table><thead><tr><th>Механизм</th><th>Что регулирует</th></tr></thead><tbody><tr><td>FFT</td><td>Частотную сетку и длительность анализа</td></tr><tr><td>Hop</td><td>Плотность кадров по времени</td></tr><tr><td>Hann</td><td>Спектральную утечку</td></tr><tr><td>LOD</td><td>Детализацию при отдалении</td></tr><tr><td>Exact / Sparse</td><td>Полноту спектрального расчёта</td></tr><tr><td>Low / High</td><td>Преобразование мощности в цвет</td></tr><tr><td>Prefetch</td><td>Скорость прокрутки</td></tr><tr><td>Atomic updates</td><td>Целостность обновления изображения</td></tr></tbody></table></div>
+<p><strong>FFT и Hop формируют исходную спектрограмму. LOD, кэш и планировщик делают возможным её интерактивное отображение даже для очень больших записей I/Q.</strong></p>
 </article></main><script>const FS=2500000;
 const FFT_SIZES=[128,256,512,1024,2048,4096];
 function synthesize(sf,bw,fs=FS){
@@ -1393,12 +586,6 @@ function comparison(){const sig=synthesize(9,125000),nx=112,ny=66;let panels=seq
 }
 const figures={
 '01_spectrogram':()=>heatMap(-90,0,false,true),
-'02_tabs':()=>S(330,
-  box(270,8,220,57,'Источник I/Q','IIqDataSource',teal)+
-  arrow(310,65,192,92,teal)+arrow(450,65,568,92,teal)+
-  box(64,94,255,60,'Full Span','Выбор полосы частот')+box(441,94,255,60,'Time Overview','Выбор интервала времени')+
-  arrow(191,154,322,184,blue)+arrow(568,154,438,184,blue)+
-  box(250,186,260,58,'Spectrogram','Время × частота')+arrow(380,244,380,263,blue)+box(250,265,260,58,'I/Q Waveform','Выборка отсчётов',teal)),
 '03_stft':()=>{
   let s=T(380,22,'Исходный I/Q-сигнал x[n]',center+' '+bold);
   const cs=[blue,'#16996d',purple,'#c38b18'];
@@ -1458,10 +645,7 @@ const figures={
    s+=seq(24,i=>{const x=27+i*29,taken=!j||i%4===0,pulse=i===11;
       return R(x,y,24,46,pulse&&!j?amber:taken?blue:'#f0f3f8',pulse?amber:taken?blue:'#b9c9dc',2)+(pulse&&j?L(x+4,y+8,x+20,y+38,amber,2)+L(x+20,y+8,x+4,y+38,amber,2):'')});
    return s})+T(350,251,'Импульс попал в кадр между выборками Sparse',center+' '+small)+R(120,266,15,15,blue)+T(142,279,'Рассчитан',small)+R(300,266,15,15,'#f0f3f8','#b9c9dc')+T(322,279,'Пропущен',small)+R(480,266,15,15,amber)+T(502,279,'Короткий сигнал',small)),
- '14_architecture':()=>{const items=[['SpectrogramCanvas','Видимый диапазон и параметры'],['StftTilePipeline','Запросы тайлов и кэширование'],['TaskScheduler','Планирование фоновых задач'],['StftLodEngine','StftEngine + FftContextPool: Hann → FFT → power, LOD / Max'],['TypedCache','Готовые тайлы'],['SpectrogramCanvas','Палитра, контраст и отрисовка']];
-   return S(442,seq(items.length,i=>box(108,8+i*73,544,56,items[i][0],items[i][1],[teal,blue,purple,blue,amber,teal][i])+(i<items.length-1?arrow(380,64+i*73,380,80+i*73):'')),'Концептуальный путь обработки IQScope, не граф вызовов')},
-
-'15_lora':()=>chirpGraph(7,125000,512)
+ '15_lora':()=>chirpGraph(7,125000,512)
 };
 const options=(xs,format=x=>x)=>xs.map(x=>`<option value="${x}">${format(x)}</option>`).join('');
 const select=(key,label,xs,format)=>`<label>${label}<select data-k="${key}">${options(xs,format)}</select></label>`;

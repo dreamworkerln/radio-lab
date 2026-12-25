@@ -25,7 +25,7 @@ test('Article typography uses shared desktop and mobile size tokens', () => {
 
 test('Offline STFT includes the same theory token block and component styles', () => {
   const common = read('src/styles.css');
-  const html = read('public/spectra/IQScope_Spectrogram_STFT.html');
+  const html = read('public/spectra/Spectrogram_STFT.html');
   const start = common.indexOf('/* Shared educational article typography;');
   const end = common.indexOf('.masthead{gap:20px;flex-wrap:wrap}', start);
   assert.ok(start >= 0 && end > start);
