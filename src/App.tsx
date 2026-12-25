@@ -17,7 +17,7 @@ export default function App() {
             <div className="eyebrow">КАТАЛОГ</div>
             <h2 id="sections-heading">Разделы лаборатории</h2>
           </div>
-          <span className="section-count">3 активных раздела</span>
+          <span className="section-count">4 активных раздела</span>
         </div>
         <div className="category-grid">
           <a className="category-card category-card-active" href={base + 'constellations/'}>
@@ -46,12 +46,12 @@ export default function App() {
             <h3>Others / Другое</h3><p>Общие инженерные принципы: обратная связь, регулирование и PID-регулятор.</p>
             <span className="category-link">Открыть раздел <span aria-hidden="true">→</span></span>
           </a>
-          <article className="category-card category-card-planned">
-            <div className="category-top"><span className="category-icon">∿</span><span className="card-status planned">В планах</span></div>
-            <div className="category-placeholder" aria-hidden="true">∿∿∿∿</div>
-            <h3>Сигналы и спектры</h3>
-            <p>Временные формы, спектры, фильтры и их влияние на передачу сигнала.</p>
-          </article>
+          <a className="category-card category-card-active" href={base+'spectra/'}>
+            <div className="category-top"><span className="category-icon">∿</span><span className="card-status ready">Доступно</span></div>
+            <img className="category-visual" src={base+'spectra/figures/01_spectrogram.png'} alt="Спектрограмма чирпов" style={{objectFit:'contain',background:'#fff'}} />
+            <h3>Сигналы и спектры</h3><p>Спектрограмма, FFT и STFT, оконные функции, Hop и интерактивный анализ I/Q-чирпов LoRa.</p>
+            <span className="category-link">Открыть раздел <span aria-hidden="true">→</span></span>
+          </a>
           <article className="category-card category-card-planned">
             <div className="category-top"><span className="category-icon">⌁</span><span className="card-status planned">В планах</span></div>
             <div className="category-placeholder" aria-hidden="true">⌁⌁⌁</div>

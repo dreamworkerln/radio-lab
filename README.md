@@ -22,6 +22,8 @@ npm run dev
 - `/radio-lab/constellations/qpsk/` — симулятор QPSK и OQPSK с переключением режима.
 - `/radio-lab/constellations/timing/` — восстановление символьной синхронизации QPSK: до/после Gardner TED.
 
+- `/radio-lab/preview/spectra/` — «Сигналы и спектры»: теория STFT, интерактивная спектрограмма LoRa и автономный HTML для локального просмотра.
+
 Это многостраничное Vite-приложение: каждая страница имеет собственный HTML-файл, поэтому прямые ссылки работают в GitHub Pages без SPA fallback.
 
 ## QPSK / OQPSK

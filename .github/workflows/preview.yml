@@ -38,6 +38,9 @@ jobs:
           test -f dist/constellations/qpsk/index.html
           test -f dist/constellations/timing/index.html
           test -f dist/ofdm/index.html
+          test -f dist/spectra/index.html
+          test -f dist/spectra/IQScope_Spectrogram_STFT.html
+          test -f dist/spectra/figures/01_spectrogram.png
           test -f dist/others/index.html
           test -f dist/others/pid/index.html
           test -f dist/others/vtol/index.html
@@ -56,4 +59,5 @@ jobs:
           grep -q '/radio-lab/preview/assets/' dist/others/vtol/index.html
           grep -q '/radio-lab/preview/assets/' dist/others/pid/index.html
           grep -q '/radio-lab/preview/assets/' dist/ofdm/index.html
+          grep -q '/radio-lab/preview/assets/' dist/spectra/index.html
           grep -q '/radio-lab/preview/assets/' dist/index.html

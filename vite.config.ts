@@ -13,6 +13,7 @@ export default defineConfig({
         'constellations/qpsk/index.html',
         'constellations/timing/index.html',
         'ofdm/index.html',
+        'spectra/index.html',
         'others/index.html',
         'others/pid/index.html',
         'others/vtol/index.html',
