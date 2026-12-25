@@ -178,3 +178,6 @@
   .timeline-row{flex-wrap:wrap}
   .field select{min-width:0}
 }
+
+/* Preview-only brand extension; shares the adaptive masthead layout. */
+.brand-division{font-size:var(--rl-font-ui);font-weight:750;letter-spacing:.065em;color:#435570;white-space:nowrap}
