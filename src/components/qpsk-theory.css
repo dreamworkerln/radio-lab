@@ -1,6 +1,6 @@
 /* Additional components for the TX theory. Shared article typography comes from timing-theory.css. */
 .qpsk-theory figure{margin:22px 0}
-.qpsk-theory figcaption{font-size:.82em;line-height:1.55;color:#58718d;margin-top:8px}
+.qpsk-theory figcaption{font-size:var(--rl-font-theory-caption);line-height:1.55;color:#58718d;margin-top:8px}
 .qpsk-theory-figure,.qpsk-theory-interactive{border:1px solid #d5e1ee;border-radius:12px;background:#f8fafc;padding:18px 20px;min-width:0}
 .qpsk-theory-figure svg,.qpsk-theory-interactive svg{display:block;width:100%;height:auto;max-width:900px;margin:0 auto}
 .qpsk-theory .qpsk-compact-figure{max-width:640px;margin-left:auto;margin-right:auto}

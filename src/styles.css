@@ -79,6 +79,30 @@
   --rl-font-panel-title:23px;
   font-size:var(--rl-font-body)
 }
+/* Shared educational article typography; separate from controls and readouts. */
+:root{
+  --rl-font-theory-body:20px;
+  --rl-font-theory-title:clamp(30px,3.8vw,42px);
+  --rl-font-theory-chapter:26px;
+  --rl-font-theory-subchapter:21px;
+  --rl-font-theory-table:18px;
+  --rl-font-theory-table-header:16px;
+  --rl-font-theory-caption:.82em;
+  --rl-font-theory-toc:17px;
+  --rl-font-theory-formula:20px;
+  --rl-line-theory:1.65;
+}
+@media(max-width:740px){
+  :root{
+    --rl-font-theory-body:17px;
+    --rl-font-theory-chapter:23px;
+    --rl-font-theory-subchapter:19px;
+    --rl-font-theory-table:16px;
+    --rl-font-theory-table-header:14px;
+    --rl-font-theory-toc:16px;
+    --rl-font-theory-formula:16px;
+  }
+}
 .masthead{gap:20px;flex-wrap:wrap}
 .brand{font-size:24px;gap:8px;flex-wrap:wrap}
 .brand-mark{font-size:30px}

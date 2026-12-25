@@ -1,11 +1,11 @@
 
-.timing-theory{width:100%;margin:48px 0 0;color:#25364d;line-height:1.75;font-size:15px;overflow-wrap:break-word}
+.timing-theory{width:100%;margin:48px 0 0;color:#25364d;line-height:var(--rl-line-theory);font-size:var(--rl-font-theory-body);overflow-wrap:break-word}
 .timing-theory .theory-kicker{font-size:11px;letter-spacing:.13em;color:#7187a0;font-weight:800;margin-bottom:8px}
-.timing-theory h2{font-size:clamp(25px,3.8vw,36px);line-height:1.2;letter-spacing:-.03em;margin:0 0 14px}
+.timing-theory h2{font-size:var(--rl-font-theory-title);line-height:1.2;letter-spacing:-.03em;margin:0 0 14px}
 .timing-theory .theory-lead{font-size:17px;color:#586e87;line-height:1.6;margin:0 0 25px}
 .timing-theory section{margin-top:32px}
-.timing-theory h3{font-size:21px;line-height:1.35;color:#243b58;margin:0 0 14px;letter-spacing:-.015em;scroll-margin-top:24px}
-.timing-theory h4{font-size:16px;margin:25px 0 8px;color:#2e4866}
+.timing-theory h3{font-size:var(--rl-font-theory-chapter);line-height:1.35;color:#243b58;margin:0 0 14px;letter-spacing:-.015em;scroll-margin-top:24px}
+.timing-theory h4{font-size:var(--rl-font-theory-subchapter);margin:25px 0 8px;color:#2e4866}
 .timing-theory p{margin:12px 0}
 .timing-theory a{color:#2466bd;text-decoration:underline;text-underline-offset:3px}
 .timing-theory a:hover{color:#154681}
@@ -14,14 +14,14 @@
 .timing-theory .theory-toc summary{cursor:pointer;font-size:15px;font-weight:750;color:#344d69}
 .timing-theory ol,.timing-theory ul{padding-left:25px}
 .timing-theory li{padding-left:3px;margin:6px 0}
-.timing-theory .theory-toc ol{margin:12px 0 3px;columns:2;column-gap:35px;font-size:13px;line-height:1.5}
+.timing-theory .theory-toc ol{margin:12px 0 3px;columns:2;column-gap:35px;font-size:var(--rl-font-theory-toc);line-height:1.6}
 .timing-theory .theory-toc li{break-inside:avoid}
-.timing-theory .theory-formula{margin:18px 0;padding:16px 18px;border:1px solid #d5e1ee;border-radius:9px;background:#f8fafc;color:#234669;font:16px/1.8 ui-monospace,SFMono-Regular,Consolas,monospace;text-align:center;overflow-x:auto;overflow-wrap:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
+.timing-theory .theory-formula{margin:18px 0;padding:16px 18px;border:1px solid #d5e1ee;border-radius:9px;background:#f8fafc;color:#234669;font:var(--rl-font-theory-formula)/1.8 ui-monospace,SFMono-Regular,Consolas,monospace;text-align:center;overflow-x:auto;overflow-wrap:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
 .timing-theory .theory-key{padding:14px 18px;border-left:3px solid #779bc7;background:#f8fafc;border-radius:0 7px 7px 0}
-.timing-theory table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:18px 0;background:#f8fafc}
+.timing-theory table{width:100%;border-collapse:collapse;font-size:var(--rl-font-theory-table);font-variant-numeric:tabular-nums;margin:18px 0;background:#f8fafc}
 .timing-theory th,.timing-theory td{text-align:left;padding:9px 13px;border-bottom:1px solid #dae4ee}
-.timing-theory th{font-size:12px;font-weight:750;color:#49627f;background:#e4edf7}
-.timing-theory dl{display:grid;grid-template-columns:55px 1fr;gap:6px 12px;font-size:14px;padding-left:8px}
+.timing-theory th{font-size:var(--rl-font-theory-table-header);font-weight:750;color:#49627f;background:#e4edf7}
+.timing-theory dl{display:grid;grid-template-columns:55px 1fr;gap:6px 12px;font-size:var(--rl-font-theory-table);padding-left:8px}
 .timing-theory dt{font-weight:750;color:#355779}
 .timing-theory dd{margin:0}
 .timing-theory .theory-chain{display:flex;flex-wrap:wrap;align-items:center;gap:7px;line-height:1.5;margin:18px 0}
@@ -36,40 +36,27 @@
 .timing-theory .theory-references{padding-top:20px;border-top:1px solid #cdd9e7;font-size:13px}
 .timing-theory .theory-references li{scroll-margin-top:24px}
 .timing-theory .theory-back{font-size:13px}
-@media(max-width:600px){.timing-theory{margin-top:33px;font-size:14px}.timing-theory .theory-toc ol{columns:1}.timing-theory h3{font-size:19px}.timing-theory .theory-formula{font-size:13px;padding:13px}.timing-theory th,.timing-theory td{padding:7px 9px}.timing-theory .theory-chain b{padding:7px 9px}.timing-theory .theory-lead{font-size:15px}}
+@media(max-width:600px){.timing-theory{margin-top:33px}.timing-theory .theory-toc ol{columns:1}.timing-theory .theory-formula{padding:13px}.timing-theory th,.timing-theory td{padding:7px 9px}.timing-theory .theory-chain b{padding:7px 9px}.timing-theory .theory-lead{font-size:15px}}
 
 
 /* Large, readable theory at desktop scale; retain compact mobile layout. */
-.timing-theory{font-size:20px;line-height:1.65}
 .timing-theory .theory-kicker{font-size:14px}
-.timing-theory h2{font-size:clamp(30px,3.8vw,42px)}
 .timing-theory .theory-lead{font-size:21px;line-height:1.6}
 .timing-theory section{margin-top:38px}
-.timing-theory h3{font-size:26px}
-.timing-theory h4{font-size:21px}
 .timing-theory .theory-toc{padding:20px 25px}
 .timing-theory .theory-toc summary{font-size:19px}
-.timing-theory .theory-toc ol{font-size:17px;line-height:1.6}
-.timing-theory .theory-formula{font-size:20px}
-.timing-theory table,.timing-theory dl{font-size:18px}
-.timing-theory th{font-size:16px}
 .timing-theory dl{grid-template-columns:75px minmax(0,1fr)}
 .timing-theory .theory-chain b,.timing-theory .theory-feedback{font-size:16px}
 .timing-theory .theory-diagram{max-width:800px}
 .timing-theory .theory-citations{font-size:13px}
 .timing-theory .theory-references,.timing-theory .theory-back{font-size:16px}
 @media(max-width:740px){
-  .timing-theory{font-size:17px;line-height:1.65}
   .timing-theory .theory-kicker{font-size:12px}
   .timing-theory .theory-lead{font-size:18px}
-  .timing-theory h3{font-size:23px}
-  .timing-theory h4{font-size:19px}
   .timing-theory .theory-toc{padding:15px 17px}
   .timing-theory .theory-toc summary{font-size:17px}
-  .timing-theory .theory-toc ol{columns:1;font-size:16px}
-  .timing-theory .theory-formula{font-size:16px}
-  .timing-theory table,.timing-theory dl{font-size:16px;overflow-wrap:anywhere}
-  .timing-theory th{font-size:14px}
+  .timing-theory .theory-toc ol{columns:1}
+  .timing-theory table,.timing-theory dl{overflow-wrap:anywhere}
   .timing-theory dl{grid-template-columns:55px minmax(0,1fr)}
   .timing-theory .theory-chain b,.timing-theory .theory-feedback,.timing-theory .theory-references,.timing-theory .theory-back{font-size:14px}
   .timing-theory .theory-citations{font-size:11px}
