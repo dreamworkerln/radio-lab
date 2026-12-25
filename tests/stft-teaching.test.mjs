@@ -23,8 +23,20 @@ function mock(name){
   return {change(k,v){controls[k].value=String(v);listeners.input({target:{dataset:{k}}})}, get plot(){return nodes['.stft-vector'].innerHTML},get metrics(){return nodes['.stft-teaching-metrics'].innerHTML}};
 }
 test('FFT/Hop visualisation and metrics change with control input',()=>{
-  const d=mock('window'),before=d.plot;d.change('hop',128);
+  const d=mock('window'),before=d.plot;
+  assert.match(before,/FFT 0 · 0–255/);
+  assert.match(before,/FFT 1 · 64–319/);
+  assert.match(before,/FFT 2 · 128–383/);
+  assert.match(before,/Номер отсчёта I\/Q/);
+  assert.doesNotMatch(d.metrics,/float32|Кадров\/с/);
+  d.change('hop',128);
   assert.notEqual(d.plot,before);assert.match(d.metrics,/50%/);
+  assert.match(d.plot,/FFT 1 · 128–383/);
+  d.change('hop',1);
+  assert.match(d.plot,/FFT 2 · 2–257/);
+  d.change('hop',256);
+  assert.match(d.metrics,/0%/);
+  assert.match(d.plot,/FFT 2 · 512–767/);
 });
 test('contrast, averaging and LoRa controls update plots',()=>{
   const c=mock('contrast'),before=c.plot;c.change('low',-60);assert.notEqual(c.plot,before);
