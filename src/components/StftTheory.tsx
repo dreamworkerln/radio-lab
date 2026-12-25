@@ -11,7 +11,7 @@ export default function StftTheory(){const root=useRef<HTMLElement>(null);useEff
 <figure><div data-stft-figure="01_spectrogram" /><figcaption><em>Рисунок 1. Условная спектрограмма: восходящие и нисходящие чирпы и сигнал с постоянной частотой.</em></figcaption></figure>
 <p>Вертикальное сечение спектрограммы в любой точке времени даёт спектр соответствующего кадра STFT. Фактически спектрограмма — это последовательность спектров по оси времени.</p>
 <h3>1.1. Связь между вкладками</h3>
-<figure><div data-stft-figure="02_tabs" /><figcaption><em>Рисунок 2. Связь приборов. Стрелки передают выделенные диапазоны, а не преобразованный I/Q.</em></figcaption></figure>
+<figure><div data-stft-figure="02_tabs" /><figcaption><em>Рисунок 2. Связь приборов. Синие стрелки передают выделенные диапазоны, а не преобразованный I/Q.</em></figcaption></figure>
 <p>Все приборы работают с общим источником I/Q. Выделение полосы в Full Span не запускает цифровой полосовой фильтр — оно ограничивает частотную область отображения Spectrogram.</p>
 <h2 id="stft-section-2">2. Что такое STFT</h2>
 <p><strong>STFT — Short-Time Fourier Transform</strong>, кратковременное преобразование Фурье.</p>
@@ -70,11 +70,11 @@ Overlap=\left(1-\frac{H}{N}\right)\cdot100\%
 <Formula tex={String.raw`
 w[n]=\frac12\left(1-\cos\frac{2\pi n}{N}\right)
 `} />
-<figure><div data-stft-figure="07_hann" /><figcaption><em>Рисунок 6. Окно Hann и применение его к синусоидальному сигналу. Края сигнала плавно затухают.</em></figcaption></figure>
+<figure><div data-stft-figure="07_hann" /><figcaption><em>Рисунок 6. Оконная функция Hann и прямоугольное окно.</em></figcaption></figure>
 <h3>6.1. Зачем оно нужно?</h3>
 <p>FFT математически рассматривает конечный блок отсчётов как периодически повторяющийся. Если начало и конец блока не совпадают, возникает искусственный скачок. Он создаёт паразитные частотные составляющие — spectral leakage (спектральная утечка).</p>
 <p>Окно Ханна плавно уменьшает амплитуду сигнала у краёв блока, подавляя утечку. Однако подавление спектральной утечки достигается ценой расширения главного лепестка.</p>
-<figure><div data-stft-figure="08_response" /><figcaption><em>Рисунок 7. Теоретические частотные характеристики в приближении длинного окна.</em></figcaption></figure>
+<figure><div data-stft-figure="hann_application" /><figcaption>Рисунок 7. Применение окна Hann: сигнал до и после умножения.</figcaption></figure><figure><div data-stft-figure="08_response" /><figcaption><em>Рисунок 8. Теоретические частотные характеристики в приближении длинного окна.</em></figcaption></figure>
 <p>Характеристики окна Ханна:</p>
 <ul><li>Coherent gain — 0,5.</li><li>Эквивалентная шумовая полоса (ENBW) — 1,5 частотного бина.</li><li>Первый боковой лепесток — приблизительно −31,5 dB.</li><li>Ширина главного лепестка между первыми нулями — 4 бина.</li></ul>
 <p>Поэтому шаг частотных бинов и фактическая способность различать два близких сигнала — не одно и то же.</p>
@@ -113,7 +113,7 @@ L[m,k]=10\log_{10}P[m,k]
 C=\operatorname{clamp}\left(\frac{L-L_{low}}{L_{high}-L_{low}},0,1\right)
 `} />
 <p>Все значения ниже Low получат минимальную яркость, а все выше High — максимальную.</p>
-<figure><div data-stft-figure="09_contrast" /><figcaption><em>Рисунок 8. Три настройки контраста на неизменных синтетических данных. Учебная палитра.</em></figcaption></figure><div data-stft-demo="contrast" />
+<div data-stft-demo="contrast" />
 <p>В IQScope изменение Low, High и палитры <strong>не требует повторного расчёта FFT</strong>. Программа меняет таблицу цветов уже подготовленного индексированного растра.</p>
 <h3>8.2. Что делает Auto contrast?</h3>
 <p>В реализации это не просто поиск минимального и максимального значения мощности. Алгоритм оценивает видимую часть спектрограммы:</p>
@@ -206,7 +206,7 @@ T_s=\frac{2^{SF}}{BW},\qquad \mu=\frac{BW}{T_s}=\frac{BW^2}{2^{SF}}
 \Delta f_{chirp}=\mu\frac{N}{F_s}
 `} />
 <p>Если FFT слишком большой, то за время анализа окна чирп преодолевает значительный частотный диапазон. Его изображение начинает расширяться, несмотря на более плотную частотную сетку.</p>
-<figure><div data-stft-figure="15_lora" /><figcaption><em>Рисунок 14. Чирп LoRa и положение FFT-окна.</em></figcaption></figure><div data-stft-demo="lora" />
+<div data-stft-demo="lora" />
 <h3>15.1. Контрольный пример калькулятора LoRa</h3>
 <p>Fs = 2,5 МГц; SF10; BW = 125 кГц; FFT = 1024.</p>
 <div className="stft-table"><table><thead><tr><th>Величина</th><th>Значение</th></tr></thead><tbody><tr><td>Длительность символа</td><td>8,192 мс</td></tr><tr><td>Скорость чирпа</td><td>15,259 кГц/мс</td></tr><tr><td>Шаг FFT</td><td>2,441 кГц</td></tr><tr><td>Изменение частоты за окно</td><td>6,250 кГц</td></tr><tr><td>Частотное перемещение за окно</td><td>2,56 бина</td></tr></tbody></table></div>

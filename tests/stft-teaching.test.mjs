@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mountTeaching, teachingFigure } from '../src/spectra/stft-teaching.mjs';
 
 test('All STFT illustrations are self contained finite SVGs',()=>{
-  const keys=['01_spectrogram','02_tabs','03_stft','04_bins','05_comparison','06_hop','07_hann','08_response','09_contrast','10_tiles','11_atomic','12_lod','13_sparse','14_architecture','15_lora','iq_band','memory','prefetch'];
+  const keys=['01_spectrogram','02_tabs','03_stft','04_bins','05_comparison','06_hop','07_hann','hann_application','08_response','09_contrast','10_tiles','11_atomic','12_lod','13_sparse','14_architecture','15_lora','iq_band','memory','prefetch'];
   for(const key of keys){
     const svg=teachingFigure(key);
     assert.match(svg,/^<svg /,key);
@@ -41,5 +41,15 @@ test('FFT/Hop visualisation and metrics change with control input',()=>{
 test('contrast, averaging and LoRa controls update plots',()=>{
   const c=mock('contrast'),before=c.plot;c.change('low',-60);assert.notEqual(c.plot,before);
   const m=mock('max');m.change('g',16);m.change('p',16);assert.match(m.metrics,/100%/);assert.match(m.metrics,/Mean<\/small><strong>0 dB/);
-  const l=mock('lora'),prior=l.plot;l.change('sf',10);assert.notEqual(l.plot,prior);assert.match(l.plot,/SF10/);
+  const l=mock('lora'),prior=l.plot;l.change('sf',7);assert.notEqual(l.plot,prior);assert.match(l.plot,/SF7/);
+});
+
+test('Original diagram details and article placement are preserved',()=>{
+  assert.match(teachingFigure('01_spectrogram'),/Время, мс/);
+  assert.match(teachingFigure('02_tabs'),/IIqDataSource/);
+  assert.match(teachingFigure('memory'),/114,437 ГиБ/);
+  assert.match(teachingFigure('memory'),/1,788 ГиБ/);
+  assert.match(teachingFigure('13_sparse'),/Импульс попал в кадр между выборками/);
+  assert.match(teachingFigure('14_architecture'),/StftLodEngine/);
+  assert.match(teachingFigure('hann_application'),/× Hann/);
 });
