@@ -68,7 +68,7 @@ I/Q. В заключении приведён пример выбора пара
 <figcaption aria-hidden="true">Условная спектрограмма: восходящие и
 нисходящие чирпы и сигнал с постоянной частотой.</figcaption>
 <figcaption>Рисунок 1. Условная спектрограмма: восходящие и нисходящие чирпы
-и сигнал с постоянной частотой. Авторская учебная иллюстрация.</figcaption></figure>
+и сигнал с постоянной частотой.</figcaption></figure>
 <p>Вертикальное сечение спектрограммы в любой точке времени даёт спектр
 соответствующего кадра STFT. Фактически спектрограмма — это
 последовательность спектров по оси времени.</p>
@@ -78,7 +78,7 @@ I/Q. В заключении приведён пример выбора пара
 <figcaption aria-hidden="true">Связь приборов. Стрелки передают
 выделенные диапазоны, а не преобразованный I/Q.</figcaption>
 <figcaption>Рисунок 2. Связь приборов. Стрелки передают выделенные диапазоны,
-а не преобразованный I/Q. Авторская учебная иллюстрация.</figcaption></figure>
+а не преобразованный I/Q.</figcaption></figure>
 <p>Все приборы работают с общим источником I/Q. Выделение полосы в Full
 Span не запускает цифровой полосовой фильтр — оно ограничивает частотную
 область отображения Spectrogram.</p>
@@ -95,8 +95,8 @@ Span не запускает цифровой полосовой фильтр �
 <div data-stft-figure="03_stft"></div>
 <figcaption aria-hidden="true">Последовательные перекрывающиеся окна FFT
 на сигнале.</figcaption>
-<figcaption>Рисунок 3. Последовательные перекрывающиеся окна FFT на сигнале.
-Авторская учебная иллюстрация.</figcaption></figure>
+<figcaption>Рисунок 3. Последовательные перекрывающиеся окна FFT на
+сигнале.</figcaption></figure>
 <p>Исходный комплексный сигнал:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><mi>I</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>+</mo><mi>j</mi><mi>Q</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>n</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">
 x[n]=I[n]+jQ[n]
@@ -257,8 +257,7 @@ T_w=\frac{N}{F_s},\qquad \Delta f=\frac{F_s}{N}
 <div data-stft-figure="04_bins"></div>
 <figcaption aria-hidden="true">Влияние FFT на частотную сетку, Fs = 2,5
 МГц.</figcaption>
-<figcaption>Рисунок 4. Влияние FFT на частотную сетку, Fs = 2,5 МГц.
-Авторская учебная иллюстрация.</figcaption></figure>
+<figcaption>Рисунок 4. Влияние FFT на частотную сетку, Fs = 2,5 МГц.</figcaption></figure>
 <p>Чем больше FFT:</p>
 <ul>
 <li>тем плотнее частотная сетка;</li>
@@ -275,8 +274,7 @@ T_w=\frac{N}{F_s},\qquad \Delta f=\frac{F_s}{N}
 синтетических чирпах. Здесь выполнен действительный STFT учебного
 сигнала.</figcaption>
 <figcaption>Рисунок 5. Сравнение малого и большого FFT на синтетических
-чирпах. Здесь выполнен действительный STFT учебного сигнала. Авторская
-учебная иллюстрация.</figcaption></figure>
+чирпах. Здесь выполнен действительный STFT учебного сигнала.</figcaption></figure>
 <h2 id="hop-шаг-между-окнами">5. Hop — шаг между окнами</h2>
 <p>Hop определяет, на сколько I/Q-отсчётов смещается окно перед
 вычислением следующего FFT.</p>
@@ -288,12 +286,7 @@ T_w=\frac{N}{F_s},\qquad \Delta f=\frac{F_s}{N}
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mi>v</mi><mi>e</mi><mi>r</mi><mi>l</mi><mi>a</mi><mi>p</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><mfrac><mi>H</mi><mi>N</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mo>⋅</mo><mn>100</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">
 Overlap=\left(1-\frac{H}{N}\right)\cdot100\%
 </annotation></semantics></math></p>
-<figure>
-<div data-stft-figure="06_hop"></div>
-<figcaption aria-hidden="true">Окна Hann при FFT 256 и Hop 64:
-перекрытие составляет 75%.</figcaption>
-<figcaption>Рисунок 6. Окна Hann при FFT 256 и Hop 64: перекрытие составляет
-75%. Авторская учебная иллюстрация.</figcaption></figure><div data-stft-demo="window"></div>
+<div data-stft-demo="window"></div>
 <h3 id="контрольный-пример-модели-stft">5.1. Контрольный пример модели
 STFT</h3>
 <p>При FFT = 256, Hop = 64, Fs = 2,5 МГц:</p>
@@ -393,8 +386,8 @@ w[n]=\frac12\left(1-\cos\frac{2\pi n}{N}\right)
 <div data-stft-figure="07_hann"></div>
 <figcaption aria-hidden="true">Окно Hann и применение его к
 синусоидальному сигналу. Края сигнала плавно затухают.</figcaption>
-<figcaption>Рисунок 7. Окно Hann и применение его к синусоидальному сигналу.
-Края сигнала плавно затухают. Авторская учебная иллюстрация.</figcaption></figure>
+<figcaption>Рисунок 6. Окно Hann и применение его к синусоидальному сигналу.
+Края сигнала плавно затухают.</figcaption></figure>
 <h3 id="зачем-оно-нужно">6.1. Зачем оно нужно?</h3>
 <p>FFT математически рассматривает конечный блок отсчётов как
 периодически повторяющийся. Если начало и конец блока не совпадают,
@@ -407,8 +400,8 @@ w[n]=\frac12\left(1-\cos\frac{2\pi n}{N}\right)
 <div data-stft-figure="08_response"></div>
 <figcaption aria-hidden="true">Теоретические частотные характеристики в
 приближении длинного окна.</figcaption>
-<figcaption>Рисунок 8. Теоретические частотные характеристики в приближении
-длинного окна. Авторская учебная иллюстрация.</figcaption></figure>
+<figcaption>Рисунок 7. Теоретические частотные характеристики в приближении
+длинного окна.</figcaption></figure>
 <p>Характеристики окна Ханна:</p>
 <ul>
 <li>Coherent gain — 0,5.</li>
@@ -526,8 +519,8 @@ C=\operatorname{clamp}\left(\frac{L-L_{low}}{L_{high}-L_{low}},0,1\right)
 <div data-stft-figure="09_contrast"></div>
 <figcaption aria-hidden="true">Три настройки контраста на неизменных
 синтетических данных. Учебная палитра.</figcaption>
-<figcaption>Рисунок 9. Три настройки контраста на неизменных синтетических
-данных. Учебная палитра. Авторская учебная иллюстрация.</figcaption></figure><div data-stft-demo="contrast"></div>
+<figcaption>Рисунок 8. Три настройки контраста на неизменных синтетических
+данных. Учебная палитра.</figcaption></figure><div data-stft-demo="contrast"></div>
 <p>В IQScope изменение Low, High и палитры <strong>не требует повторного
 расчёта FFT</strong>. Программа меняет таблицу цветов уже
 подготовленного индексированного растра.</p>
@@ -672,8 +665,8 @@ Memory=K\cdot N\cdot4
 <div data-stft-figure="10_tiles"></div>
 <figcaption aria-hidden="true">Синим показана видимая область,
 фиолетовым — коридор предвыборки.</figcaption>
-<figcaption>Рисунок 10. Синим показана видимая область, фиолетовым — коридор
-предвыборки. Авторская учебная иллюстрация.</figcaption></figure>
+<figcaption>Рисунок 9. Синим показана видимая область, фиолетовым — коридор
+предвыборки.</figcaption></figure>
 <p>Программа рассчитывает не все кадры сразу, а только необходимые для
 текущей области просмотра тайлы и соседние области.</p>
 <p>Каждый тайл имеет ключ, зависящий от источника I/Q, сегмента, FFT,
@@ -694,8 +687,8 @@ Hop, уровня LOD и своего положения. При прокрут�
 <div data-stft-figure="11_atomic"></div>
 <figcaption aria-hidden="true">При OFF возможна частичная публикация,
 при ON прежний кадр удерживается целиком.</figcaption>
-<figcaption>Рисунок 11. При OFF возможна частичная публикация, при ON прежний
-кадр удерживается целиком. Авторская учебная иллюстрация.</figcaption></figure>
+<figcaption>Рисунок 10. При OFF возможна частичная публикация, при ON прежний
+кадр удерживается целиком.</figcaption></figure>
 <p>Atomic updates улучшает визуальную целостность, но может увеличить
 время до появления нового изображения при непрогретом кэше.</p>
 <h2 id="lod-level-of-detail">12. LOD — Level of Detail</h2>
@@ -761,8 +754,8 @@ Hold.</p>
 <div data-stft-figure="12_lod"></div>
 <figcaption aria-hidden="true">Максимум сохраняется по каждой частоте;
 усреднение ослабляет короткие пики.</figcaption>
-<figcaption>Рисунок 12. Максимум сохраняется по каждой частоте; усреднение
-ослабляет короткие пики. Авторская учебная иллюстрация.</figcaption></figure><div data-stft-demo="max"></div>
+<figcaption>Рисунок 11. Максимум сохраняется по каждой частоте; усреднение
+ослабляет короткие пики.</figcaption></figure><div data-stft-demo="max"></div>
 <p>Преимущество максимума перед усреднением — сохранение коротких
 сигналов.</p>
 <h3 id="максимум-против-среднего-значения">12.2. Максимум против
@@ -828,9 +821,8 @@ L_{max}=0\ \mathrm{dB},\qquad L_{mean}=10\log_{10}(p/G)
 <figcaption aria-hidden="true">Упрощённая схема: короткий импульс может
 быть пропущен Sparse. Реальные окна FFT могут
 перекрываться.</figcaption>
-<figcaption>Рисунок 13. Упрощённая схема: короткий импульс может быть
-пропущен Sparse. Реальные окна FFT могут перекрываться. Авторская
-учебная иллюстрация.</figcaption></figure>
+<figcaption>Рисунок 12. Упрощённая схема: короткий импульс может быть
+пропущен Sparse. Реальные окна FFT могут перекрываться.</figcaption></figure>
 <h3 id="ограничения-в-текущем-iqscope">13.1. Ограничения в текущем
 IQScope</h3>
 <div class="stft-table"><table>
@@ -896,9 +888,8 @@ IQScope</h2>
 <figcaption aria-hidden="true">Упрощённый путь формирования
 спектрограммы. Попадание в кэш позволяет пропустить повторные
 вычисления.</figcaption>
-<figcaption>Рисунок 14. Упрощённый путь формирования спектрограммы. Попадание
-в кэш позволяет пропустить повторные вычисления. Авторская учебная
-иллюстрация.</figcaption></figure>
+<figcaption>Рисунок 13. Упрощённый путь формирования спектрограммы. Попадание
+в кэш позволяет пропустить повторные вычисления.</figcaption></figure>
 <p>Важная особенность архитектуры IQScope заключается в том, что все
 спектральные вычисления вынесены из GUI-потока.</p>
 <p>Спектральное ядро не зависит от Qt, не знает о цветах, пикселях и
@@ -966,8 +957,7 @@ T_s=\frac{2^{SF}}{BW},\qquad \mu=\frac{BW}{T_s}=\frac{BW^2}{2^{SF}}
 <div data-stft-figure="15_lora"></div>
 <figcaption aria-hidden="true">Чирп LoRa и положение
 FFT-окна.</figcaption>
-<figcaption>Рисунок 15. Чирп LoRa и положение FFT-окна. Авторская учебная
-иллюстрация.</figcaption></figure><div data-stft-demo="lora"></div>
+<figcaption>Рисунок 14. Чирп LoRa и положение FFT-окна.</figcaption></figure><div data-stft-demo="lora"></div>
 <h3 id="контрольный-пример-калькулятора-lora">15.1. Контрольный пример
 калькулятора LoRa</h3>
 <p>Fs = 2,5 МГц; SF10; BW = 125 кГц; FFT = 1024.</p>
