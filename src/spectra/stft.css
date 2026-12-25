@@ -49,3 +49,5 @@
 .stft-lab details summary{cursor:pointer;white-space:nowrap}
 .stft-lab details[open]{flex-basis:100%}
 @media(max-width:740px){.stft-lab{padding:12px}.stft-lab .stft-top>div:first-child{gap:4px}.stft-lab .stft-levels label{grid-template-columns:auto 1fr}.stft-lab .stft-levels input{grid-column:1/-1}.stft-lab canvas{height:clamp(230px,40dvh,310px)}}
+/* Keep the laboratory compact when embedded in the article. */
+.stft-theory .stft-lab{line-height:1.35}

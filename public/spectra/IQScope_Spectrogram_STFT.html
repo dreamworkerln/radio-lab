@@ -50,7 +50,10 @@
 .stft-lab details summary{cursor:pointer;white-space:nowrap}
 .stft-lab details[open]{flex-basis:100%}
 @media(max-width:740px){.stft-lab{padding:12px}.stft-lab .stft-top>div:first-child{gap:4px}.stft-lab .stft-levels label{grid-template-columns:auto 1fr}.stft-lab .stft-levels input{grid-column:1/-1}.stft-lab canvas{height:clamp(230px,40dvh,310px)}}
-</style></head><body><main class="page"><header><b>RADIO LAB · Сигналы и спектры</b></header><h1>Спектрограмма и STFT</h1><p class="intro">Интерактивная лаборатория на синтетических комплексных I/Q-чирпах LoRa. FFT — длина анализируемого окна, Hop — шаг между окнами. SF задаёт длительность чирпа при выбранной ширине полосы BW. Все вычисления выполняются локально.</p><div class="stft-links"><a href="#stft-lab">Интерактивная лаборатория</a></div><article class="stft-theory"><p><strong>Пример реализации:</strong> IQScope, ветка
+
+/* Keep the laboratory compact when embedded in the article. */
+.stft-theory .stft-lab{line-height:1.35}
+</style></head><body><main class="page"><header><b>RADIO LAB · Сигналы и спектры</b></header><h1>Спектрограмма и STFT</h1><p class="intro">Интерактивная лаборатория на синтетических комплексных I/Q-чирпах LoRa. FFT — длина анализируемого окна, Hop — шаг между окнами. SF задаёт длительность чирпа при выбранной ширине полосы BW. Все вычисления выполняются локально.</p><div class="stft-links"><a href="#stft-lab-heading">Интерактивная лаборатория</a></div><article class="stft-theory"><p><strong>Пример реализации:</strong> IQScope, ветка
 <code>dev_exp_merge</code>, коммит <code>0ccf302</code> (состояние на 25
 декабря 2026 года). Описание основано на документации и исходном коде
 IQScope. Сначала рассматриваются спектрограмма и математическая основа
@@ -986,7 +989,10 @@ T_s=\frac{2^{SF}}{BW},\qquad \mu=\frac{BW}{T_s}=\frac{BW^2}{2^{SF}}
 время нахождения внутри окна FFT изменяется всё сильнее. Максимальный
 доступный размер FFT не обязательно даст наиболее качественное
 изображение LoRa-сигнала.</p>
-<h3 id="практические-эксперименты">15.2. Практические эксперименты</h3>
+<h3 id="stft-lab-heading">15.2. Интерактивная лаборатория STFT</h3>
+<p>В лаборатории STFT вычисляется по синтезированным комплексным отсчётам LoRa. Изменение FFT, Hop, SF и BW приводит к повторному расчёту спектрограммы; Low и High изменяют только её цветовое отображение.</p>
+<div id="stft-lab"></div>
+<h3 id="практические-эксперименты">15.3. Практические эксперименты</h3>
 <ol type="1">
 <li><strong>Размер FFT.</strong> Установите SF7, BW = 125 кГц и Hop =
 32. Последовательно выберите FFT 128, 256, 512, 1024, 2048 и 4096.
@@ -1001,38 +1007,7 @@ BW. При большем SF частотная развёртка медлен�
 <li><strong>Контраст.</strong> Установите FFT = 256, Hop = 64. Измените
 Low и High: меняются только цвета, не результат FFT.</li>
 </ol>
-<h2 id="где-это-находится-в-документации">16. Где это находится в
-документации</h2>
-<p>Основные источники в репозитории IQScope:</p>
-<ul>
-<li><code>docs/architecture/systems/SPECTRAL.md</code> — спектральная
-подсистема.</li>
-<li><code>docs/architecture/systems/STFT_PREFETCH_LOD.md</code> —
-предвыборка и LOD.</li>
-<li><code>docs/architecture/systems/PLANNED.md</code> — архитектура
-Viewer.</li>
-<li><code>docs/adr/ADR-041-stft-grid.md</code> — сетка STFT.</li>
-<li><code>docs/adr/ADR-022-power-normalization.md</code> — нормализация
-мощности.</li>
-<li><code>docs/adr/ADR-017-spectrogram-lod.md</code> — прогрессивная
-спектрограмма.</li>
-<li><code>src/app/SpectrogramPrototype.cpp</code> — интерфейс и
-координатор Spectrogram.</li>
-<li><code>src/core/fft/StftEngine.cpp</code> — расчёт STFT.</li>
-<li><code>src/core/fft/StftGrid.cpp</code> — геометрия временных
-окон.</li>
-<li><code>src/core/fft/StftLod.cpp</code> — агрегация кадров.</li>
-<li><code>src/core/fft/Window.cpp</code> — оконные функции.</li>
-<li><code>todos/TODO_007_VIEWER_WORKSPACE/TODO.md</code> — развитие
-Viewer и широкого обзора.</li>
-</ul>
-<p>При чтении обнаружено небольшое расхождение в документации:
-исторический раздел TODO_007 описывает частотный зум через Ctrl +
-колесо, тогда как текущий код и REQUIREMENTS.md используют Alt + колесо.
-В объяснении учтено фактическое поведение кода.</p>
-<p>Файлы проекта не изменялись, приложение и CI не запускались.</p>
-<h3 id="главное-что-стоит-запомнить">16.1. Главное, что стоит
-запомнить</h3>
+<h2 id="stft-summary">Главное, что стоит запомнить</h2>
 <div class="stft-table"><table>
 <thead>
 <tr class="header">
@@ -1078,7 +1053,7 @@ Viewer и широкого обзора.</li>
 <p><strong>FFT и Hop формируют исходную спектрограмму. LOD, кэш и
 планировщик делают возможным её интерактивное отображение даже для очень
 больших записей I/Q.</strong></p>
-</article><div id="stft-lab"></div></main><script>const FS=2500000;
+</article></main><script>const FS=2500000;
 const FFT_SIZES=[128,256,512,1024,2048,4096];
 function synthesize(sf,bw,fs=FS){
   const ts=2**sf/bw,len=Math.round(4*ts*fs),I=new Float32Array(len),Q=new Float32Array(len);
